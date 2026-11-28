@@ -290,6 +290,12 @@ The dotted-module form, `python3 -m unittest test.test_run_in_hail_cluster`,
 fails with `ModuleNotFoundError`, because `test/` is not a package and the
 tests import their script as a top-level module.
 
+Run one file per interpreter, as `run_python_unit_tests.sh` does in CI. A
+whole-directory `discover -s test` runs every file in one process, and there
+four `test_verify_all_loaded` tests fail on `assertLogs`, because an earlier
+file leaves logging in a state that breaks them. Each passes when its file runs
+alone, so those failures say nothing about the change under test.
+
 ### Nirvana Docker Image
 
 This is an Illumina Nirvana-based Docker image build from
