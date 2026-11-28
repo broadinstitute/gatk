@@ -277,24 +277,29 @@ baked into the image (a script, an added tool, or a Python package):
    image actually take effect.
 
 To run these scripts' unit tests locally before building, use a virtualenv
-built from `requirements.txt` in the scripts directory. It holds everything the
-tests import and is what CI installs. Then use unittest discovery from that
-directory:
+built from `requirements.txt`, which holds everything the tests import and is
+what CI installs. Then run the CI script from the scripts directory:
 
     cd scripts/variantstore/scripts
-    python3 -m venv ~/.venvs/gvs-scripts
-    ~/.venvs/gvs-scripts/bin/pip install -r requirements.txt
-    ~/.venvs/gvs-scripts/bin/python -m unittest discover -s test -p test_run_in_hail_cluster.py
+    python3 -m venv venv
+    venv/bin/pip install -r requirements.txt
+    source venv/bin/activate
+    ./run_python_unit_tests.sh
+
+The script needs Docker. It starts a BigQuery emulator for
+`TestHeaderLoadIntegration`, which any run without one skips. It also runs each
+test file in its own interpreter. A whole-directory `discover -s test` runs
+every file in one process instead, and there four `test_verify_all_loaded`
+tests fail on `assertLogs`, because an earlier file leaves logging in a state
+that breaks them. Those failures say nothing about the change under test.
+
+To iterate on one file, run it alone with unittest discovery:
+
+    python3 -m unittest discover -s test -p test_run_in_hail_cluster.py
 
 The dotted-module form, `python3 -m unittest test.test_run_in_hail_cluster`,
 fails with `ModuleNotFoundError`, because `test/` is not a package and the
 tests import their script as a top-level module.
-
-Run one file per interpreter, as `run_python_unit_tests.sh` does in CI. A
-whole-directory `discover -s test` runs every file in one process, and there
-four `test_verify_all_loaded` tests fail on `assertLogs`, because an earlier
-file leaves logging in a state that breaks them. Each passes when its file runs
-alone, so those failures say nothing about the change under test.
 
 ### Nirvana Docker Image
 
