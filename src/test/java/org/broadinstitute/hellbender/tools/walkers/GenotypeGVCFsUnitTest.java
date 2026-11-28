@@ -1,6 +1,7 @@
 package org.broadinstitute.hellbender.tools.walkers;
 
 import htsjdk.variant.variantcontext.*;
+import htsjdk.variant.vcf.VCFConstants;
 import org.broadinstitute.hellbender.GATKBaseTest;
 import org.broadinstitute.hellbender.testutils.VariantContextTestUtils;
 import org.broadinstitute.hellbender.utils.variant.GATKVCFConstants;
@@ -20,6 +21,71 @@ public class GenotypeGVCFsUnitTest extends GATKBaseTest {
     public static final Function<GenotypeBuilder, GenotypeBuilder> ADD_DP = b -> b.DP(DP);
     public static final Allele REF = Allele.create("A", true);
     public static final Allele ALT = Allele.create("C", false);
+
+    @Test
+    public void testSomaticPhaseSourceIsUniquePerSample() {
+        final String pgt = GATKVCFConstants.HAPLOTYPE_CALLER_PHASING_GT_KEY;
+        final String pid = GATKVCFConstants.HAPLOTYPE_CALLER_PHASING_ID_KEY;
+        final String ps = VCFConstants.PHASE_SET_KEY;
+        final Genotype unique = new GenotypeBuilder("unique", List.of(ALT, REF)).phased(true)
+                .attribute(ps, 100).attribute(pid, "unique_group").attribute(pgt, "1|0").DP(20).make();
+        final Genotype ambiguous = new GenotypeBuilder(unique).name("ambiguous").make();
+        final VariantContext first = getHetWithGenotype(List.of(unique, ambiguous));
+        final VariantContext second = getHetWithGenotype(List.of(ambiguous));
+        final VariantContext third = getHetWithGenotype(List.of(ambiguous));
+        final List<Genotype> calls = List.of(
+                new GenotypeBuilder(ambiguous).alleles(List.of(REF, ALT)).make(),
+                new GenotypeBuilder(unique).alleles(List.of(REF, ALT)).make(),
+                new GenotypeBuilder(ambiguous).name("missing").alleles(List.of(REF, ALT)).make(),
+                new GenotypeBuilder(ambiguous).name("empty").alleles(Collections.emptyList()).make());
+        final VariantContext result = GenotypeGVCFsEngine.restoreSomaticPhase(
+                getHetWithGenotype(calls), List.of(first, second, third));
+        VariantContextTestUtils.assertGenotypesAreEqual(result.getGenotype("unique"), unique);
+        for (final Genotype call : calls) {
+            if (!call.getSampleName().equals("unique")) {
+                final Genotype restored = result.getGenotype(call.getSampleName());
+                Assert.assertEquals(restored.getAlleles(), call.getAlleles());
+                Assert.assertEquals(restored.getDP(), call.getDP());
+                Assert.assertFalse(restored.isPhased());
+                for (final String field : List.of(ps, pid, pgt)) {
+                    Assert.assertFalse(restored.hasExtendedAttribute(field));
+                }
+            }
+        }
+    }
+
+    @DataProvider
+    public Object[][] unsupportedSomaticPhaseProjections() {
+        return new Object[][] {
+                {List.of(Allele.NON_REF_ALLELE, ALT, REF), false},
+                {List.of(Allele.NON_REF_ALLELE, ALT, Allele.NON_REF_ALLELE), true},
+                {List.of(Allele.NON_REF_ALLELE, ALT, Allele.NO_CALL), true},
+                {List.of(Allele.NON_REF_ALLELE, ALT, Allele.SPAN_DEL), true},
+                {List.of(Allele.NON_REF_ALLELE, ALT, Allele.create("<DEL>")), true},
+                {List.of(Allele.NON_REF_ALLELE, ALT, ALT), true}
+        };
+    }
+
+    @Test(dataProvider = "unsupportedSomaticPhaseProjections")
+    public void testUnsupportedSomaticPhaseProjection(final List<Allele> inputAlleles, final boolean phased) {
+        final List<String> phaseFields = List.of(VCFConstants.PHASE_SET_KEY,
+                GATKVCFConstants.HAPLOTYPE_CALLER_PHASING_ID_KEY, GATKVCFConstants.HAPLOTYPE_CALLER_PHASING_GT_KEY);
+        final Genotype input = new GenotypeBuilder("sample", inputAlleles).phased(phased)
+                .attribute(phaseFields.get(0), 100).attribute(phaseFields.get(1), "group")
+                .attribute(phaseFields.get(2), "1|0").DP(20).make();
+        final List<Allele> siteAlleles = List.of(REF, ALT, Allele.NON_REF_ALLELE, Allele.SPAN_DEL, Allele.create("<DEL>"));
+        final VariantContext source = new VariantContextBuilder().alleles(siteAlleles)
+                .loc("1", 100, 100).genotypes(input).make();
+        final Genotype output = new GenotypeBuilder(input).alleles(List.of(REF, ALT)).make();
+        final Genotype result = GenotypeGVCFsEngine.restoreSomaticPhase(
+                getHetWithGenotype(List.of(output)), List.of(source)).getGenotype("sample");
+        Assert.assertEquals(result.getAlleles(), output.getAlleles());
+        Assert.assertEquals(result.getDP(), output.getDP());
+        Assert.assertFalse(result.isPhased());
+        for (final String field : phaseFields) {
+            Assert.assertFalse(result.hasExtendedAttribute(field));
+        }
+    }
 
     @DataProvider(name = "variantContexts")
     public Object[][] variantContexts() {

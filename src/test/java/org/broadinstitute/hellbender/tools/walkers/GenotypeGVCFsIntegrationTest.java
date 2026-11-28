@@ -4,6 +4,7 @@ import htsjdk.samtools.seekablestream.SeekablePathStream;
 import htsjdk.samtools.util.FileExtensions;
 import htsjdk.samtools.util.Locatable;
 import htsjdk.variant.utils.VCFHeaderReader;
+import htsjdk.variant.vcf.VCFFileReader;
 import htsjdk.variant.variantcontext.Allele;
 import htsjdk.variant.variantcontext.Genotype;
 import htsjdk.variant.variantcontext.VariantContext;
@@ -587,6 +588,15 @@ public class GenotypeGVCFsIntegrationTest extends CommandLineProgramTest {
         starPositions.add(322);
         starPositions.add(323);
 
+        // These combined-input genotypes have no called alleles to support the copied phase tags.
+        final Map<String, Set<Integer>> unphasedDiploidSites = Map.of(
+                "NA12878", Set.of(4713, 4720),
+                "NA12891", Set.of(16249, 16257, 16263, 16288, 16290, 16301),
+                "NA19240", Set.of(316, 317, 320, 326, 16209, 16234));
+        final Map<String, Set<Integer>> haploidSites = Map.of(
+                "NA12878", Set.of(316),
+                "NA19240", Set.of(750, 16218, 16249, 16257, 16263, 16274, 16284, 16288, 16290, 16301));
+
         final File output = createTempFile("tmp", ".vcf");
         ArgumentsBuilder args =   new ArgumentsBuilder()
                 .addVCF(getTestFile("threeSamples.MT.g.vcf"))
@@ -608,6 +618,18 @@ public class GenotypeGVCFsIntegrationTest extends CommandLineProgramTest {
 
             for (final Genotype g : vc.getGenotypes()) {
                 Assert.assertTrue(g.isCalled());
+                final String sample = g.getSampleName();
+                final boolean diploid = unphasedDiploidSites.getOrDefault(sample, Set.of()).contains(vc.getStart());
+                if (diploid || haploidSites.getOrDefault(sample, Set.of()).contains(vc.getStart())) {
+                    final String location = sample + " at " + vc.getContig() + ":" + vc.getStart();
+                    Assert.assertEquals(g.getPloidy(), diploid ? 2 : 1, location);
+                    Assert.assertFalse(g.isPhased(), location);
+                    for (final String field : List.of(VCFConstants.PHASE_SET_KEY,
+                            GATKVCFConstants.HAPLOTYPE_CALLER_PHASING_ID_KEY,
+                            GATKVCFConstants.HAPLOTYPE_CALLER_PHASING_GT_KEY)) {
+                        Assert.assertFalse(g.hasExtendedAttribute(field), location + " " + field);
+                    }
+                }
                 //homRef sites are sometimes filtered because they had low quality, filtered alleles that GGVCFs genotyped out
                 //ideally if the site wasn't homRef and had a good allele it would be PASS, but htsjdk will only output genotype filters if at least one genotype is filtered
             }
@@ -623,18 +645,8 @@ public class GenotypeGVCFsIntegrationTest extends CommandLineProgramTest {
                 }
             }
 
-            //make sure phasing is retained
-            if (vc.getStart() == 317 || vc.getStart() == 320) {
-                VariantContextTestUtils.assertGenotypeIsPhasedWithAttributes(vc.getGenotype(2));
-            }
-
             //make sure *-only variants are dropped
             Assert.assertFalse(starPositions.contains(vc.getStart()));
-
-            //sample 0 is also phased
-            if (vc.getStart() == 4713 || vc.getStart() == 4720) {
-                VariantContextTestUtils.assertGenotypeIsPhasedWithAttributes(vc.getGenotype(0));
-            }
 
             //MT:4769 in combined GVCF has uncalled alleles
             if (vc.getStart() == 4769) {
@@ -715,6 +727,207 @@ public class GenotypeGVCFsIntegrationTest extends CommandLineProgramTest {
         Assert.assertEquals(results.get(0).getStart(), 263);
         Assert.assertEquals(results.get(0).getReference().getBaseString(), "A");
         Assert.assertEquals(results.get(0).getAlternateAllele(0).getBaseString(), "G");
+    }
+
+    @Test
+    public void testSomaticGenotypingRetainsRelativePhaseWhenCallsAreUnchanged() throws IOException {
+        final String template = Files.readString(getTestFile("two-sample-somatic-phase.g.vcf").toPath());
+        final String header = template.substring(0, template.indexOf("#CHROM"))
+                + "#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\tFORMAT\tfabricated\n";
+        final String format = "GT:AD:AF:DP:PGT:PID:PS:SQ";
+        final File input = createTempFile("somaticPhase", ".g.vcf");
+        Files.writeString(input.toPath(), header
+                + "fixture\t100\t.\tATCG\tA,AG,<NON_REF>\t.\t.\tDP=20\t" + format
+                + "\t2|0:10,0,10,0:0.0,0.5,0.0:20:1|0:group100:100:0,30,0\n"
+                + "fixture\t140\t.\tA\tC,<NON_REF>\t.\t.\tDP=20\t" + format
+                + "\t1|0:10,10,0:0.5,0.0:20:1|0:group140:140:30,0\n"
+                + "fixture\t150\t.\tA\tG,<NON_REF>\t.\t.\tDP=20\t" + format
+                + "\t0|1:10,10,0:0.5,0.0:20:0|1:group140:140:30,0\n"
+                + "fixture\t170\t.\tA\tC,G,<NON_REF>\t.\t.\tDP=20\t" + format
+                + "\t1|0:10,2,8,0:0.1,0.4,0.0:20:1|0:group170:170:0,30,0\n");
+        final File output = createTempFile("somaticPhase", ".vcf");
+        runCommandLine(new ArgumentsBuilder().addReference(getTestFile("single-sample-phase.fa"))
+                .addVCF(input).addOutput(output).add(CombineGVCFs.SOMATIC_INPUT_LONG_NAME, true));
+        final Map<Integer, VariantContext> calls = VariantContextTestUtils.getVariantContexts(output).stream()
+                .collect(Collectors.toMap(VariantContext::getStart, vc -> vc));
+        Assert.assertEquals(calls.keySet(), Set.of(100, 140, 150, 170));
+        final Genotype first = calls.get(140).getGenotype(0);
+        final Genotype second = calls.get(150).getGenotype(0);
+        Assert.assertTrue(first.isPhased() && second.isPhased());
+        Assert.assertEquals(first.getAlleles(), List.of(calls.get(140).getAlternateAllele(0), calls.get(140).getReference()));
+        Assert.assertEquals(second.getAlleles(), List.of(calls.get(150).getReference(), calls.get(150).getAlternateAllele(0)));
+        Assert.assertEquals(first.getExtendedAttribute(VCFConstants.PHASE_SET_KEY),
+                second.getExtendedAttribute(VCFConstants.PHASE_SET_KEY));
+        Assert.assertEquals(first.getExtendedAttribute(GATKVCFConstants.HAPLOTYPE_CALLER_PHASING_ID_KEY),
+                second.getExtendedAttribute(GATKVCFConstants.HAPLOTYPE_CALLER_PHASING_ID_KEY));
+        Assert.assertNotEquals(first.getAlleles().indexOf(calls.get(140).getAlternateAllele(0)),
+                second.getAlleles().indexOf(calls.get(150).getAlternateAllele(0)),
+                "The two called ALTs must remain on opposite copies");
+        Assert.assertEquals(first.getExtendedAttribute(GATKVCFConstants.HAPLOTYPE_CALLER_PHASING_GT_KEY), "1|0");
+        Assert.assertEquals(second.getExtendedAttribute(GATKVCFConstants.HAPLOTYPE_CALLER_PHASING_GT_KEY), "0|1");
+        for (final Genotype gt : List.of(first, second)) {
+            Assert.assertEquals(gt.getAD(), new int[] {10, 10});
+            Assert.assertEquals(gt.getDP(), 20);
+            Assert.assertEquals(VariantContextGetters.getAttributeAsDoubleArray(gt, "AF", () -> null, 0.0)[0], 0.5, 0.001);
+            Assert.assertEquals(VariantContextGetters.getAttributeAsDoubleArray(gt, "SQ", () -> null, 0.0)[0], 30.0, 0.001);
+        }
+
+        final VariantContext pruned = calls.get(100);
+        final Genotype prunedGT = pruned.getGenotype(0);
+        Assert.assertEquals(pruned.getReference(), Allele.create("ATC", true));
+        Assert.assertEquals(pruned.getAlternateAlleles(), List.of(Allele.create("A")));
+        Assert.assertEquals(prunedGT.getAlleles(), List.of(Allele.create("A"), pruned.getReference()));
+        Assert.assertTrue(prunedGT.isPhased());
+        Assert.assertEquals(prunedGT.getExtendedAttribute(VCFConstants.PHASE_SET_KEY).toString(), "100");
+        Assert.assertEquals(prunedGT.getExtendedAttribute(GATKVCFConstants.HAPLOTYPE_CALLER_PHASING_ID_KEY), "group100");
+        Assert.assertEquals(prunedGT.getExtendedAttribute(GATKVCFConstants.HAPLOTYPE_CALLER_PHASING_GT_KEY), "1|0");
+        Assert.assertEquals(prunedGT.getAD(), new int[] {10, 10});
+        Assert.assertEquals(prunedGT.getDP(), 20);
+        Assert.assertEquals(VariantContextGetters.getAttributeAsDoubleArray(prunedGT, "AF", () -> null, 0.0)[0], 0.5, 0.001);
+        Assert.assertEquals(VariantContextGetters.getAttributeAsDoubleArray(prunedGT, "SQ", () -> null, 0.0)[0], 30.0, 0.001);
+
+        final VariantContext changed = calls.get(170);
+        final Genotype changedGT = changed.getGenotype(0);
+        Assert.assertEquals(changed.getAlternateAlleles(), List.of(Allele.create("G")));
+        Assert.assertEquals(changedGT.getAlleles(), List.of(changed.getReference(), Allele.create("G")));
+        Assert.assertFalse(changedGT.isPhased());
+        Assert.assertFalse(changedGT.hasExtendedAttribute(VCFConstants.PHASE_SET_KEY));
+        Assert.assertFalse(changedGT.hasExtendedAttribute(GATKVCFConstants.HAPLOTYPE_CALLER_PHASING_ID_KEY));
+        Assert.assertFalse(changedGT.hasExtendedAttribute(GATKVCFConstants.HAPLOTYPE_CALLER_PHASING_GT_KEY));
+        Assert.assertEquals(changedGT.getAD(), new int[] {10, 8});
+        Assert.assertEquals(changedGT.getDP(), 20);
+        Assert.assertEquals(VariantContextGetters.getAttributeAsDoubleArray(changedGT, "AF", () -> null, 0.0)[0], 0.4, 0.001);
+        Assert.assertEquals(VariantContextGetters.getAttributeAsDoubleArray(changedGT, "SQ", () -> null, 0.0)[0], 30.0, 0.001);
+    }
+
+    @DataProvider
+    public Object[][] somaticPhaseCases() {
+        return new Object[][] {{false, false}, {true, false}, {false, true}};
+    }
+
+    @Test(dataProvider = "somaticPhaseCases")
+    public void testTwoSampleSomaticPhase(final boolean changedCall, final boolean nonRefInGT) throws IOException {
+        final File input = createTempFile("twoSampleSomaticPhase", ".g.vcf");
+        Files.copy(getTestFile("two-sample-somatic-phase.g.vcf").toPath(), input.toPath(),
+                StandardCopyOption.REPLACE_EXISTING);
+        if (nonRefInGT) {
+            final List<String> lines = Files.readAllLines(input.toPath());
+            for (int i = 0; i < lines.size(); i++) {
+                if (lines.get(i).startsWith("#")) {
+                    continue;
+                }
+                final String[] row = lines.get(i).split("\t");
+                final List<String> format = Arrays.asList(row[8].split(":"));
+                final int gt = format.indexOf("GT");
+                final int pgt = format.indexOf("PGT");
+                final int placeholder = Arrays.asList(row[4].split(",")).indexOf("<NON_REF>") + 1;
+                for (int sample = 9; sample < row.length; sample++) {
+                    final String[] fields = row[sample].split(":");
+                    fields[gt] = fields[gt].startsWith("0|") ? fields[gt] + "|" + placeholder
+                            : placeholder + "|" + fields[gt];
+                    if (row[1].equals("100")) {
+                        // These indexes describe the original allele list, where the called deletion is ALT 2.
+                        fields[pgt] = sample == 9 ? "2|0" : "0|2";
+                    }
+                    row[sample] = String.join(":", fields);
+                }
+                lines.set(i, String.join("\t", row));
+            }
+            Files.write(input.toPath(), lines);
+        }
+        if (changedCall) {
+            // A calls C in the input but only G passes somatic regenotyping. B calls G in both.
+            Files.writeString(input.toPath(), "fixture\t170\t.\tA\tC,G,<NON_REF>\t.\t.\tDP=45\tGT:AD:AF:DP:PGT:PID:PS:SQ"
+                    + "\t1|0:10,2,8,0:0.1,0.4,0.0:20:1|0:probe_SampleA:100:0,30,0"
+                    + "\t2|0:15,0,10,0:0.0,0.4,0.0:25:1|0:probe_SampleB:100:0,30,0\n",
+                    java.nio.file.StandardOpenOption.APPEND);
+        }
+        runCommandLine(new ArgumentsBuilder().addInput(input).getArgsList(), "IndexFeatureFile");
+        final Map<Integer, VariantContext> before = indexedNativeRows(input, "fixture", 200);
+        final File output = createTempFile("twoSampleSomaticPhase", ".vcf");
+        runCommandLine(new ArgumentsBuilder().addReference(getTestFile("single-sample-phase.fa"))
+                .addVCF(input).addOutput(output).add(CombineGVCFs.SOMATIC_INPUT_LONG_NAME, true)
+                .add("create-output-variant-index", true).add("add-output-vcf-command-line", false));
+        final Map<Integer, VariantContext> after = indexedNativeRows(output, "fixture", 200);
+        Assert.assertEquals(before.keySet(), changedCall ? Set.of(100, 140, 150, 170) : Set.of(100, 140, 150));
+        Assert.assertEquals(after.keySet(), before.keySet());
+        Assert.assertEquals(before.get(100).getAlleles(), List.of(Allele.create("ATCG", true),
+                Allele.create("A"), Allele.create("AG"), Allele.NON_REF_ALLELE));
+        Assert.assertEquals(after.get(100).getAlleles(), List.of(Allele.create("ATC", true), Allele.create("A")));
+
+        for (final int site : before.keySet()) {
+            final VariantContext inputVC = before.get(site);
+            final VariantContext outputVC = after.get(site);
+            Assert.assertEquals(outputVC.getSampleNames(), Set.of("SampleA", "SampleB"));
+            Assert.assertEquals(outputVC.getNAlleles(), 2);
+            Assert.assertEquals(outputVC.getAttributeAsInt("DP", -1), 45);
+            for (final String sample : List.of("SampleA", "SampleB")) {
+                final boolean sampleA = sample.equals("SampleA");
+                final Genotype source = inputVC.getGenotype(sample);
+                final Genotype result = outputVC.getGenotype(sample);
+                final Allele alt = outputVC.getAlternateAllele(0);
+                Assert.assertEquals(alt.getBaseString(), switch (site) { case 100 -> "A"; case 140 -> "C"; default -> "G"; });
+                Assert.assertEquals(Collections.frequency(result.getAlleles(), alt), 1);
+                Assert.assertEquals(result.getDP(), source.getDP());
+                final boolean lostPhase = sampleA && site == 170;
+                Assert.assertEquals(result.getAD(), new int[] {sampleA ? 10 : 15, lostPhase ? 8 : 10});
+                Assert.assertEquals(VariantContextGetters.getAttributeAsDoubleArray(result, "AF", () -> null, 0.0),
+                        new double[] {sampleA && !lostPhase ? 0.5 : 0.4});
+                Assert.assertEquals(VariantContextGetters.getAttributeAsDoubleArray(result, "SQ", () -> null, 0.0),
+                        new double[] {30.0});
+                if (lostPhase) {
+                    Assert.assertEquals(source.getAllele(0), Allele.create("C"));
+                    Assert.assertEquals(result.getAlleles(), List.of(outputVC.getReference(), alt));
+                    Assert.assertFalse(result.isPhased());
+                    for (final String field : List.of("PS", "PID", "PGT")) {
+                        Assert.assertFalse(result.hasExtendedAttribute(field), field + " at " + site + "/" + sample);
+                    }
+                } else {
+                    final int altCopy = sampleA && site == 150 ? 1 : 0;
+                    final Allele sourceAlt = Allele.create(site == 100 ? "AG" : alt.getBaseString());
+                    if (nonRefInGT) {
+                        Assert.assertTrue(source.isPhased());
+                        Assert.assertEquals(source.getAlleles(), altCopy == 0
+                                ? List.of(Allele.NON_REF_ALLELE, sourceAlt, inputVC.getReference())
+                                : List.of(inputVC.getReference(), sourceAlt, Allele.NON_REF_ALLELE));
+                        if (site == 100) {
+                            Assert.assertEquals(source.getExtendedAttribute("PGT"), sampleA ? "2|0" : "0|2");
+                        }
+                    } else {
+                        Assert.assertEquals(phaseCopy(source, sourceAlt), altCopy);
+                    }
+                    Assert.assertEquals(result.getAlleles(), altCopy == 0 ? List.of(alt, outputVC.getReference())
+                            : List.of(outputVC.getReference(), alt), "GT at " + site + "/" + sample);
+                    Assert.assertEquals(phaseCopy(result, alt), altCopy);
+                    Assert.assertEquals(String.valueOf(result.getExtendedAttribute("PS")), "100");
+                    if (nonRefInGT && site == 100 && !sampleA) {
+                        Assert.assertFalse(result.hasExtendedAttribute("PID"));
+                        Assert.assertFalse(result.hasExtendedAttribute("PGT"));
+                    } else {
+                        Assert.assertEquals(result.getExtendedAttribute("PID"), "probe_" + sample);
+                        Assert.assertEquals(result.getExtendedAttribute("PGT"), altCopy == 0 ? "1|0" : "0|1");
+                    }
+                }
+            }
+        }
+    }
+
+    private Map<Integer, VariantContext> indexedNativeRows(final File file, final String contig, final int end) {
+        try (final VCFFileReader reader = new VCFFileReader(file, true)) {
+            final List<VariantContext> sequential = new ArrayList<>();
+            reader.iterator().forEachRemaining(sequential::add);
+            final List<VariantContext> indexed = new ArrayList<>();
+            reader.query(contig, 1, end).forEachRemaining(indexed::add);
+            VariantContextTestUtils.assertEqualVariants(indexed, sequential);
+            return indexed.stream().filter(vc -> !vc.getAlternateAlleles().equals(List.of(Allele.NON_REF_ALLELE)))
+                    .collect(Collectors.toMap(VariantContext::getStart, vc -> vc));
+        }
+    }
+
+    private int phaseCopy(final Genotype genotype, final Allele allele) {
+        Assert.assertTrue(genotype.isPhased());
+        Assert.assertEquals(Collections.frequency(genotype.getAlleles(), allele), 1);
+        return genotype.getAlleles().indexOf(allele);
     }
 
     @Test

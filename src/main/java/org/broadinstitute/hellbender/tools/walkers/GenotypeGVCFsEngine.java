@@ -133,8 +133,10 @@ public class GenotypeGVCFsEngine
             ref.setWindow(dragStrParams.maximumLengthInBasePairs(), dragStrParams.maximumLengthInBasePairs());
         }
         genotypingEngine.setReferenceContext(ref);
+        final List<VariantContext> somaticPhaseSources = somaticInput ? variantsToProcess.stream()
+                .filter(vc -> vc.getStart() == loc.getStart()).collect(Collectors.toList()) : Collections.emptyList();
         final VariantContext mergedVC = merger.merge(variantsToProcess, loc, ref.getBase(), true, false);
-        final VariantContext regenotypedVC = somaticInput ? regenotypeSomaticVC(mergedVC, ref, features, outputNonVariants, tlodThreshold, sqThreshold, afTolerance) :
+        final VariantContext regenotypedVC = somaticInput ? regenotypeSomaticVC(mergedVC, ref, features, outputNonVariants, tlodThreshold, sqThreshold, afTolerance, somaticPhaseSources) :
                 regenotypeVC(mergedVC, ref, features, outputNonVariants);
 
         return regenotypedVC;
@@ -252,14 +254,14 @@ public class GenotypeGVCFsEngine
      * Re-genotype (and re-annotate) a combined genomic VC
      * @return a new VariantContext or null if the site turned monomorphic and we don't want such sites
      */
-    private VariantContext regenotypeSomaticVC(final VariantContext originalVC, final ReferenceContext ref, final FeatureContext features, boolean includeNonVariants, double tlodThreshold, double sqThreshold, double afTolerance) {
+    private VariantContext regenotypeSomaticVC(final VariantContext originalVC, final ReferenceContext ref, final FeatureContext features, boolean includeNonVariants, double tlodThreshold, double sqThreshold, double afTolerance, final List<VariantContext> phaseSources) {
         Utils.nonNull(originalVC);
 
         final VariantContext result;
         if ( originalVC.isVariant()  && originalVC.getAttributeAsInt(VCFConstants.DEPTH_KEY,0) > 0 ) {
-            result = callSomaticGenotypes(originalVC, tlodThreshold, sqThreshold, afTolerance);
+            result = callSomaticGenotypes(originalVC, tlodThreshold, sqThreshold, afTolerance, phaseSources);
         } else if (includeNonVariants) {
-            result = originalVC;
+            result = restoreSomaticPhase(originalVC, phaseSources);
         } else {
             result = null;
         }
@@ -273,7 +275,8 @@ public class GenotypeGVCFsEngine
      * @param vc input VariantContext with no-called genotypes
      * @return a VC with called genotypes and low quality alleles removed, may be null
      */
-    private VariantContext callSomaticGenotypes(final VariantContext vc, double tlodThreshold, double sqThreshold, double afTolerance) {
+    private VariantContext callSomaticGenotypes(final VariantContext vc, double tlodThreshold, double sqThreshold, double afTolerance,
+                                               final List<VariantContext> phaseSources) {
         final List<Genotype> newGenotypes = new ArrayList<>();
         final GenotypesContext genotypes = vc.getGenotypes();
         final double[] perAlleleLikelihoodSums = new double[vc.getAlleles().size()];  //needs the ref for the subsetting utils
@@ -333,7 +336,7 @@ public class GenotypeGVCFsEngine
 
         //if we didn't drop alleles then we're done!
         if (allelesToKeep.size() == regenotypedVC.getAlleles().size()) {
-            return regenotypedVC;
+            return restoreSomaticPhase(regenotypedVC, phaseSources);
         }
 
         final int[] relevantIndices = allelesToKeep.stream().mapToInt(a -> regenotypedVC.getAlleles().indexOf(a)).toArray();
@@ -341,7 +344,8 @@ public class GenotypeGVCFsEngine
         //do another pass over genotypes to drop the alleles that aren't called
         final GenotypesContext reducedGenotypes = AlleleSubsettingUtils.subsetSomaticAlleles(outputHeader, regenotypedVC.getGenotypes(), allelesToKeep, relevantIndices);
         final VariantContext subsetVC = builder.alleles(allelesToKeep).genotypes(reducedGenotypes).make();
-        final VariantContext trimmedVC = GATKVariantContextUtils.trimAlleles(subsetVC, true, true);
+        final VariantContext phasedSubset = restoreSomaticPhase(subsetVC, phaseSources);
+        final VariantContext trimmedVC = GATKVariantContextUtils.trimAlleles(phasedSubset, true, true);
         if (GATKVariantContextUtils.isProperlyPolymorphic(trimmedVC)) {
             return trimmedVC;
         }
@@ -350,9 +354,126 @@ public class GenotypeGVCFsEngine
         }
     }
 
-    // If includeNonVariants is set, we're using group-by-locus traversal. To match GATK3 GenotypeGVCFs,
-    // see if there is a variant in the overlapping group that starts exactly at the locus start position, and if so
-    // prioritize and process only that variant. Otherwise process all of the overlapping variants.
+    @VisibleForTesting
+    static VariantContext restoreSomaticPhase(final VariantContext result,
+                                              final List<VariantContext> sources) {
+        final GenotypesContext restored = GenotypesContext.create(result.getNSamples());
+        for (final Genotype after : result.getGenotypes()) {
+            VariantContext source = null;
+            for (final VariantContext record : sources) {
+                if (record.hasGenotype(after.getSampleName())) {
+                    if (source != null) {
+                        source = null; // More than one exact-start record supplies this sample.
+                        break;
+                    }
+                    source = record;
+                }
+            }
+            restored.add(restoreGenotypePhase(after, result.getAlleles(), source));
+        }
+        return new VariantContextBuilder(result).genotypes(restored).make();
+    }
+
+    private static Genotype restoreGenotypePhase(final Genotype after, final List<Allele> resultAlleles,
+                                                final VariantContext source) {
+        Genotype before = source == null ? null : source.getGenotype(after.getSampleName());
+        final String pgtKey = GATKVCFConstants.HAPLOTYPE_CALLER_PHASING_GT_KEY;
+        final String pidKey = GATKVCFConstants.HAPLOTYPE_CALLER_PHASING_ID_KEY;
+        final String psKey = VCFConstants.PHASE_SET_KEY;
+        if (!after.isPhased() && !after.hasExtendedAttribute(pgtKey) && !after.hasExtendedAttribute(pidKey)
+                && !after.hasExtendedAttribute(psKey) && (before == null ||
+                (!before.isPhased() && !before.hasExtendedAttribute(pgtKey)))) {
+            return after;
+        }
+
+        // Mutect2 reference-confidence GT can include one placeholder alongside the concrete copies.
+        if (before != null && before.isPhased() && after.getPloidy() > 1
+                && before.getPloidy() == after.getPloidy() + 1
+                && before.getAlleles().contains(Allele.NON_REF_ALLELE)) {
+            final List<Allele> concrete = before.getAlleles().stream()
+                    .filter(allele -> !allele.equals(Allele.NON_REF_ALLELE)).collect(Collectors.toList());
+            if (concrete.size() == after.getPloidy() && concrete.stream().allMatch(allele ->
+                    allele.isCalled() && !allele.isSymbolic() && !allele.equals(Allele.SPAN_DEL))) {
+                before = new GenotypeBuilder(before).alleles(concrete).make();
+            }
+        }
+
+        final List<Allele> ordered = new ArrayList<>(2);
+        if (before != null && before.getPloidy() == after.getPloidy() && after.getPloidy() > 0) {
+            for (final Allele allele : before.getAlleles()) {
+                final int index = resultAlleles.indexOf(allele);
+                if (!allele.isCalled() || allele.equals(Allele.NON_REF_ALLELE) || index < 0) {
+                    break;
+                }
+                ordered.add(resultAlleles.get(index));
+            }
+        }
+        final boolean sameCall = !ordered.isEmpty() && ordered.size() == after.getPloidy() && ordered.stream().allMatch(allele ->
+                Collections.frequency(ordered, allele) == Collections.frequency(after.getAlleles(), allele));
+        final boolean phased = sameCall && before.isPhased();
+        final GenotypeBuilder builder = new GenotypeBuilder(after).phased(phased);
+        final Map<String, Object> attributes = new HashMap<>(after.getExtendedAttributes());
+        attributes.remove(pgtKey);
+        attributes.remove(pidKey);
+        attributes.remove(psKey);
+        if (phased) {
+            builder.alleles(ordered);
+            if (before.hasExtendedAttribute(psKey)) {
+                attributes.put(psKey, before.getExtendedAttribute(psKey));
+            }
+        }
+        if (sameCall && before.hasExtendedAttribute(pgtKey)) {
+            final String pgt = mapPhysicalPhase(source, before, String.valueOf(before.getExtendedAttribute(pgtKey)));
+            if (pgt != null) {
+                attributes.put(pgtKey, after.isHomVar() ? GenotypeGVCFs.PHASED_HOM_VAR_STRING : pgt);
+                if (before.hasExtendedAttribute(pidKey)) {
+                    attributes.put(pidKey, before.getExtendedAttribute(pidKey));
+                }
+            }
+        }
+        return builder.noAttributes().attributes(attributes).make();
+    }
+
+    private static String mapPhysicalPhase(final VariantContext source, final Genotype before, final String pgt) {
+        if (before.getPloidy() != 2) {
+            return null;
+        }
+        final List<Allele> siteAlts = source.getAlternateAlleles().stream()
+                .filter(a -> !a.isSymbolic() && !a.equals(Allele.SPAN_DEL))
+                .filter(before.getAlleles()::contains).collect(Collectors.toList());
+        if (siteAlts.size() != 1) {
+            return null;
+        }
+        // Physical phase describes the site-specific ALT. A spanning deletion counts as 0 here.
+        if (pgt.equals("0|1") || pgt.equals("1|0") || pgt.equals("1|1")) {
+            if (before.isHet()) {
+                final Allele alt = siteAlts.get(0);
+                final String expected = (before.getAllele(0).equals(alt) ? "1" : "0") + "|"
+                        + (before.getAllele(1).equals(alt) ? "1" : "0");
+                final int calledAltCopies = (before.getAllele(0).equals(alt) ? 1 : 0)
+                        + (before.getAllele(1).equals(alt) ? 1 : 0);
+                final int pgtAltCopies = (pgt.charAt(0) == '1' ? 1 : 0)
+                        + (pgt.charAt(2) == '1' ? 1 : 0);
+                if (calledAltCopies != pgtAltCopies) {
+                    return null;
+                }
+                return !before.isPhased() || pgt.equals(expected) ? pgt : null;
+            }
+            return pgt;
+        }
+        if (!before.isPhased()) {
+            return null;
+        }
+        final Allele left = before.getAllele(0);
+        final Allele right = before.getAllele(1);
+        final String indexed = source.getAlleleIndex(left) + "|" + source.getAlleleIndex(right);
+        if (pgt.equals(indexed)) {
+            final Allele alt = siteAlts.get(0);
+            return (left.equals(alt) ? "1" : "0") + "|" + (right.equals(alt) ? "1" : "0");
+        }
+        return null;
+    }
+
     private List<VariantContext> getVariantSubsetToProcess(final Locatable loc, List<VariantContext> preProcessedVariants) {
         if (includeNonVariants) {
             final List<VariantContext> matchingStart =
