@@ -1,0 +1,11 @@
+##fileformat=VCFv4.2
+##contig=<ID=fabricated,length=120>
+##ALT=<ID=NON_REF,Description="Any possible alternate allele">
+##INFO=<ID=DP,Number=1,Type=Integer,Description="Site depth">
+##FORMAT=<ID=GT,Number=1,Type=String,Description="Genotype">
+##FORMAT=<ID=DP,Number=1,Type=Integer,Description="Sample depth">
+##FORMAT=<ID=AF,Number=A,Type=Float,Description="Allele fractions">
+##FORMAT=<ID=TLOD,Number=A,Type=Float,Description="Tumor log odds">
+##FORMAT=<ID=AD,Number=R,Type=Integer,Description="Allele depths">
+#CHROM	POS	ID	REF	ALT	QUAL	FILTER	INFO	FORMAT	missing
+fabricated	65	.	A	C,G,<NON_REF>	.	.	DP=30	GT:AF:TLOD:DP	0/1:0.43,0.03,0:20,1,0:30
