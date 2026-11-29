@@ -1,5 +1,6 @@
 package org.broadinstitute.hellbender.tools.walkers;
 
+import htsjdk.samtools.reference.FastaReferenceWriterBuilder;
 import htsjdk.samtools.seekablestream.SeekablePathStream;
 import htsjdk.samtools.util.FileExtensions;
 import htsjdk.samtools.util.Locatable;
@@ -7,6 +8,7 @@ import htsjdk.variant.utils.VCFHeaderReader;
 import htsjdk.variant.variantcontext.Allele;
 import htsjdk.variant.variantcontext.Genotype;
 import htsjdk.variant.variantcontext.VariantContext;
+import htsjdk.variant.vcf.VCFFileReader;
 import htsjdk.variant.vcf.VCFConstants;
 import htsjdk.variant.vcf.VCFHeader;
 import htsjdk.variant.vcf.VCFHeaderLineCount;
@@ -38,6 +40,7 @@ import org.testng.annotations.Test;
 import javax.ws.rs.core.Variant;
 import java.io.File;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
@@ -78,6 +81,104 @@ public class GenotypeGVCFsIntegrationTest extends CommandLineProgramTest {
     private static final List<String> ATTRIBUTES_TO_IGNORE = Arrays.asList("FS","RAW_MQ","RGQ","MQ"); //MQ data format and key have changed since GATK3
 
     private static final String ALLELE_SPECIFIC_DIRECTORY = toolsTestDir + "walkers/annotator/allelespecific";
+
+    @DataProvider
+    public Object[][] genotypeSummariesRequested() {
+        return new Object[][]{{true}, {false}};
+    }
+
+    @Test(dataProvider = "genotypeSummariesRequested")
+    public void testGqSummaryWithNewContributor(final boolean requested) throws IOException {
+        final String fixture = Files.readString(getTestFile("synthetic-gq-new-contributor.g.vcf").toPath());
+        final VariantContext call = genotypeGqSummaryFixture(fixture, requested, false);
+        Assert.assertEquals(call.getGenotype("synthetic").getGQ(), 80);
+        Assert.assertEquals(call.getGenotype("spanning").getGQ(), 90);
+        if (requested) {
+            assertTwoGqSummaries(call);
+        } else {
+            assertNoGqSummaries(call);
+        }
+    }
+
+    @Test(dataProvider = "genotypeSummariesRequested")
+    public void testGqSummaryWithIntactContributors(final boolean requested) throws IOException {
+        final String fixture = Files.readString(getTestFile("synthetic-gq-new-contributor.g.vcf").toPath())
+                .replace(":40:.:90,0,150,200", ":40:90:90,0,150,200")
+                .replace("GQ_MEAN=80.00", "GQ_MEAN=85.00;GQ_STDDEV=7.07");
+        final VariantContext call = genotypeGqSummaryFixture(fixture, requested, false);
+        Assert.assertEquals(call.getGenotype("synthetic").getGQ(), 80);
+        Assert.assertEquals(call.getGenotype("spanning").getGQ(), 90);
+        assertTwoGqSummaries(call);
+    }
+
+    @Test
+    public void testGqSummaryWithChangedContributor() throws IOException {
+        final String fixture = Files.readString(getTestFile("synthetic-gq-new-contributor.g.vcf").toPath())
+                .replace(":40:.:90,0,150,200", ":40:70:90,0,150,200")
+                .replace("GQ_MEAN=80.00", "GQ_MEAN=75.00;GQ_STDDEV=7.07");
+        final VariantContext call = genotypeGqSummaryFixture(fixture, false, false);
+        Assert.assertEquals(call.getGenotype("synthetic").getGQ(), 80);
+        Assert.assertEquals(call.getGenotype("spanning").getGQ(), 90);
+        assertNoGqSummaries(call);
+    }
+
+    @Test(dataProvider = "genotypeSummariesRequested")
+    public void testGqSummaryAfterForcedReferenceCleanup(final boolean requested) throws IOException {
+        final String fixture = Files.readString(getTestFile("synthetic-gq-reference-cleanup.g.vcf").toPath());
+        final VariantContext call = genotypeGqSummaryFixture(fixture, requested, true);
+        Assert.assertEquals(call.getNAlleles(), 1);
+        Assert.assertEquals(call.getGenotype("synthetic").getAlleles(), List.of(call.getReference()));
+        for (final String sample : List.of("spanning", "third")) {
+            Assert.assertEquals(call.getGenotype(sample).getAlleles(), Collections.nCopies(2, call.getReference()));
+        }
+        for (final Genotype genotype : call.getGenotypes()) {
+            Assert.assertFalse(genotype.hasGQ());
+            Assert.assertFalse(genotype.hasPL());
+            Assert.assertEquals(genotype.getDP(), 40);
+        }
+        final String rgq = GATKVCFConstants.REFERENCE_GENOTYPE_QUALITY;
+        Assert.assertEquals(call.getGenotype("synthetic").getExtendedAttribute(rgq).toString(), "10");
+        Assert.assertEquals(call.getGenotype("spanning").getExtendedAttribute(rgq).toString(), "20");
+        Assert.assertEquals(call.getGenotype("third").getExtendedAttribute(rgq).toString(), "30");
+        assertNoGqSummaries(call);
+    }
+
+    private static void assertTwoGqSummaries(final VariantContext call) {
+        Assert.assertEquals(call.getAttributeAsDouble(GATKVCFConstants.GQ_MEAN_KEY, -1), 85.00);
+        Assert.assertEquals(call.getAttributeAsDouble(GATKVCFConstants.GQ_STDEV_KEY, -1), 7.07);
+    }
+
+    private static void assertNoGqSummaries(final VariantContext call) {
+        Assert.assertFalse(call.hasAttribute(GATKVCFConstants.GQ_MEAN_KEY), "Obsolete GQ mean");
+        Assert.assertFalse(call.hasAttribute(GATKVCFConstants.GQ_STDEV_KEY), "Obsolete GQ standard deviation");
+    }
+
+    private VariantContext genotypeGqSummaryFixture(final String fixture, final boolean requested, final boolean forced) throws IOException {
+        final File reference = createTempFile("genotypeGqSummary", ".fa");
+        final byte[] bases = ("A".repeat(60) + "GAAGTCC" + "A".repeat(53)).getBytes(StandardCharsets.US_ASCII);
+        try (final var writer = new FastaReferenceWriterBuilder().setFastaFile(reference.toPath())
+                .setMakeFaiOutput(true).setMakeDictOutput(true).build()) {
+            writer.appendSequence("fabricated", "", bases);
+        }
+        final File input = createTempFile("genotypeGqInput", ".g.vcf");
+        Files.writeString(input.toPath(), fixture);
+        runCommandLine(new ArgumentsBuilder().addInput(input).getArgsList(), "IndexFeatureFile");
+        final File output = createTempFile("genotypeGqOutput", ".vcf");
+        final ArgumentsBuilder args = new ArgumentsBuilder().addReference(reference).addVCF(input).addOutput(output)
+                .addInterval(new SimpleInterval("fabricated", 40, 70)).addRaw(requested ? "-A" : "-AX").addRaw("GenotypeSummaries");
+        if (forced) {
+            args.add(GenotypeGVCFs.FORCE_OUTPUT_INTERVALS_NAME, "fabricated:65-65");
+        }
+        runCommandLine(args);
+        final List<VariantContext> sequential = VariantContextTestUtils.getVariantContexts(output);
+        final List<VariantContext> indexed = new ArrayList<>();
+        try (final VCFFileReader reader = new VCFFileReader(output, true);
+             final var query = reader.query("fabricated", 40, 70)) {
+            query.forEachRemaining(indexed::add);
+        }
+        VariantContextTestUtils.assertEqualVariants(indexed, sequential);
+        return indexed.stream().filter(call -> call.getStart() == 65).findFirst().orElseThrow();
+    }
 
     @DataProvider(name = "gvcfsToGenotype")
     public Object[][] gvcfsToGenotype() {
