@@ -105,6 +105,41 @@ public class AS_InbreedingCoeffUnitTest extends ReducibleAnnotationBaseTest {
     }
 
     @Test
+    public void testMultiallelicDenominatorUsesSamplesWithLikelihoodEvidence() {
+        final Allele G = Allele.create("G");
+        final List<Allele> alleles = Arrays.asList(Aref, C, G);
+        final List<Genotype> genotypes = new ArrayList<>();
+        final int[] agPLs = {100, 100, 100, 0, 100, 100};
+        for (int i = 0; i < 8; i++) {
+            genotypes.add(makeG("ag" + i, Aref, G, agPLs));
+        }
+        genotypes.add(makeG("cg", C, G, 100, 100, 100, 100, 0, 100));
+        genotypes.add(makeG("aa", Aref, Aref, 0, 100, 100, 100, 100, 100));
+
+        final AS_InbreedingCoeff annotation = new AS_InbreedingCoeff();
+        final String key = GATKVCFConstants.AS_INBREEDING_COEFFICIENT_KEY;
+        final VariantContext complete = makeVC("complete", alleles, genotypes.toArray(new Genotype[0]));
+        assertEquals(complete.getCalledChrCount(), 20);
+        assertEquals(annotation.annotate(null, complete, null).get(key), "-0.0526,-0.8182");
+
+        final GenotypeBuilder partial = new GenotypeBuilder("partial", Arrays.asList(G, Allele.NO_CALL));
+        genotypes.add(partial.make());
+        final VariantContext withoutPL = makeVC("withoutPL", alleles, genotypes.toArray(new Genotype[0]));
+        assertEquals(withoutPL.getCalledChrCount(), 21);
+        assertEquals(annotation.annotate(null, withoutPL, null).get(key), "-0.0526,-0.8182");
+
+        genotypes.set(genotypes.size() - 1, partial.PL(agPLs).make());
+        final VariantContext withPL = makeVC("withPL", alleles, genotypes.toArray(new Genotype[0]));
+        assertEquals(withPL.getCalledChrCount(), 21);
+        assertEquals(annotation.annotate(null, withPL, null).get(key), "-0.0476,-0.8333");
+
+        genotypes.set(genotypes.size() - 1, new GenotypeBuilder("gqOnlyRef", Arrays.asList(Aref, Aref)).GQ(99).make());
+        final VariantContext withGQ = makeVC("withGQ", alleles, genotypes.toArray(new Genotype[0]));
+        assertEquals(withGQ.getCalledChrCount(), 22);
+        assertEquals(annotation.annotate(null, withGQ, null).get(key), "-0.0476,-0.6923");
+    }
+
+    @Test
     public void testSingletonVsCommonAllele() {
 
         final List<Genotype> allGTs = new ArrayList<>();
