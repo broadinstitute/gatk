@@ -140,6 +140,8 @@ public abstract class MultiVariantWalker extends VariantWalkerBase {
                                 new ReadsContext(reads, variantInterval, readFilter),
                                 new ReferenceContext(reference, variantInterval),
                                 new FeatureContext(features, variantInterval));
+                    } catch (final UserException.BadInput e) {
+                        throw e;
                     } catch (final Exception e) {
                         throw new GATKException("Exception thrown at " + variant.getContig() + ":" + variant.getStart()
                                 + " " + variant.toString(), e);

@@ -5,6 +5,7 @@ import htsjdk.samtools.SAMSequenceRecord;
 import htsjdk.samtools.util.CloseableIterator;
 import htsjdk.samtools.util.MergingIterator;
 import htsjdk.variant.variantcontext.VariantContext;
+import htsjdk.variant.variantcontext.VariantContextBuilder;
 import htsjdk.variant.variantcontext.VariantContextComparator;
 import htsjdk.variant.variantcontext.writer.VariantContextWriter;
 import htsjdk.variant.vcf.VCFHeader;
@@ -196,12 +197,13 @@ public final class MultiVariantDataSource implements GATKDataSource<VariantConte
 
         if (featureDataSources.size() > 1) {
             final List<CloseableIterator<VariantContext>> iterators = new ArrayList<>(featureDataSources.size());
-            featureDataSources.forEach(ds -> iterators.add(getCloseableIteratorWrapper(iteratorFromSource.apply((ds)))));
+            featureDataSources.forEach(ds -> iterators.add(
+                    getCloseableIteratorWrapper(iteratorFromSource.apply(ds), ds.getName())));
 
             final VariantContextComparator varComparator = new VariantContextComparator(getSequenceDictionary());
             currentIterator = new MergingIterator<>(varComparator, iterators);
         } else {
-            currentIterator = getCloseableIteratorWrapper(iteratorFromSource.apply(featureDataSources.get(0)));
+            currentIterator = getCloseableIteratorWrapper(iteratorFromSource.apply(featureDataSources.get(0)), null);
         }
         return currentIterator;
     }
@@ -387,7 +389,8 @@ public final class MultiVariantDataSource implements GATKDataSource<VariantConte
     /**
      * Wrap the sourceIterator in a CloseableIterator to make it usable as a MergingIterator source.
      */
-    private CloseableIterator<VariantContext> getCloseableIteratorWrapper(final Iterator<VariantContext> sourceIterator) {
+    private CloseableIterator<VariantContext> getCloseableIteratorWrapper(final Iterator<VariantContext> sourceIterator,
+                                                                           final String sourceName) {
         Utils.nonNull(sourceIterator);
 
         return new CloseableIterator<VariantContext>() {
@@ -405,7 +408,10 @@ public final class MultiVariantDataSource implements GATKDataSource<VariantConte
                 if (!hasNext()) {
                     throw new NoSuchElementException("hasNext should be called before next");
                 }
-                return delegateIterator.next();
+                final VariantContext variant = delegateIterator.next();
+                // VCF codecs already provide the input name. Other codecs, such as BCF, may omit it.
+                return sourceName == null || sourceName.equals(variant.getSource()) ? variant
+                        : new VariantContextBuilder(variant).source(sourceName).make();
             }
         };
     }
