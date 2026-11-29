@@ -1,12 +1,15 @@
 package org.broadinstitute.hellbender.tools.walkers;
 
+import htsjdk.samtools.reference.FastaReferenceWriterBuilder;
 import htsjdk.samtools.seekablestream.SeekablePathStream;
 import htsjdk.samtools.util.FileExtensions;
 import htsjdk.samtools.util.Locatable;
 import htsjdk.variant.utils.VCFHeaderReader;
 import htsjdk.variant.variantcontext.Allele;
 import htsjdk.variant.variantcontext.Genotype;
+import htsjdk.variant.variantcontext.GenotypeBuilder;
 import htsjdk.variant.variantcontext.VariantContext;
+import htsjdk.variant.variantcontext.VariantContextBuilder;
 import htsjdk.variant.vcf.VCFConstants;
 import htsjdk.variant.vcf.VCFHeader;
 import htsjdk.variant.vcf.VCFHeaderLineCount;
@@ -38,6 +41,7 @@ import org.testng.annotations.Test;
 import javax.ws.rs.core.Variant;
 import java.io.File;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
@@ -577,6 +581,172 @@ public class GenotypeGVCFsIntegrationTest extends CommandLineProgramTest {
         Assert.assertThrows(CommandLineException.MissingArgument.class, () -> runCommandLine(args));
         args.add("L", "20:69512-69513");
         runCommandLine(args);
+    }
+
+    @DataProvider
+    public Object[][] somaticADTraversalModes() {
+        return new Object[][]{{false}, {true}};
+    }
+
+    @Test(dataProvider = "somaticADTraversalModes")
+    public void testSomaticGenotypeGVCFsFallbackADRequiresOutputHeader(final boolean forced) throws IOException {
+        final File reference = somaticADReference();
+        final VariantContext omitted = readSomaticADOutput(runSomaticADTool("GenotypeGVCFs", reference,
+                somaticADInput(30, false, false), forced), null, false);
+        final VariantContext declared = readSomaticADOutput(runSomaticADTool("GenotypeGVCFs", reference,
+                somaticADInput(30, true, false), forced), new int[]{30, 0}, false);
+        readSomaticADOutput(runSomaticADTool("GenotypeGVCFs", reference, somaticADInput(30, true, true), forced),
+                new int[]{16, 14}, false);
+        assertEqualExceptAD(omitted, declared);
+        Assert.assertEquals(omitted.getGenotype(0).getAlleles(), List.of(Allele.REF_A, Allele.ALT_G));
+        Assert.assertEquals(omitted.getGenotype(0).getDP(), 30);
+
+        final VariantContext zeroOmitted = readSomaticADOutput(runSomaticADTool("GenotypeGVCFs", reference,
+                somaticADInput(0, false, false), forced), null, false);
+        final VariantContext zeroDeclared = readSomaticADOutput(runSomaticADTool("GenotypeGVCFs", reference,
+                somaticADInput(0, true, false), forced), new int[]{0, 0}, false);
+        assertEqualExceptAD(zeroOmitted, zeroDeclared);
+        Assert.assertEquals(zeroOmitted.getGenotype(0).getAlleles(), List.of(Allele.ALT_G));
+        Assert.assertEquals(zeroOmitted.getGenotype(0).getDP(), 0);
+    }
+
+    @Test
+    public void testSomaticCombineGVCFsFallbackADRequiresOutputHeader() throws IOException {
+        final File reference = somaticADReference();
+        final File omitted = runSomaticADTool("CombineGVCFs", reference, somaticADInput(30, false, false), false);
+        final File declared = runSomaticADTool("CombineGVCFs", reference, somaticADInput(30, true, false), false);
+        assertEqualExceptAD(readSomaticADOutput(omitted, null, true),
+                readSomaticADOutput(declared, new int[]{30, 0, 0}, true));
+        readSomaticADOutput(runSomaticADTool("CombineGVCFs", reference, somaticADInput(30, true, true), false),
+                new int[]{16, 14, 0}, true);
+
+        final VariantContext fromOmitted = readSomaticADOutput(runSomaticADTool("GenotypeGVCFs", reference, omitted, false),
+                null, false);
+        final VariantContext fromDeclared = readSomaticADOutput(runSomaticADTool("GenotypeGVCFs", reference, declared, false),
+                new int[]{30, 0}, false);
+        assertEqualExceptAD(fromOmitted, fromDeclared);
+        Assert.assertEquals(fromOmitted.getGenotype(0).getAlleles(), List.of(Allele.REF_A, Allele.ALT_G));
+    }
+
+    @Test
+    public void testTwoSampleSomaticADRoundTrip() throws IOException {
+        final File reference = somaticADReference();
+        final File beta = somaticADInput("beta", Allele.ALT_C, 0, false, false);
+        final File omitted = runSomaticADTool("CombineGVCFs", reference,
+                List.of(somaticADInput("alpha", Allele.ALT_G, 30, false, false), beta), false);
+        final File declared = runSomaticADTool("CombineGVCFs", reference,
+                List.of(somaticADInput("alpha", Allele.ALT_G, 30, true, false), beta), false);
+        final File mixed = runSomaticADTool("CombineGVCFs", reference,
+                List.of(somaticADInput("alpha", Allele.ALT_G, 30, true, true), beta), false);
+        assertTwoSampleSomaticAD(omitted, declared, mixed, true);
+
+        final VariantContext call = assertTwoSampleSomaticAD(
+                runSomaticADTool("GenotypeGVCFs", reference, omitted, true),
+                runSomaticADTool("GenotypeGVCFs", reference, declared, true),
+                runSomaticADTool("GenotypeGVCFs", reference, mixed, true), false);
+        Assert.assertEquals(call.getGenotype("alpha").getAlleles(), List.of(Allele.REF_A, Allele.ALT_G));
+        Assert.assertEquals(call.getGenotype("alpha").getDP(), 30);
+        Assert.assertEquals(call.getGenotype("beta").getAlleles(), List.of(Allele.ALT_C));
+        Assert.assertEquals(call.getGenotype("beta").getDP(), 0);
+    }
+
+    private static VariantContext assertTwoSampleSomaticAD(final File omitted, final File declared, final File mixed,
+                                                          final boolean combined) {
+        final VariantContext withoutAD = readSomaticADOutput(omitted, false);
+        final VariantContext withFallback = readSomaticADOutput(declared, true);
+        final VariantContext withMeasuredAndFallback = readSomaticADOutput(mixed, true);
+        final List<Allele> alleles = combined ? List.of(Allele.REF_A, Allele.ALT_C, Allele.ALT_G, Allele.NON_REF_ALLELE)
+                : List.of(Allele.REF_A, Allele.ALT_C, Allele.ALT_G);
+        Assert.assertEquals(withoutAD.getAlleles(), alleles);
+        Assert.assertEquals(withoutAD.getSampleNames(), Set.of("alpha", "beta"));
+        withoutAD.getGenotypes().forEach(gt -> Assert.assertFalse(gt.hasAD(), gt.getSampleName()));
+        assertEqualExceptAD(withoutAD, withFallback);
+        assertEqualExceptAD(withoutAD, withMeasuredAndFallback);
+        Assert.assertEquals(withFallback.getGenotype("alpha").getAD(), combined ? new int[]{30, 0, 0, 0} : new int[]{30, 0, 0});
+        Assert.assertEquals(withMeasuredAndFallback.getGenotype("alpha").getAD(),
+                combined ? new int[]{16, 0, 14, 0} : new int[]{16, 0, 14});
+        Assert.assertEquals(withFallback.getGenotype("beta").getAD(), new int[alleles.size()]);
+        Assert.assertEquals(withMeasuredAndFallback.getGenotype("beta").getAD(), new int[alleles.size()]);
+        return withoutAD;
+    }
+
+    private File somaticADReference() throws IOException {
+        final File reference = createTempFile("somaticAD", ".fa");
+        try (final var writer = new FastaReferenceWriterBuilder().setFastaFile(reference.toPath())
+                .setMakeFaiOutput(true).setMakeDictOutput(true).build()) {
+            writer.appendSequence("fabricated", "", "A".repeat(120).getBytes(StandardCharsets.US_ASCII));
+        }
+        return reference;
+    }
+
+    private File somaticADInput(final int depth, final boolean declareAD, final boolean measuredAD) throws IOException {
+        return somaticADInput("synthetic", Allele.ALT_G, depth, declareAD, measuredAD);
+    }
+
+    private File somaticADInput(final String sampleName, final Allele alternate, final int depth,
+                               final boolean declareAD, final boolean measuredAD) throws IOException {
+        final File input = createTempFile("somaticAD", ".g.vcf");
+        final String adHeader = declareAD ? "##FORMAT=<ID=AD,Number=R,Type=Integer,Description=\"Allelic depths\">\n" : "";
+        final String format = measuredAD ? "GT:DP:AF:TLOD:AD" : "GT:DP:AF:TLOD";
+        final String sample = "0/1:" + depth + ":0.4,0:20,0" + (measuredAD ? ":16,14,0" : "");
+        Files.writeString(input.toPath(), """
+                ##fileformat=VCFv4.2
+                ##contig=<ID=fabricated,length=120>
+                ##ALT=<ID=NON_REF,Description="Any possible alternate allele">
+                ##INFO=<ID=DP,Number=1,Type=Integer,Description="Site depth">
+                ##INFO=<ID=TLOD,Number=A,Type=Float,Description="Tumor log odds">
+                ##FORMAT=<ID=GT,Number=1,Type=String,Description="Genotype">
+                ##FORMAT=<ID=DP,Number=1,Type=Integer,Description="Read depth">
+                ##FORMAT=<ID=AF,Number=A,Type=Float,Description="Allele fraction">
+                ##FORMAT=<ID=TLOD,Number=A,Type=Float,Description="Tumor log odds">
+                """ + adHeader + "#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\tFORMAT\t" + sampleName + "\n"
+                + "fabricated\t65\t.\tA\t" + alternate.getDisplayString() + ",<NON_REF>\t.\t.\tDP=30;TLOD=20,0\t"
+                + format + "\t" + sample + "\n");
+        runCommandLine(new ArgumentsBuilder().addInput(input).getArgsList(), "IndexFeatureFile");
+        return input;
+    }
+
+    private File runSomaticADTool(final String tool, final File reference, final File input, final boolean forced) {
+        return runSomaticADTool(tool, reference, List.of(input), forced);
+    }
+
+    private File runSomaticADTool(final String tool, final File reference, final List<File> inputs, final boolean forced) {
+        final File output = createTempFile("somaticADOutput", tool.equals("CombineGVCFs") ? ".g.vcf" : ".vcf");
+        final SimpleInterval locus = new SimpleInterval("fabricated", 65, 65);
+        final ArgumentsBuilder args = new ArgumentsBuilder().addReference(reference)
+                .addInterval(locus).addOutput(output).add(CombineGVCFs.SOMATIC_INPUT_LONG_NAME, true)
+                .add(StandardArgumentDefinitions.ANNOTATIONS_TO_EXCLUDE_LONG_NAME, "DepthPerAlleleBySample");
+        inputs.forEach(args::addVCF);
+        if (forced) {
+            args.add(GenotypeGVCFs.FORCE_OUTPUT_INTERVALS_NAME, locus.toString());
+        }
+        runCommandLine(args.getArgsList(), tool);
+        return output;
+    }
+
+    private static VariantContext readSomaticADOutput(final File output, final int[] expectedAD, final boolean combined) {
+        final VariantContext call = readSomaticADOutput(output, expectedAD != null);
+        Assert.assertEquals(call.getAlleles(), combined ? List.of(Allele.REF_A, Allele.ALT_G, Allele.NON_REF_ALLELE)
+                : List.of(Allele.REF_A, Allele.ALT_G));
+        Assert.assertEquals(call.getGenotype(0).getAD(), expectedAD);
+        return call;
+    }
+
+    private static VariantContext readSomaticADOutput(final File output, final boolean declaresAD) {
+        final Pair<VCFHeader, List<VariantContext>> written = VariantContextTestUtils.readEntireVCFIntoMemory(output.getAbsolutePath());
+        Assert.assertEquals(written.getLeft().hasFormatLine(VCFConstants.GENOTYPE_ALLELE_DEPTHS), declaresAD);
+        Assert.assertEquals(written.getRight().size(), 1);
+        final VariantContext call = written.getRight().get(0);
+        Assert.assertEquals(call.getStart(), 65);
+        return call;
+    }
+
+    private static void assertEqualExceptAD(final VariantContext withoutAD, final VariantContext withAD) {
+        final List<Genotype> stripped = withAD.getGenotypes().stream()
+                .map(gt -> new GenotypeBuilder(gt).noAD().make())
+                .toList();
+        VariantContextTestUtils.assertVariantContextsAreEqual(withoutAD,
+                new VariantContextBuilder(withAD).genotypes(stripped).make(), List.of(), List.of());
     }
 
     @Test

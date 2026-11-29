@@ -83,6 +83,7 @@ public final class CombineGVCFs extends MultiVariantWalkerGroupedOnStart {
 
     private VariantAnnotatorEngine annotationEngine;
     private VariantContextWriter vcfWriter;
+    private VCFHeader outputHeader;
     private SAMSequenceDictionary sequenceDictionary;
     private ReferenceConfidenceVariantContextMerger referenceConfidenceVariantContextMerger;
 
@@ -317,8 +318,8 @@ public final class CombineGVCFs extends MultiVariantWalkerGroupedOnStart {
         final VariantContextWriter writer = createVCFWriter(outputFile);
 
         final Set<String> sampleNameSet = new IndexedSampleList(samples).asSetOfSamples();
-        final VCFHeader vcfHeader = new VCFHeader(headerLines, new TreeSet<>(sampleNameSet));
-        writer.writeHeader(vcfHeader);
+        outputHeader = new VCFHeader(headerLines, new TreeSet<>(sampleNameSet));
+        writer.writeHeader(outputHeader);
 
         return writer;
     }
@@ -412,7 +413,10 @@ public final class CombineGVCFs extends MultiVariantWalkerGroupedOnStart {
             // we need the specialized merge if the site contains anything other than ref blocks
             final VariantContext mergedVC;
             if ( containsTrueAltAllele(stoppedVCs) ) {
-                mergedVC = referenceConfidenceVariantContextMerger.merge(stoppedVCs, closingSpot, refBase, false, false);
+                final VariantContext combined = referenceConfidenceVariantContextMerger.merge(stoppedVCs, closingSpot, refBase, false, false);
+                mergedVC = somaticInput
+                        ? ReferenceConfidenceVariantContextMerger.omitUndeclaredSomaticFallbackAD(combined, stoppedVCs, outputHeader)
+                        : combined;
             } else {
                 mergedVC = referenceBlockMerge(stoppedVCs, pos.getStart());
             }
