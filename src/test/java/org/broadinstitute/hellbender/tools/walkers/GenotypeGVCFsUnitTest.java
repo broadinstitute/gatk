@@ -111,13 +111,29 @@ public class GenotypeGVCFsUnitTest extends GATKBaseTest {
 
     @Test
     public void testPhasingUpdate(){
-        final VariantContext withPhasing = getHetWithGenotype(generateGenotypes(b ->  b.attribute(GATKVCFConstants.HAPLOTYPE_CALLER_PHASING_GT_KEY, "bad")
+        final VariantContext withPhasing = getHetWithGenotype(generateGenotypes(b ->  b.attribute(GATKVCFConstants.HAPLOTYPE_CALLER_PHASING_GT_KEY, "0|1")
                 .alleles(Arrays.asList(ALT,ALT)),
                 b -> b.attribute(GATKVCFConstants.HAPLOTYPE_CALLER_PHASING_GT_KEY, "something").alleles(Arrays.asList(REF,REF))));
         final Genotype homVarAfterCleanup = GenotypeGVCFsEngine.cleanupGenotypeAnnotations(withPhasing, true, false).get(0);
         Assert.assertEquals(homVarAfterCleanup.getAnyAttribute(GATKVCFConstants.HAPLOTYPE_CALLER_PHASING_GT_KEY), GenotypeGVCFs.PHASED_HOM_VAR_STRING);
         final Genotype homRefAfterCleaning = GenotypeGVCFsEngine.cleanupGenotypeAnnotations(withPhasing, true, false).get(1);
         Assert.assertEquals(homRefAfterCleaning.getAnyAttribute(GATKVCFConstants.HAPLOTYPE_CALLER_PHASING_GT_KEY), "something");
+    }
+
+    @DataProvider
+    public Object[][] nonDiploidPloidy() {
+        return new Object[][]{{1}, {3}, {4}};
+    }
+
+    @Test(dataProvider = "nonDiploidPloidy")
+    public void testNonDiploidHomVarPGTIsPreserved(final int ploidy) {
+        final String pgt = String.join("|", Collections.nCopies(ploidy, "1"));
+        final List<Allele> alleles = Collections.nCopies(ploidy, ALT);
+        final VariantContext vc = getHetWithGenotype(generateGenotypes(b -> b.alleles(alleles)
+                .attribute(GATKVCFConstants.HAPLOTYPE_CALLER_PHASING_GT_KEY, pgt)));
+        final Genotype cleaned = GenotypeGVCFsEngine.cleanupGenotypeAnnotations(vc, false, false).get(0);
+        Assert.assertEquals(cleaned.getAlleles(), alleles);
+        Assert.assertEquals(cleaned.getExtendedAttribute(GATKVCFConstants.HAPLOTYPE_CALLER_PHASING_GT_KEY), pgt);
     }
 
     @Test
