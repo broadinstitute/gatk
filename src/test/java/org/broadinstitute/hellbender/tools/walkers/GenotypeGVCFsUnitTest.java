@@ -34,7 +34,7 @@ public class GenotypeGVCFsUnitTest extends GATKBaseTest {
                         false,
                         Collections.singletonList(new GenotypeBuilder("SAMPLE", Arrays.asList(ALT, ALT))
                                 .DP(MIN_DP)
-                                .attribute(GATKVCFConstants.HAPLOTYPE_CALLER_PHASING_GT_KEY, GenotypeGVCFs.PHASED_HOM_VAR_STRING)
+                                .attribute(GATKVCFConstants.HAPLOTYPE_CALLER_PHASING_GT_KEY, "bad")
                                 .AD(new int[]{MIN_DP, 0})
                                 .PL(new int[]{50, 20, 0}).make())
                 },
@@ -103,21 +103,34 @@ public class GenotypeGVCFsUnitTest extends GATKBaseTest {
 
     @Test
     public void testADCreated(){
-        final VariantContext noAD = getHetWithGenotype(generateGenotypes(ADD_DP));
+        final VariantContext noAD = getHetWithGenotype(generateGenotypes(ADD_DP.andThen(b -> b.alleles(List.of(REF, REF)).GQ(20))));
         Assert.assertNull(noAD.getGenotype("Sample_0").getAD());
         final Genotype afterCleanup = GenotypeGVCFsEngine.cleanupGenotypeAnnotations(noAD, true, false).get(0);
+        Assert.assertTrue(afterCleanup.isHomRef());
+        Assert.assertEquals(afterCleanup.getDP(), DP);
         Assert.assertEquals(afterCleanup.getAD(), new int[]{DP, 0});
     }
 
     @Test
-    public void testPhasingUpdate(){
-        final VariantContext withPhasing = getHetWithGenotype(generateGenotypes(b ->  b.attribute(GATKVCFConstants.HAPLOTYPE_CALLER_PHASING_GT_KEY, "bad")
+    public void testADNotCreatedForUnresolvedGenotype() {
+        final VariantContext noAD = getHetWithGenotype(generateGenotypes(ADD_DP));
+        final Genotype afterCleanup = GenotypeGVCFsEngine.cleanupGenotypeAnnotations(noAD, false, false).get(0);
+        Assert.assertEquals(afterCleanup.getAlleles(), noAD.getGenotype("Sample_0").getAlleles());
+        Assert.assertEquals(afterCleanup.getDP(), DP);
+        Assert.assertFalse(afterCleanup.hasAD());
+    }
+
+    @Test
+    public void testCleanupKeepsRemappedPhysicalPhase(){
+        final VariantContext withPhasing = new VariantContextBuilder(getHetWithGenotype(generateGenotypes(
+                b -> b.attribute(GATKVCFConstants.HAPLOTYPE_CALLER_PHASING_GT_KEY, "2|2")
                 .alleles(Arrays.asList(ALT,ALT)),
-                b -> b.attribute(GATKVCFConstants.HAPLOTYPE_CALLER_PHASING_GT_KEY, "something").alleles(Arrays.asList(REF,REF))));
+                b -> b.attribute(GATKVCFConstants.HAPLOTYPE_CALLER_PHASING_GT_KEY, "0|0").alleles(Arrays.asList(REF,REF)))))
+                .alleles(List.of(REF, Allele.create("G"), ALT)).make();
         final Genotype homVarAfterCleanup = GenotypeGVCFsEngine.cleanupGenotypeAnnotations(withPhasing, true, false).get(0);
-        Assert.assertEquals(homVarAfterCleanup.getAnyAttribute(GATKVCFConstants.HAPLOTYPE_CALLER_PHASING_GT_KEY), GenotypeGVCFs.PHASED_HOM_VAR_STRING);
+        Assert.assertEquals(homVarAfterCleanup.getAnyAttribute(GATKVCFConstants.HAPLOTYPE_CALLER_PHASING_GT_KEY), "2|2");
         final Genotype homRefAfterCleaning = GenotypeGVCFsEngine.cleanupGenotypeAnnotations(withPhasing, true, false).get(1);
-        Assert.assertEquals(homRefAfterCleaning.getAnyAttribute(GATKVCFConstants.HAPLOTYPE_CALLER_PHASING_GT_KEY), "something");
+        Assert.assertEquals(homRefAfterCleaning.getAnyAttribute(GATKVCFConstants.HAPLOTYPE_CALLER_PHASING_GT_KEY), "0|0");
     }
 
     @Test

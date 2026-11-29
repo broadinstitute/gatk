@@ -98,6 +98,10 @@ import static org.broadinstitute.hellbender.utils.variant.writers.IntervalFilter
  * programs produce files that they call GVCFs but those lack some important information (accurate genotype likelihoods
  * for every position) that GenotypeGVCFs requires for its operation.</li>
  *   <li>Cannot take multiple GVCF files in one command.</li>
+ *   <li>Interval output filters such as {@code ENDS_IN} apply after genotyping. A retained spanning-deletion
+ *   allele ({@code *}) may depend on a parent deletion omitted from the filtered VCF.</li>
+ *   <li>For length-reducing compound alleles with unresolved deletion coordinates, spanning-deletion support
+ *   uses a compatibility estimate based on the net allele length.</li>
  *   <li>The amount of temporary disk storage required by GenomicsDBImport may exceed what is available in the default location: `/tmp`. The command line argument `--tmp-dir` can be used to specify an alternate temperary storage location with sufficient space.</li>
  * </ul>
  *
