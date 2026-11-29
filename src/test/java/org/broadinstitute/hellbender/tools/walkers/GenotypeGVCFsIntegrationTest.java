@@ -1,5 +1,6 @@
 package org.broadinstitute.hellbender.tools.walkers;
 
+import htsjdk.samtools.reference.FastaReferenceWriterBuilder;
 import htsjdk.samtools.seekablestream.SeekablePathStream;
 import htsjdk.samtools.util.FileExtensions;
 import htsjdk.samtools.util.Locatable;
@@ -38,6 +39,7 @@ import org.testng.annotations.Test;
 import javax.ws.rs.core.Variant;
 import java.io.File;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
@@ -933,6 +935,72 @@ public class GenotypeGVCFsIntegrationTest extends CommandLineProgramTest {
             else if (vc.getStart() == 10684106) {
                 Assert.assertEquals(vc.getAlleles(), Arrays.asList(Allele.create("CCTTTCTTTCTTT", true)));
             }
+        }
+    }
+
+    @DataProvider
+    public Object[][] fallbackAdOutputHeaderCases() {
+        return new Object[][]{
+                // forced, exclude the AD annotation, input declares AD, input AD values
+                {false, true, false, null}, {true, true, false, null},
+                {false, false, false, null}, {true, false, false, null},
+                {false, true, true, null}, {true, true, true, null},
+                {false, true, true, "16,14,0"}, {true, true, true, "16,14,0"}
+        };
+    }
+
+    @Test(dataProvider = "fallbackAdOutputHeaderCases")
+    public void testFallbackAdRequiresOutputHeader(final boolean forced, final boolean excludeAd,
+                                                   final boolean declareInputAd, final String inputAd) throws IOException {
+        final File reference = createTempFile("fallbackAd", ".fa");
+        try (final var writer = new FastaReferenceWriterBuilder().setFastaFile(reference.toPath())
+                .setMakeFaiOutput(true).setMakeDictOutput(true).build()) {
+            writer.appendSequence("fabricated", "", "A".repeat(120).getBytes(StandardCharsets.US_ASCII));
+        }
+        final File input = createTempFile("fallbackAd", ".g.vcf");
+        final String adHeader = declareInputAd ? "##FORMAT=<ID=AD,Number=R,Type=Integer,Description=\"Allelic depths\">\n" : "";
+        final String format = inputAd == null ? "GT:DP:GQ:PL" : "GT:DP:GQ:PL:AD";
+        final String genotype = "0/1:30:60:60,0,90,200,200,200" + (inputAd == null ? "" : ":" + inputAd);
+        Files.writeString(input.toPath(), """
+                ##fileformat=VCFv4.2
+                ##contig=<ID=fabricated,length=120>
+                ##ALT=<ID=NON_REF,Description="Any possible alternate allele">
+                ##INFO=<ID=DP,Number=1,Type=Integer,Description="Site depth">
+                ##FORMAT=<ID=GT,Number=1,Type=String,Description="Genotype">
+                ##FORMAT=<ID=DP,Number=1,Type=Integer,Description="Read depth">
+                ##FORMAT=<ID=GQ,Number=1,Type=Integer,Description="Genotype quality">
+                ##FORMAT=<ID=PL,Number=G,Type=Integer,Description="Genotype likelihoods">
+                """ + adHeader + "#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\tFORMAT\tsynthetic\n"
+                + "fabricated\t65\t.\tA\tG,<NON_REF>\t.\t.\tDP=30\t" + format + "\t" + genotype + "\n");
+        runCommandLine(new ArgumentsBuilder().addInput(input).getArgsList(), "IndexFeatureFile");
+
+        final File output = createTempFile("fallbackAd", ".vcf");
+        final SimpleInterval locus = new SimpleInterval("fabricated", 65, 65);
+        final ArgumentsBuilder args = new ArgumentsBuilder().addReference(reference).addVCF(input)
+                .addInterval(locus).addOutput(output);
+        if (excludeAd) {
+            args.add(StandardArgumentDefinitions.ANNOTATIONS_TO_EXCLUDE_LONG_NAME, "DepthPerAlleleBySample");
+        }
+        if (forced) {
+            args.add(GenotypeGVCFs.FORCE_OUTPUT_INTERVALS_NAME, locus.toString());
+        }
+        runCommandLine(args);
+
+        final Pair<VCFHeader, List<VariantContext>> written = VariantContextTestUtils.readEntireVCFIntoMemory(output.getAbsolutePath());
+        final boolean hasAd = declareInputAd || !excludeAd;
+        Assert.assertEquals(written.getLeft().hasFormatLine(VCFConstants.GENOTYPE_ALLELE_DEPTHS), hasAd);
+        Assert.assertEquals(written.getRight().size(), 1);
+        final VariantContext variant = written.getRight().get(0);
+        Assert.assertEquals(variant.getStart(), 65);
+        final Genotype call = variant.getGenotype("synthetic");
+        Assert.assertEquals(call.getAlleles(), List.of(Allele.create("A", true), Allele.create("G")));
+        Assert.assertFalse(call.isPhased());
+        Assert.assertEquals(call.getDP(), 30);
+        Assert.assertEquals(call.getGQ(), 60);
+        Assert.assertEquals(call.getPL(), new int[]{60, 0, 90});
+        Assert.assertEquals(call.hasAD(), hasAd);
+        if (hasAd) {
+            Assert.assertEquals(call.getAD(), inputAd == null ? new int[]{30, 0} : new int[]{16, 14});
         }
     }
 
