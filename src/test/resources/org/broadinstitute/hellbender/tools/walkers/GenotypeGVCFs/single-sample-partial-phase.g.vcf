@@ -1,0 +1,15 @@
+##fileformat=VCFv4.2
+##ALT=<ID=NON_REF,Description="Represents any possible alternative allele at this location">
+##contig=<ID=fixture,length=200>
+##INFO=<ID=DP,Number=1,Type=Integer,Description="Total depth">
+##FORMAT=<ID=GT,Number=1,Type=String,Description="Genotype">
+##FORMAT=<ID=AD,Number=R,Type=Integer,Description="Allelic depths">
+##FORMAT=<ID=DP,Number=1,Type=Integer,Description="Sample depth">
+##FORMAT=<ID=GQ,Number=1,Type=Integer,Description="Genotype quality">
+##FORMAT=<ID=PL,Number=G,Type=Integer,Description="Phred-scaled genotype likelihoods">
+##FORMAT=<ID=PGT,Number=1,Type=String,Description="Site-local physical phase">
+##FORMAT=<ID=PID,Number=1,Type=String,Description="Physical phase identifier">
+##FORMAT=<ID=PS,Number=1,Type=Integer,Description="Phase set">
+#CHROM	POS	ID	REF	ALT	QUAL	FILTER	INFO	FORMAT	fabricated
+fixture	70	anchor	A	G,<NON_REF>	.	.	DP=40	GT:AD:DP:GQ:PL:PGT:PID:PS	0|1:20,20,0:40:90:90,0,90,200,200,200:0|1:70_A_G:70
+fixture	75	partial	A	C,<NON_REF>	.	.	DP=40	GT:AD:DP:GQ:PL:PGT:PID:PS	1|.:20,20,0:40:90:90,0,90,200,200,200:1|0:70_A_G:70

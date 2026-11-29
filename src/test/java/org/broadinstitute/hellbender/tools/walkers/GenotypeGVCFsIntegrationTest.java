@@ -1206,6 +1206,51 @@ public class GenotypeGVCFsIntegrationTest extends CommandLineProgramTest {
         Assert.assertEquals(String.valueOf(triploidGT.getExtendedAttribute(VCFConstants.PHASE_SET_KEY)), "150");
     }
 
+    @DataProvider(name = "partialPhaseOutputModes")
+    public Object[][] partialPhaseOutputModes() {
+        return new Object[][]{{""}, {GenotypeGVCFs.FORCE_OUTPUT_INTERVALS_NAME}, {GenotypeGVCFs.ALL_SITES_LONG_NAME}};
+    }
+
+    @Test(dataProvider = "partialPhaseOutputModes")
+    public void testSingleSamplePartialPhaseDoesNotSwitchCopies(final String outputMode) throws IOException {
+        final File input = createTempFile("singleSamplePartialPhase", ".g.vcf");
+        Files.write(input.toPath(), Files.readAllBytes(getTestFile("single-sample-partial-phase.g.vcf").toPath()));
+        runCommandLine(new ArgumentsBuilder().addInput(input), "IndexFeatureFile");
+
+        final File output = createTempFile("singleSamplePartialPhase", ".vcf");
+        final SimpleInterval interval = new SimpleInterval("fixture:70-75");
+        final ArgumentsBuilder args = new ArgumentsBuilder()
+                .addReference(getTestFile("single-sample-phase.fa"))
+                .addVCF(input)
+                .addInterval(interval)
+                .addOutput(output);
+        if (outputMode.equals(GenotypeGVCFs.FORCE_OUTPUT_INTERVALS_NAME)) {
+            args.add(outputMode, interval.toString());
+        } else if (outputMode.equals(GenotypeGVCFs.ALL_SITES_LONG_NAME)) {
+            args.addFlag(outputMode);
+        }
+        runCommandLine(args);
+
+        final Map<Integer, VariantContext> byStart = VariantContextTestUtils.getVariantContexts(output).stream()
+                .collect(Collectors.toMap(VariantContext::getStart, vc -> vc));
+        Assert.assertEquals(byStart.keySet(), Set.of(70, 75));
+
+        final VariantContext anchor = byStart.get(70);
+        final Genotype anchorGT = anchor.getGenotype(0);
+        Assert.assertEquals(anchor.getAlternateAlleles(), List.of(Allele.create("G")));
+        Assert.assertEquals(anchorGT.getAlleles(), List.of(anchor.getReference(), anchor.getAlternateAllele(0)));
+        Assert.assertTrue(anchorGT.isPhased());
+        Assert.assertEquals(String.valueOf(anchorGT.getExtendedAttribute(VCFConstants.PHASE_SET_KEY)), "70");
+
+        // Completing 1|. must not move C onto G's copy while keeping the original phase set.
+        final VariantContext affected = byStart.get(75);
+        final Genotype affectedGT = affected.getGenotype(0);
+        Assert.assertEquals(affected.getAlternateAlleles(), List.of(Allele.create("C")));
+        Assert.assertEquals(affectedGT.getAlleles(), List.of(affected.getReference(), affected.getAlternateAllele(0)));
+        Assert.assertFalse(affectedGT.isPhased());
+        Assert.assertFalse(affectedGT.hasExtendedAttribute(VCFConstants.PHASE_SET_KEY));
+    }
+
     @Test
     public void testNoReadsOutputAsNoCall() {
         //The input data for this test comes from a GVCF produced from an empty region of one of the NA12878 test bams
