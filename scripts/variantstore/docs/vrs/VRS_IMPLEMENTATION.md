@@ -48,7 +48,7 @@ This enables downstream queries to identify and retrieve specific alleles across
 
 ## WDL Integration
 
-VRS ID flow is wired through five WDL workflows. `ResolveEnableVrsIds` (`GvsUtils.wdl`) makes the decision: each ingest runs it, and `GvsPopulateAltAllele` runs it read-only, with the flag unset:
+VRS ID flow is wired through five WDL workflows. `ResolveEnableVrsIds` (`GvsUtils.wdl`) makes the decision: each ingest runs it, and `GvsPopulateAltAllele` runs it with the flag unset:
 
 | Workflow                     | Role                                                                                                                                                                                                                                                                                              |
 |------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
