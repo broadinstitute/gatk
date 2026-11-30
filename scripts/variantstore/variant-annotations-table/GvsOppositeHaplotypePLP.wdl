@@ -1025,7 +1025,7 @@ task ScanShard {
     >>>
     runtime {
         docker: variants_docker
-        memory: "16 GiB"
+        memory: "32 GiB"
         disks: "local-disk ~{disk_gb} SSD"
         cpu: cpu
         preemptible: preemptible
