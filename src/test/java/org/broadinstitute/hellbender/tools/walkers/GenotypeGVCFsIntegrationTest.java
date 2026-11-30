@@ -800,6 +800,42 @@ public class GenotypeGVCFsIntegrationTest extends CommandLineProgramTest {
         Assert.assertEquals(VariantContextGetters.getAttributeAsDoubleArray(changedGT, "SQ", () -> null, 0.0)[0], 30.0, 0.001);
     }
 
+    @Test
+    public void testForcedSomaticHomozygousAltKeepsLegacyPhysicalPhase() throws IOException {
+        final File input = createTempFile("somaticHomAltPhase", ".g.vcf");
+        final List<String> records = Files.readAllLines(getTestFile("two-sample-somatic-phase.g.vcf").toPath())
+                .stream().filter(line -> line.startsWith("#")).collect(java.util.stream.Collectors.toList());
+        // Zero site depth takes the forced-output path that carries the source GT forward.
+        records.add("fixture\t140\t.\tA\tC,<NON_REF>\t.\t.\tDP=0\tGT:AD:AF:DP:GQ:PGT:PID:PS:SQ"
+                + "\t1|1:0,20,0:1.0,0.0:20:99:0|1:probe_SampleA:100:30,0"
+                + "\t1|1:0,20,0:1.0,0.0:25:99:0|1:probe_SampleB:100:30,0");
+        Files.write(input.toPath(), records);
+        runCommandLine(new ArgumentsBuilder().addInput(input).getArgsList(), "IndexFeatureFile");
+
+        final File output = createTempFile("somaticHomAltPhase", ".vcf");
+        runCommandLine(new ArgumentsBuilder().addReference(getTestFile("single-sample-phase.fa"))
+                .addVCF(input).addOutput(output).add(CombineGVCFs.SOMATIC_INPUT_LONG_NAME, true)
+                .add("intervals", "fixture:140-140").add("force-output-intervals", "fixture:140-140")
+                .add("create-output-variant-index", true));
+        final Map<Integer, VariantContext> rows = indexedNativeRows(output, "fixture", 200);
+        Assert.assertEquals(rows.keySet(), Set.of(140));
+        final VariantContext call = rows.get(140);
+        final Allele alt = Allele.create("C");
+        Assert.assertEquals(call.getAlleles(), List.of(Allele.create("A", true), alt));
+        Assert.assertEquals(call.getSampleNames(), Set.of("SampleA", "SampleB"));
+        for (final String sample : call.getSampleNames()) {
+            final Genotype genotype = call.getGenotype(sample);
+            Assert.assertTrue(genotype.isPhased());
+            Assert.assertEquals(genotype.getAlleles(), List.of(alt, alt));
+            Assert.assertEquals(genotype.getExtendedAttribute("PGT"), "0|1");
+            Assert.assertEquals(genotype.getExtendedAttribute("PID"), "probe_" + sample);
+            Assert.assertEquals(String.valueOf(genotype.getExtendedAttribute("PS")), "100");
+            Assert.assertEquals(genotype.getAD(), new int[] {0, 20});
+            Assert.assertEquals(genotype.getDP(), sample.equals("SampleA") ? 20 : 25);
+            Assert.assertEquals(genotype.getGQ(), 99);
+        }
+    }
+
     @DataProvider
     public Object[][] somaticPhaseCases() {
         return new Object[][] {{false, false}, {true, false}, {false, true}};

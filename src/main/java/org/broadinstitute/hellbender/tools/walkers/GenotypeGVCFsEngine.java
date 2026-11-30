@@ -425,7 +425,7 @@ public class GenotypeGVCFsEngine
         if (sameCall && before.hasExtendedAttribute(pgtKey)) {
             final String pgt = mapPhysicalPhase(source, before, String.valueOf(before.getExtendedAttribute(pgtKey)));
             if (pgt != null) {
-                attributes.put(pgtKey, after.isHomVar() ? GenotypeGVCFs.PHASED_HOM_VAR_STRING : pgt);
+                attributes.put(pgtKey, pgt);
                 if (before.hasExtendedAttribute(pidKey)) {
                     attributes.put(pidKey, before.getExtendedAttribute(pidKey));
                 }
