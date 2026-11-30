@@ -228,13 +228,17 @@ tables and a given VDS can differ as well: a VDS with dropouts has no-calls
 that the tables do not. Derive per-sample call status from the VDS the VAT was
 built from (VS-2054).
 
-The same holds for whether the VDS has a row at a locus. In VS-2054, the VAT,
-the participant mapping tables and `alt_allele` together suggested that every
-Foxtrot vid from several non-left-aligned keys had a row at its left-aligned
-locus, because `alt_allele` had a row at each one. A chr21 run over the VDS
-found 8 of 36 such vids with no row there. So treat a count inferred from the
-tables as a hypothesis, and say so when reporting it. The exact count is
-`no_lookup_location` in the override summary of `GvsCreateNoCallSetsFromVDS`.
+A row in `alt_allele` at a locus does not mean the VAT's dense MatrixTable
+has one there. `alt_allele` holds variants regardless of site filters, while
+the VAT's Hail pass, and `GvsCreateNoCallSetsFromVDS` with it, drops rows
+that have a site filter or more than 100 alleles before densifying. In
+VS-2054, `alt_allele` had rows at the left-aligned locus of every Foxtrot vid
+from several non-left-aligned keys, which was read as "the VDS has a row
+there". A chr21 run found 8 of 36 such vids with no lookup location. All
+eight loci were hard filtered: six `ExcessHet`, one `EXCESS_ALLELES` and one
+`LowQual,NO_HQ_GENOTYPES`. So before inferring from the tables that a locus
+has AN, check `filter_set_sites` for the filter set the VDS was built with.
+The exact count is `no_lookup_location` in the workflow's override summary.
 
 
 # High-Level Architecture (WDLs, BigQuery, Terra)
