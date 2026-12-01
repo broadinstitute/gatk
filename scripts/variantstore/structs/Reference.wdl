@@ -21,4 +21,11 @@ struct Reference {
     String omni_resource_vcf_index
     String one_thousand_genomes_resource_vcf
     String one_thousand_genomes_resource_vcf_index
+
+    # RefSeq GRCh38 primary chromosomes, used for VRS IDs (VS-2060): manifest.tsv and one <contig>.seq per
+    # chromosome, uppercase sequence with no header or newlines. manifest.tsv starts with a line naming the NCBI
+    # assembly, `# assembly: GCF_000001405.40_GRCh38.p14`, which the VRS ID table's metadata records, followed by a
+    # table of contig, accession, length and refget; compute_vrs_ids.py documents and parses the format. VRS IDs
+    # name RefSeq sequences, which the analysis set above N-masks in places, so they cannot be computed from it.
+    String refseq_chromosomes_dir
 }

@@ -197,6 +197,15 @@ Five consequences worth knowing before writing anything that joins across these:
    `SPLIT(alt, ',')[OFFSET(allele_pos - 1)]`, so anything copied from such an
    array into `alt_allele` must use the same offset (VS-2058, VS-2061).
 
+The Foxtrot VAT (v9 r2 p5) has no `MNV` or `indel` (delins) `variant_type`
+rows: every vid is an SNV, insertion or deletion. This is consistent with
+`hail_create_participant_mapping_inputs.py`, which fails if a split, minimized
+VDS key is anything but an SNV or an anchored indel. So code that branches on
+allele class, such as VRS's literal-state delins handling, is not exercised
+by AoU data, and a real-data match is not evidence for those branches. The
+integration samples have no delins either. Test such branches with
+constructed cases (VS-2060).
+
 ### The GVS reference is not the RefSeq sequence
 
 GVS's hg38 FASTA is the GRCh38 analysis set, which replaces some sequence with
