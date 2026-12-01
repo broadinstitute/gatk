@@ -214,7 +214,7 @@ workflow GvsOppositeHaplotypePLP {
         File classified_unmatched = MergeContigs.classified_unmatched
         # Keyed by contig.
         File summary = MergeContigs.summary
-        # Per contig, in the order of contigs. GvsExplainUnmatchedPhasingVids takes one contig's classified_unmatched.
+        # Per contig, in the order of contigs.
         Array[File] classified_unmatched_by_contig = GatherResults.all_classified_unmatched
         Array[File] unmatched_plp_vids = PhasePLPSites.unmatched_plp_vids
         Array[File] plp_haps = PhasePLPSites.plp_haps
@@ -944,6 +944,14 @@ task ScanShard {
         stats["records_multiallelic"] = split.get("split", 0)
         stats["records_realigned"] = realign.get("realigned", 0)
 
+        # `seen` holds every carrier's start call, not just the duplicates it exists to catch, so its size grows with
+        # the number of start calls in the shard. A shard dense in common variants, in a gene whose P/LP variants have
+        # many carriers, can need more than this task's memory: one shard failed at 16 GiB and passed at 32. Submit
+        # with Terra's "Retry with more memory" option to get such a shard through. `seen` could be limited to the
+        # vids that more than one normalized record maps to (count the vids in site_records), since only those can
+        # repeat, and the output would be unchanged. That rewrite was not made because rerunning and revalidating
+        # every contig would be prohibitively expensive, so this is the code the existing results were produced and
+        # validated with.
         seen = set()
         with gzip.open("pairs.tsv.gz", "wt") as pairs, gzip.open("undetermined.tsv.gz", "wt") as undetermined:
             if have_bcf:
@@ -1025,7 +1033,7 @@ task ScanShard {
     >>>
     runtime {
         docker: variants_docker
-        memory: "32 GiB"
+        memory: "16 GiB"
         disks: "local-disk ~{disk_gb} SSD"
         cpu: cpu
         preemptible: preemptible

@@ -602,6 +602,22 @@ SNP (single nucleotide polymorphism).
 See the documentation in `AOU_DELIVERABLES.md` for information on how to
 generate the VID to Participant ID Mapping Table.
 
+### The VAT's AC and AN count only FT-passing genotypes
+
+`hail_create_vat_inputs.py` sets every genotype whose FT fails to no-call before
+it computes `gvs_all_ac`, `gvs_all_an` and the subpopulation counts
+(`failing_gts_to_no_call`). Anything computed from the same VDS without that
+step counts every genotype, so its AC and AN can be higher: Hail's `variant_qc`
+on a densified VDS, for example, or warp's AoU phasing filter. Treat the VAT's
+counts as lower bounds when comparing against such numbers. In particular, a
+VAT AC of 1 does not prove a singleton, because a second carrier may have failed
+FT.
+
+The gap is bounded, though. Only samples with a variant call at a site can fail
+FT there; hom-ref entries come from reference blocks, which carry no FT. So AN
+differs from the raw count by at most the site's carriers. For a rare variant
+that is negligible against an AN of a million or so, and a call rate computed
+from the VAT's AN is then effectively exact.
 
 ### The VAT's gnomAD version depends on reference disks
 
@@ -1135,7 +1151,6 @@ Printing disk usage and the container's peak memory
 (`/sys/fs/cgroup/memory.peak` under cgroup v2) in the same handler tells a full
 disk and an out-of-memory kill apart from a real tool error.
 
-
 ## A task that leaves no `stderr` may have failed to localize an input
 
 When a task fails on every attempt with no `stderr` or `stdout` in its
@@ -1176,7 +1191,6 @@ Allow for leading whitespace, as above: `hail_gvs_import.py` imports `import_gvs
 inside a function. The list is transitive, so `GvsCreateVDS` ships `import_gvs_ploidy`
 because `import_gvs` imports it. `GvsCreateVDS` and `GvsMergeAndRescoreVDSes` ship
 their modules correctly and are the examples to copy.
->>>>>>> ah_var_store
 
 # Documentation Conventions
 
