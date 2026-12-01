@@ -1206,14 +1206,19 @@ Hyperdisk boot disk. hailctl 0.2.134 makes that disk 40 GB, and
 `run_in_hail_cluster.py` sets no size. On the AnVIL 3K no-call sets pass
 they used 18.0 secondary worker-hours against 17.3 for `c4d-highmem-8-lssd`,
 with identical output, and no worker wrote more than 2.4 GB to its boot disk
-(VS-2054). That is one run of each on 3,202 samples, so it does not show that
-40 GB is enough at AoU scale.
+(VS-2054). The same held on Foxtrot chr21, with 535,662 samples: all six
+output tables matched the `-lssd` run's, the work done was 172 worker-hours
+of allocated cores against 185, and no worker wrote more than 4.0 GB. That
+run peaked at 175 secondaries in us-central1-b with 40 creates lost to
+stockout, so it does not show that 200 can be had.
 
 To size the disk for a larger job before running it diskless, read what an
 earlier `-lssd` run of the same job did to its disks. Cloud Monitoring keeps
 `compute.googleapis.com/instance/disk/write_bytes_count` and
 `read_bytes_count` per instance and disk for six weeks, so this works after
-the cluster is gone. Read the local SSD's read count first. The `-lssd`
+the cluster is gone, and `dataproc-cluster-report` (described under "Compare
+cluster configurations over repeated runs" below) prints them per disk type.
+Read the local SSD's read count first. The `-lssd`
 workers in VS-2054 wrote a median of 7.5 GB to their local SSD but read back
 almost nothing, and the diskless workers wrote no such data anywhere, so
 those writes were not shuffle data. The Foxtrot chr21 `-lssd` run showed the
@@ -1272,6 +1277,43 @@ never exceeded 656, which is 82 eight-core nodes. So before integrating,
 compare the log's peak count with YARN's peak cores. If they disagree,
 integrate YARN's capacity instead, or cap the count at the quota, and report
 the result as a range.
+
+Neither figure measures the work done when the two runs differ in width.
+A wider cluster on a job that runs in bursts sits idle between them, so it
+pays for more worker-hours and gains little wall-clock time, whatever its
+per-core speed. Integrate `avg-yarn-allocated-cores` instead: allocated cores
+count only the capacity that tasks were using. In VS-2054, Foxtrot chr21 on up
+to 175 diskless C4D secondaries paid for 263 to 300 secondary worker-hours and
+took 2.16 hours, against about 200 and 2.70 hours on 80 `-lssd` ones. Read
+alone, that says the diskless run cost a third more. Its allocated cores came
+to 172 worker-hours against 185, so the work per task was the same, and the
+difference was about 95 idle worker-hours against 19. The job had a backlog
+pending for only 0.83 of its hours. So compare per-task cost by allocated
+cores, and report idle capacity separately as a cost of the width. A single
+chromosome overstates that idle share for a genome-wide run, which keeps a
+backlog for longer.
+
+YARN's capacity also reads low while nodes are being decommissioned. Late in
+that run it fell to about 95 nodes while Dataproc still counted 155 workers.
+The likely cause is that a decommissioning node leaves YARN's count before its
+VM stops, which has not been confirmed. Treat the true paid figure as lying
+between the two.
+
+`scripts/variantstore/scripts/dataproc-cluster-report <project> <cluster
+name>` gathers all of this for one cluster: the autoscaler log, the audit
+entries for secondary creates and preemptions, and each worker's disk I/O. It
+reports the three worker-hour figures, the hours with a backlog, creates by
+machine type, zone and boot disk, create failures by cause, preemptions in
+10-minute buckets and bytes written and read per disk type. It only reads, and
+the logs outlive the cluster, so it works after the cluster is deleted. Its
+`report.txt` names the cluster but not the project. The raw JSON it saves
+beside the report does name the project, so keep those files out of the repo.
+For a project you cannot reach, such as an AoU one, ask the user to run it and
+send `report.txt`. Its quota-failure path has not been exercised: no run it
+has been used on had a `QUOTA_EXCEEDED` create. Like `reflow-md`, the script
+is deliberately extensionless so that the Dockerfile's `COPY *.py /app/`
+leaves it out of the Variants image. Do not rename it to
+`dataproc_cluster_report.py`.
 
 ## Interpolated multi-line text defeats both heredoc conventions
 
