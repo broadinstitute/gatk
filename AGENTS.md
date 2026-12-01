@@ -1199,6 +1199,27 @@ worker-hours. Each figure is from one run per configuration, so treat it as an
 estimate (see "Compare cluster configurations over repeated runs" below). C4
 has only the VS-2067 measurement, about 1.5 times n2d.
 
+A C4D secondary does not need the `-lssd` shape for a job that does not
+shuffle to disk. Plain `c4d-highmem-8` secondaries have no local SSD, so they
+do not count against the quota above, and YARN's local directories go on the
+Hyperdisk boot disk. hailctl 0.2.134 makes that disk 40 GB, and
+`run_in_hail_cluster.py` sets no size. On the AnVIL 3K no-call sets pass
+they used 18.0 secondary worker-hours against 17.3 for `c4d-highmem-8-lssd`,
+with identical output, and no worker wrote more than 2.4 GB to its boot disk
+(VS-2054). That is one run of each on 3,202 samples, so it does not show that
+40 GB is enough at AoU scale.
+
+To size the disk for a larger job before running it diskless, read what an
+earlier `-lssd` run of the same job did to its disks. Cloud Monitoring keeps
+`compute.googleapis.com/instance/disk/write_bytes_count` and
+`read_bytes_count` per instance and disk for six weeks, so this works after
+the cluster is gone. Read the local SSD's read count first. The `-lssd`
+workers in VS-2054 wrote a median of 7.5 GB to their local SSD but read back
+almost nothing, and the diskless workers wrote no such data anywhere, so
+those writes were not shuffle data. The Foxtrot chr21 `-lssd` run showed the
+same median write and at most 0.05 GB read back per worker, so the job does
+not use local disk at AoU scale either.
+
 A ranked list is a preference, not a guarantee: Dataproc falls back to the
 next type on a stockout or the quota above. So before reading a run as a
 benchmark of one family, check which types its secondaries actually were, from
