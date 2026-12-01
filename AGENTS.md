@@ -1193,11 +1193,22 @@ C4D's advantage over n2d has been measured on two different Hail jobs, with
 similar results. On AnVIL 3K VDS creation, C4D Spot secondaries ran about 1.7
 times as fast per task as n2d-highmem-8 (VS-2067). On the genome-wide no-call
 sets pass, which densifies the same VDS, they used 17.0 secondary worker-hours
-against n2d's 28.4, a factor of 1.67 (VS-2054). A C4D worker-hour costs about
-the same as an n2d one, so the saving in cost is close to the saving in
-worker-hours. Each figure is from one run per configuration, so treat it as an
-estimate (see "Compare cluster configurations over repeated runs" below). C4
-has only the VS-2067 measurement, about 1.5 times n2d.
+against n2d's 28.4, a factor of 1.67 (VS-2054). Each figure is from one run
+per configuration, so treat it as an estimate (see "Compare cluster
+configurations over repeated runs" below). C4 has only the VS-2067
+measurement, about 1.5 times n2d.
+
+A saving in worker-hours is a saving in cost only at the prices of the day.
+Google can change Spot prices as often as daily, so do not carry a price
+ratio between families forward from an earlier write-up. Look up the "Spot
+Preemptible <family> Instance Core" and "Instance Ram" SKUs in the Cloud
+Billing Catalog API (`cloudbilling.googleapis.com/v1/services/6F81-5844-456A/skus`,
+filtered to those whose `serviceRegions` include the cluster's region) and
+price a whole worker, with its local SSD or boot disk. On 2026-12-01 in
+us-central1, a `c4d-highmem-8` cost about 10% less per hour than an
+n2d-highmem-8 with one local SSD in its `-lssd` shape and about 20% less
+without local SSD, while a `c4-highmem-8` cost about 45% more than the same
+C4D shape.
 
 A C4D secondary does not need the `-lssd` shape for a job that does not
 shuffle to disk. Plain `c4d-highmem-8` secondaries have no local SSD, so they
