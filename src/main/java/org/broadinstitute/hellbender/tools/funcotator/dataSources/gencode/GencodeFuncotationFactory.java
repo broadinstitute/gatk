@@ -42,6 +42,7 @@ import java.io.File;
 import java.nio.file.FileSystems;
 import java.nio.file.Path;
 import java.util.*;
+import java.util.function.Function;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
@@ -1351,21 +1352,31 @@ public class GencodeFuncotationFactory extends DataSourceFuncotationFactory {
         //       A warning will have been generated in createSequenceComparison if the sequenceComparison does not have
         //       coding sequence information.
         if ( sequenceComparison.hasSequenceInfo() ) {
-            final String codonChange = FuncotatorUtils.getCodonChangeString(sequenceComparison, exon.getStartCodon());
-            final String proteinChange = FuncotatorUtils.renderProteinChangeString(sequenceComparison, exon.getStartCodon());
-
-            gencodeFuncotationBuilder.setCodonChange(codonChange)
-                                     .setProteinChange(proteinChange);
+            final RetainedStop retainedStop = getRetainedStop(variant, altAllele, exon, exonPositionList, sequenceComparison,
+                    transcriptIdMap.get(transcript.getTranscriptId()));
 
             // Set the Variant Classification:
             final GencodeFuncotation.VariantClassification varClass = createVariantClassification(
-                    variant, altAllele, variantType, exon, transcript.getExons().size(), sequenceComparison, spliceSiteVariantWindowBases
+                    variant, altAllele, variantType, exon, transcript.getExons().size(), sequenceComparison,
+                    spliceSiteVariantWindowBases, retainedStop != null
             );
-            final GencodeFuncotation.VariantClassification secondaryVarClass;
             gencodeFuncotationBuilder.setVariantClassification(varClass);
+            final boolean renderRetainedStop = retainedStop != null && (varClass == GencodeFuncotation.VariantClassification.SILENT
+                    || varClass == GencodeFuncotation.VariantClassification.SPLICE_SITE);
+            if (renderRetainedStop) {
+                final int stopEnd = retainedStop.codingEnd();
+                gencodeFuncotationBuilder
+                        .setCodonChange(String.format(Locale.ROOT, "c.(%d-%d)%s>%s", stopEnd - AminoAcid.CODON_LENGTH + 1, stopEnd,
+                                retainedStop.referenceCodon().toLowerCase(Locale.ROOT), retainedStop.alternateCodon().toLowerCase(Locale.ROOT)))
+                        .setProteinChange("p.*" + (stopEnd / AminoAcid.CODON_LENGTH) + "*");
+            } else {
+                gencodeFuncotationBuilder.setCodonChange(FuncotatorUtils.getCodonChangeString(sequenceComparison, exon.getStartCodon()))
+                        .setProteinChange(FuncotatorUtils.renderProteinChangeString(sequenceComparison, exon.getStartCodon()));
+            }
             if ( varClass == GencodeFuncotation.VariantClassification.SPLICE_SITE ) {
-                secondaryVarClass = getVariantClassificationForCodingRegion(variant, altAllele, variantType, sequenceComparison);
-                gencodeFuncotationBuilder.setSecondaryVariantClassification(secondaryVarClass);
+                gencodeFuncotationBuilder.setSecondaryVariantClassification(renderRetainedStop
+                        ? GencodeFuncotation.VariantClassification.SILENT
+                        : getVariantClassificationForCodingRegion(variant, altAllele, variantType, sequenceComparison));
             }
         }
         else {
@@ -1381,6 +1392,71 @@ public class GencodeFuncotationFactory extends DataSourceFuncotationFactory {
         gencodeFuncotationBuilder.setDataSourceName(getName());
 
         return gencodeFuncotationBuilder.build();
+    }
+
+    private record RetainedStop(int codingEnd, String referenceCodon, String alternateCodon) {}
+
+    private RetainedStop getRetainedStop(final VariantContext variant,
+                                         final Allele altAllele,
+                                         final GencodeGtfExonFeature exon,
+                                         final List<? extends Locatable> codingRegions,
+                                         final SequenceComparison sequenceComparison,
+                                         final MappedTranscriptIdInfo transcriptInfo) {
+        if (!GATKVariantContextUtils.isIndel(variant.getReference(), altAllele) || exon.getStopCodon() == null
+                || !exon.getStopCodon().overlaps(getBasesChangedIntervalIgnoringLeadingVcfContextBase(variant, altAllele))) {
+            return null;
+        }
+
+        final int codingEnd = transcriptInfo.codingSequenceEnd - transcriptInfo.codingSequenceStart + 1;
+        final int stopStart = codingEnd - AminoAcid.CODON_LENGTH;
+        final int annotatedStop = FuncotatorUtils.getStartPositionInTranscript(exon.getStopCodon(), codingRegions, sequenceComparison.getStrand());
+        final int alignedStart = sequenceComparison.getAlignedCodingSequenceAlleleStart() - 1;
+        if (codingEnd % AminoAcid.CODON_LENGTH != 0 || annotatedStop <= stopStart || annotatedStop > codingEnd
+                || alignedStart > stopStart) {
+            return null;
+        }
+
+        final String reference = sequenceComparison.getTranscriptCodingSequence().getBaseString();
+        final int alleleStart = sequenceComparison.getCodingSequenceAlleleStart() - 1;
+        final int alleleEnd = alleleStart + sequenceComparison.getReferenceAllele().length();
+        final StringBuilder alternate = new StringBuilder(reference.substring(alignedStart, alleleStart))
+                .append(sequenceComparison.getAlternateAllele());
+        final int alignedLength = codingEnd - alignedStart;
+        if (alternate.length() < alignedLength) {
+            final int suffixEnd = alleleEnd + alignedLength - alternate.length();
+            if (suffixEnd <= codingEnd) {
+                alternate.append(reference, alleleEnd, suffixEnd);
+            } else {
+                // A deletion can pull 3' UTR bases into the stop codon. The transcript FASTA
+                // supplies them in transcript order, including across an exon boundary.
+                final int fastaSuffixEnd = transcriptInfo.codingSequenceStart + suffixEnd - 1;
+                if (!transcriptInfo.has3pUtr || fastaSuffixEnd > transcriptInfo.threePrimeUtrEnd) {
+                    return null;
+                }
+                final SimpleInterval suffix = new SimpleInterval(transcriptInfo.mapKey,
+                        transcriptInfo.codingSequenceStart + alleleEnd, fastaSuffixEnd);
+                alternate.append(transcriptFastaReferenceDataSource.queryAndPrefetch(suffix).getBaseString());
+            }
+        }
+
+        final Function<String, AminoAcid> translateCodon = FuncotatorConstants.MITOCHONDRIAL_CONTIG_NAMES.contains(variant.getContig())
+                ? FuncotatorUtils::getMitochondrialAminoAcidByCodon : FuncotatorUtils::getEukaryoticAminoAcidByCodon;
+        final String refStop = reference.substring(stopStart, codingEnd);
+        final String altStop = alternate.substring(stopStart - alignedStart, alignedLength);
+        if (translateCodon.apply(refStop) != AminoAcid.STOP_CODON || translateCodon.apply(altStop) != AminoAcid.STOP_CODON) {
+            return null;
+        }
+        for (int i = alignedStart; i < stopStart; i += AminoAcid.CODON_LENGTH) {
+            final String refCodon = reference.substring(i, i + AminoAcid.CODON_LENGTH);
+            final String altCodon = alternate.substring(i - alignedStart, i - alignedStart + AminoAcid.CODON_LENGTH);
+            if (!refCodon.equals(altCodon)) {
+                final AminoAcid refAminoAcid = translateCodon.apply(refCodon);
+                if (refAminoAcid == null || refAminoAcid == AminoAcid.STOP_CODON || refAminoAcid != translateCodon.apply(altCodon)) {
+                    return null;
+                }
+            }
+        }
+        return new RetainedStop(codingEnd, refStop, altStop);
     }
 
     /**
@@ -1448,6 +1524,7 @@ public class GencodeFuncotationFactory extends DataSourceFuncotationFactory {
      * @param numberOfExonsInTranscript The number of exons in the transcript in which the given {@code variant} occurs. (Must be > 0).
      * @param sequenceComparison The {@link org.broadinstitute.hellbender.tools.funcotator.SequenceComparison} for the given {@code variant}.
      * @param spliceSiteWindowBases The window on either side of splice sites to mark variants as {@link org.broadinstitute.hellbender.tools.funcotator.dataSources.gencode.GencodeFuncotation.VariantClassification#SPLICE_SITE}.
+     * @param retainsStop Whether the indel preserves the original stop position and every preceding amino acid.
      * @return A {@link org.broadinstitute.hellbender.tools.funcotator.dataSources.gencode.GencodeFuncotation.VariantClassification} based on the given {@code allele}, {@code variant}, {@code exon}, and {@code sequenceComparison}.
      */
     @VisibleForTesting
@@ -1457,7 +1534,8 @@ public class GencodeFuncotationFactory extends DataSourceFuncotationFactory {
                                                                                 final GencodeGtfExonFeature exon,
                                                                                 final int numberOfExonsInTranscript,
                                                                                 final SequenceComparison sequenceComparison,
-                                                                                final int spliceSiteWindowBases){
+                                                                                final int spliceSiteWindowBases,
+                                                                                final boolean retainsStop){
         Utils.nonNull(variant);
         Utils.nonNull(altAllele);
         Utils.nonNull(variantType);
@@ -1475,7 +1553,7 @@ public class GencodeFuncotationFactory extends DataSourceFuncotationFactory {
         final SimpleInterval realVariationInterval = getBasesChangedIntervalIgnoringLeadingVcfContextBase(variant, altAllele);
 
         // Check for non-stop first:
-        if ( (exon.getStopCodon() != null) && (exon.getStopCodon().overlaps(realVariationInterval)) ) {
+        if ( !retainsStop && (exon.getStopCodon() != null) && (exon.getStopCodon().overlaps(realVariationInterval)) ) {
 
             boolean foundStop = false;
 
@@ -1547,6 +1625,9 @@ public class GencodeFuncotationFactory extends DataSourceFuncotationFactory {
                         varClass = GencodeFuncotation.VariantClassification.START_CODON_SNP;
                         break;
                 }
+            }
+            else if (retainsStop) {
+                varClass = GencodeFuncotation.VariantClassification.SILENT;
             }
             else {
                 varClass = getVariantClassificationForCodingRegion(variant, altAllele, variantType, sequenceComparison);

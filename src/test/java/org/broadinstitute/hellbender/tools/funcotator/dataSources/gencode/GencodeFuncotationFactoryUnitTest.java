@@ -1455,7 +1455,8 @@ public class GencodeFuncotationFactoryUnitTest extends GATKBaseTest {
                 exon,
                 transcript.getExons().size(),
                 seqComp,
-                FuncotatorUtils.DEFAULT_SPLICE_SITE_WINDOW_SIZE
+                FuncotatorUtils.DEFAULT_SPLICE_SITE_WINDOW_SIZE,
+                false
         );
 
         Assert.assertEquals( varClass, expectedVariantClassification );
@@ -1544,7 +1545,8 @@ public class GencodeFuncotationFactoryUnitTest extends GATKBaseTest {
                 exon,
                 transcript.getExons().size(),
                 seqComp,
-                spliceSiteWindow
+                spliceSiteWindow,
+                false
         );
 
         Assert.assertEquals( varClass, expectedVariantClassification );
