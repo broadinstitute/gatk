@@ -15,6 +15,7 @@ import pathlib
 import sys
 import types
 import unittest
+from unittest import mock
 
 
 def _stub(name, **attributes):
@@ -410,6 +411,125 @@ class TestRetryPolicy(unittest.TestCase):
     def test_a_single_attempt_budget_preserves_the_old_behavior(self):
         self.assertFalse(
             self.should_retry(REAL_STOCKOUT, 0, [None], attempts_per_zone=1))
+
+
+class TestLocalSsdCounts(unittest.TestCase):
+    """The master and workers can need different local SSD counts.
+
+    Compute Engine's valid counts depend on family and vCPU count: an n2d-highmem-32 master
+    rejects the 1 that suits n2d-highmem-8 workers (VS-2055). These run run_in_cluster with
+    process creation stubbed out and inspect the hailctl command it would have run.
+    """
+
+    def _start_command(self, **kwargs):
+        commands = []
+
+        class _SucceedingPipe:
+            def read(self):
+                return ''
+
+            def close(self):
+                return None
+
+        def fake_popen(command):
+            commands.append(command)
+            return _SucceedingPipe()
+
+        with mock.patch.object(runner.os, 'popen', fake_popen), \
+                mock.patch.object(runner, 'create_autoscaling_policy',
+                                  return_value=('policy', 2)), \
+                mock.patch.object(runner, 'run_in_existing_cluster'):
+            runner.run_in_cluster(
+                cluster_name='c', account='a', worker_machine_type='n2d-highmem-8',
+                master_machine_type='n2d-highmem-32', region='us-central1',
+                use_tiny_dataproc_cluster=True, workspace_project='p', script_path='s.py',
+                secondary_script_path_list=[], script_arguments_json_path='args.json',
+                leave_cluster_running_at_end=False, cluster_max_idle_minutes=None,
+                cluster_max_age_minutes=None, master_memory_fraction=0.8, **kwargs)
+
+        starts = [c for c in commands if 'hailctl dataproc start' in c]
+        self.assertEqual(1, len(starts), msg=commands)
+        return starts[0]
+
+    def test_a_worker_count_of_one_gives_the_master_two_by_default(self):
+        """1 is invalid for the default n2d-highmem-32 master, so it must not be inherited."""
+        command = self._start_command(num_local_ssds=1)
+        self.assertIn('--num-master-local-ssds 2', command)
+        self.assertIn('--num-worker-local-ssds 1', command)
+
+    def test_master_follows_other_worker_counts_by_default(self):
+        command = self._start_command(num_local_ssds=4)
+        self.assertIn('--num-master-local-ssds 4', command)
+        self.assertIn('--num-worker-local-ssds 4', command)
+
+    def test_zero_workers_ssds_give_the_master_zero_by_default(self):
+        """Dropping SSDs to widen the usable zones must drop them from the master too."""
+        command = self._start_command(num_local_ssds=0)
+        self.assertIn('--num-master-local-ssds 0', command)
+        self.assertIn('--num-worker-local-ssds 0', command)
+
+    def test_master_count_can_differ_from_the_workers(self):
+        command = self._start_command(num_local_ssds=1, num_master_local_ssds=2)
+        self.assertIn('--num-master-local-ssds 2', command)
+        self.assertIn('--num-worker-local-ssds 1', command)
+
+    def test_zero_is_honored_rather_than_treated_as_unset(self):
+        """0 is falsy, so an `or` fallback would silently give the master the default."""
+        command = self._start_command(num_local_ssds=1, num_master_local_ssds=0)
+        self.assertIn('--num-master-local-ssds 0', command)
+
+    def test_an_explicit_master_count_of_one_is_honored(self):
+        """The 1-becomes-2 rule applies only to the default, not to an explicit request."""
+        command = self._start_command(num_local_ssds=1, num_master_local_ssds=1)
+        self.assertIn('--num-master-local-ssds 1', command)
+
+
+class TestSecondaryWorkerMachineTypes(TestLocalSsdCounts):
+    """Secondary workers can run a machine type of their own (VS-2067).
+
+    Inherits the stubbed run_in_cluster from TestLocalSsdCounts; the SSD tests rerun here too,
+    which costs nothing and shows the secondary types leave the master and workers alone.
+    """
+
+    def test_unset_leaves_the_command_as_before(self):
+        command = self._start_command()
+        self.assertNotIn('secondary-worker', command)
+
+    def test_an_lssd_shape_uses_hyperdisk_and_requests_no_ssds(self):
+        """The shape's built-in SSD comes regardless; asking for one attaches a SCSI disk,
+        which -lssd shapes reject, and C4 does not boot from pd-ssd."""
+        command = self._start_command(secondary_worker_machine_types='c4-highmem-8-lssd')
+        self.assertIn('--secondary-worker-machine-types=type=c4-highmem-8-lssd,rank=0', command)
+        self.assertIn('--secondary-worker-boot-disk-type=hyperdisk-balanced', command)
+        self.assertIn('--num-secondary-worker-local-ssds=0', command)
+
+    def test_the_primary_workers_keep_their_own_disks(self):
+        command = self._start_command(secondary_worker_machine_types='c4-highmem-8-lssd',
+                                      num_local_ssds=1)
+        self.assertIn('--worker-boot-disk-type=pd-ssd', command)
+        self.assertIn('--num-worker-local-ssds 1', command)
+
+    def test_a_pd_family_follows_the_worker_ssd_count(self):
+        command = self._start_command(secondary_worker_machine_types='n2-highmem-8',
+                                      num_local_ssds=1)
+        self.assertIn('--secondary-worker-boot-disk-type=pd-ssd', command)
+        self.assertIn('--num-secondary-worker-local-ssds=1', command)
+
+    def test_types_are_ranked_in_the_order_given(self):
+        command = self._start_command(
+            secondary_worker_machine_types='c4-highmem-8-lssd, c4d-highmem-8-lssd')
+        first = command.index('type=c4-highmem-8-lssd,rank=0')
+        second = command.index('type=c4d-highmem-8-lssd,rank=1')
+        self.assertLess(first, second)
+
+    def test_types_needing_different_disks_are_refused(self):
+        """Dataproc gives every secondary worker one disk configuration."""
+        with self.assertRaisesRegex(ValueError, 'different disk'):
+            runner.secondary_worker_args('c4-highmem-8-lssd,n2d-highmem-8', 1)
+
+    def test_a_hyperdisk_family_without_lssd_gets_no_ssds(self):
+        self.assertIn('--num-secondary-worker-local-ssds=0',
+                      runner.secondary_worker_args('c4-highmem-8', 1))
 
 
 if __name__ == '__main__':

@@ -36,6 +36,9 @@ workflow GvsImportGenomes {
     Int beta_customer_max_scatter = 200
 
     String reference_name = "hg38"
+    File? reference_fasta
+    File? reference_fasta_index
+    File? reference_dict
     File? interval_list
 
     Int? load_data_scatter_width
@@ -44,6 +47,8 @@ workflow GvsImportGenomes {
     # At least one of these "load" inputs must be true
     Boolean load_vet_and_ref_ranges = true
     Boolean load_vcf_headers = false
+    # Unset follows the dataset, as in GvsAssignIds; a value that contradicts the dataset fails.
+    Boolean? enable_vrs_ids
     String? basic_docker
     String? cloud_sdk_docker
     String? variants_docker
@@ -133,6 +138,9 @@ workflow GvsImportGenomes {
       basic_docker = effective_basic_docker,
   }
 
+  File effective_reference_fasta = select_first([reference_fasta, GetReference.reference.reference_fasta])
+  File effective_reference_fasta_index = select_first([reference_fasta_index, GetReference.reference.reference_fasta_index])
+  File effective_reference_dict = select_first([reference_dict, GetReference.reference.reference_dict])
   File effective_interval_list = select_first([interval_list, GetReference.reference.wgs_calling_interval_list])
 
   if (!load_vcf_headers && !load_vet_and_ref_ranges) {
@@ -164,7 +172,7 @@ workflow GvsImportGenomes {
   # Compute batch size using ceiling division to ensure we don't exceed the requested scatter width.
   # Using (x + y - 1) / y implementation of ceil(x/y)
   # Example: 10 samples, scatter_width 6 -> batch_size = ceil(10/6) = 2 -> actual tasks = ceil(10/2) ≈ 5 ≤ 6
-  Int effective_load_data_batch_size = if (defined(requested_scatter_width)) then
+  Int selected_load_data_batch_size = if (defined(requested_scatter_width)) then
                                          (num_samples + effective_scatter_width - 1) / effective_scatter_width
                                        else if num_samples < max_scatter_for_user then 1
                                          else if is_wgs then num_samples / max_scatter_for_user
@@ -172,6 +180,14 @@ workflow GvsImportGenomes {
                                              else if num_samples < 20001 then 100
                                                else if num_samples < 50001 then 500
                                                  else 1000
+
+  # VS-2048: a headers-only pass reads only the gVCF header, so a one-sample shard is almost all VM startup.
+  # Unless the caller set load_data_scatter_width, batch at least 20 samples per shard there. Never fewer
+  # than the selection above, so the header pass never scatters wider than the data pass would.
+  Int headers_only_min_batch_size = 20
+  Int effective_load_data_batch_size = if (!defined(load_data_scatter_width) && !load_vet_and_ref_ranges && selected_load_data_batch_size < headers_only_min_batch_size) then
+                                         headers_only_min_batch_size
+                                       else selected_load_data_batch_size
 
   # Both preemptible and maxretries should be scaled up alongside import batch size since the likelihood of preemptions
   # and retryable random BQ import errors increases with import batch size / job run time.
@@ -183,6 +199,20 @@ workflow GvsImportGenomes {
 
   Int effective_load_data_maxretries = select_first([load_data_maxretries_override, 5])
 
+  # Checked again here, not only in GvsAssignIds, so a direct run of this workflow cannot load VRS-off rows
+  # into a VRS dataset, or the reverse. A headers-only pass loads no vet rows, so it needs no check.
+  if (load_vet_and_ref_ranges) {
+    call Utils.ResolveEnableVrsIds as ResolveVrsIds {
+      input:
+        project_id = project_id,
+        dataset_name = dataset_name,
+        enable_vrs_ids = enable_vrs_ids,
+        cloud_sdk_docker = effective_cloud_sdk_docker,
+    }
+  }
+  # Internal, not forwarded, so a concrete default is fine: a headers-only pass computes no VRS IDs.
+  Boolean effective_enable_vrs_ids = select_first([ResolveVrsIds.resolved_enable_vrs_ids, false])
+
   call CreateSampleDataViews {
     input:
       project_id = project_id,
@@ -192,7 +222,7 @@ workflow GvsImportGenomes {
 
   call GetUningestedSampleIds {
     input:
-      go = CreateSampleDataViews.done,
+      go = CreateSampleDataViews.done && select_first([ResolveVrsIds.done, true]),
       dataset_name = dataset_name,
       project_id = project_id,
       external_sample_names = external_sample_names,
@@ -233,6 +263,9 @@ workflow GvsImportGenomes {
           drop_state_includes_greater_than = false,
           input_vcf_indexes = read_lines(CreateFOFNs.vcf_batch_vcf_index_fofns[i]),
           input_vcfs = read_lines(CreateFOFNs.vcf_batch_vcf_fofns[i]),
+          reference_fasta = if effective_enable_vrs_ids then effective_reference_fasta else reference_fasta,
+          reference_fasta_index = if effective_enable_vrs_ids then effective_reference_fasta_index else reference_fasta_index,
+          reference_dict = if effective_enable_vrs_ids then effective_reference_dict else reference_dict,
           interval_list = effective_interval_list,
           gatk_docker = effective_gatk_docker,
           gatk_override = load_data_gatk_override,
@@ -242,6 +275,7 @@ workflow GvsImportGenomes {
           sample_map = GetUningestedSampleIds.sample_map,
           load_vet_and_ref_ranges = load_vet_and_ref_ranges,
           load_vcf_headers = load_vcf_headers,
+          enable_vrs_ids = effective_enable_vrs_ids,
           billing_project_id = billing_project_id,
           use_compressed_references = use_compressed_references,
           parquet_output_gcs_dir = parquet_output_gcs_dir,
@@ -259,6 +293,9 @@ workflow GvsImportGenomes {
           drop_state_includes_greater_than = false,
           input_vcf_indexes = read_lines(CreateFOFNs.vcf_batch_vcf_index_fofns[i]),
           input_vcfs = read_lines(CreateFOFNs.vcf_batch_vcf_fofns[i]),
+          reference_fasta = if effective_enable_vrs_ids then effective_reference_fasta else reference_fasta,
+          reference_fasta_index = if effective_enable_vrs_ids then effective_reference_fasta_index else reference_fasta_index,
+          reference_dict = if effective_enable_vrs_ids then effective_reference_dict else reference_dict,
           interval_list = effective_interval_list,
           gatk_docker = effective_gatk_docker,
           gatk_override = load_data_gatk_override,
@@ -268,6 +305,7 @@ workflow GvsImportGenomes {
           sample_map = GetUningestedSampleIds.sample_map,
           load_vet_and_ref_ranges = load_vet_and_ref_ranges,
           load_vcf_headers = load_vcf_headers,
+            enable_vrs_ids = effective_enable_vrs_ids,
           billing_project_id = billing_project_id,
           use_compressed_references = use_compressed_references,
           use_parquet_ingest = false,
@@ -286,10 +324,13 @@ workflow GvsImportGenomes {
 
     # Table prefixes to discover/load/verify. vcf_header_lines_scratch is included only when headers
     # were generated (its table may not exist otherwise). vet/ref_ranges/ploidy prefixes are harmless
-    # to include for a headers-only run -- no such files will be present to match.
-    Array[String] parquet_regular_prefixes = if load_vcf_headers
-      then ["sample_chromosome_ploidy", "vcf_header_lines_scratch"]
-      else ["sample_chromosome_ploidy"]
+    # to include for a headers-only run -- no such files will be present to match. Likewise
+    # vrs_allele_scratch is included only when VRS IDs were computed, since its table is created only then.
+    Array[String] parquet_regular_prefixes = flatten([
+      ["sample_chromosome_ploidy"],
+      if load_vcf_headers then ["vcf_header_lines_scratch"] else [],
+      if effective_enable_vrs_ids then ["vrs_allele_scratch"] else []
+    ])
     Array[String] parquet_superpartitioned_prefixes = ["vet", "ref_ranges"]
 
     # Parquet belonging to a sample the footer comparison or the vet truncation screen flags is moved
@@ -299,7 +340,7 @@ workflow GvsImportGenomes {
     # DiscoverParquetFiles must not re-discover it -- so it is declared once here and threaded to both.
     #
     # The name is deliberately outside the prefixes ConfigureParquetLifecycle matches (vet/,
-    # ref_ranges/, sample_chromosome_ploidy/, vcf_header_lines_scratch/) and outside the directory list
+    # ref_ranges/, sample_chromosome_ploidy/, vcf_header_lines_scratch/, vrs_allele_scratch/) and outside the directory list
     # DeleteParquetFiles' alternate strategy walks. That is what exempts quarantined files from the
     # bucket's own 14-day Delete rule and from that strategy. Any lifecycle rule the operator has
     # configured on the bucket independently of this workflow is of course still theirs to reckon with.
@@ -457,6 +498,23 @@ workflow GvsImportGenomes {
     }
   }
 
+  # Merge the loaded VRS scratch rows into vrs_allele, check that every VRS ID this run's vet rows
+  # reference is there, then empty the scratch rows. Gated the same way as ProcessVCFHeaders: on
+  # VerifyParquetLoading, so the footer row count check sees the scratch rows before they are drained,
+  # or on the BQ Write API load.
+  if (effective_enable_vrs_ids && load_vet_and_ref_ranges) {
+    call ProcessVrsAlleles {
+      input:
+        variants_docker = effective_variants_docker,
+        go = flatten([
+          select_all([VerifyParquetLoading.done]),
+          select_all(LoadDataViaBigQueryWriteAPI.done)
+        ]),
+        dataset_name = dataset_name,
+        project_id = project_id,
+    }
+  }
+
   if (load_vet_and_ref_ranges) {
     call SetIsLoadedColumn {
       input:
@@ -474,10 +532,12 @@ workflow GvsImportGenomes {
         # view. When a single run sets both load_vcf_headers and load_vet_and_ref_ranges, without this edge the
         # two tasks race and is_loaded is silently left FALSE. select_all makes it a no-op for data-only runs
         # (headers loaded in a prior run, so sample_vcf_header is already populated).
+        # ProcessVrsAlleles likewise, so a sample is not marked loaded while its vet rows reference
+        # VRS IDs that vrs_allele does not hold yet.
         #@ except: UnnecessaryFunctionCall
         go = flatten([
           select_all(select_first([[VerifyParquetLoading.done], LoadDataViaBigQueryWriteAPI.done])),
-          select_all([ProcessVCFHeaders.done])
+          select_all([ProcessVCFHeaders.done, ProcessVrsAlleles.done])
         ]),
         project_id = project_id,
         dataset_name = dataset_name,
@@ -573,6 +633,9 @@ task ProcessInputGVCFs {
 
     Array[File] input_vcf_indexes
     Array[File] input_vcfs
+    File? reference_fasta
+    File? reference_fasta_index
+    File? reference_dict
     File interval_list
     File sample_map
     Array[String] sample_names
@@ -584,6 +647,7 @@ task ProcessInputGVCFs {
     Boolean use_compressed_references = false
     Boolean load_vet_and_ref_ranges
     Boolean load_vcf_headers
+    Boolean enable_vrs_ids
 
     String? parquet_output_gcs_dir
 
@@ -758,6 +822,7 @@ task ProcessInputGVCFs {
 
       gatk --java-options "-Xmx2g" CreateVariantIngestFiles \
         -V ${updated_input_vcf} \
+        ~{if enable_vrs_ids then "-R " + select_first([reference_fasta]) else ""} \
         -L ~{interval_list} \
         ~{"--ref-block-gq-to-ignore " + drop_state} \
         --ignore-above-gq-threshold ~{drop_state_includes_greater_than} \
@@ -772,6 +837,7 @@ task ProcessInputGVCFs {
         --ref-version 38 \
         --skip-loading-vqsr-fields ~{skip_loading_vqsr_fields} \
         --enable-vcf-headers ~{load_vcf_headers} \
+        --enable-vrs-ids ~{enable_vrs_ids} \
         --use-compressed-refs ~{use_compressed_references}
 
       # The Parquet / non-Parquet branches here might also be coalesced.
@@ -804,6 +870,14 @@ task ProcessInputGVCFs {
           # groups it under the vcf_header_lines_scratch table.
           header_parquet_file=`ls vcf_header_lines_scratch_*.parquet`
           gcloud storage ~{"--billing-project " + billing_project_id} cp $header_parquet_file ${OUTPUT_GCS_DIR}/vcf_header_lines_scratch/$header_parquet_file
+        fi
+
+        if [[ "~{enable_vrs_ids}" = 'true' ]]
+        then
+          # VRS parquet is named vrs_allele_scratch_<sampleId>_<input>.parquet so DiscoverParquetFiles
+          # groups it under the vrs_allele_scratch table.
+          vrs_allele_parquet_file=`ls vrs_allele_scratch_*.parquet`
+          gcloud storage ~{"--billing-project " + billing_project_id} cp $vrs_allele_parquet_file ${OUTPUT_GCS_DIR}/vrs_allele_scratch/$vrs_allele_parquet_file
         fi
 
         # cleanup after ourselves
@@ -863,6 +937,41 @@ task ProcessVCFHeaders {
   runtime {
     docker: variants_docker
     disks: "local-disk 500 HDD"
+  }
+}
+
+task ProcessVrsAlleles {
+  input {
+    String dataset_name
+    String project_id
+    # Intentionally unused: this input exists solely to enforce task ordering - the upstream task's `done` output
+    # is passed here to prevent this task from running until the upstream task has completed.
+    #@ except: UnusedInput
+    Array[Boolean] go
+    String variants_docker
+  }
+  meta {
+    volatile: true
+  }
+
+  command <<<
+    # Prepend date, time and pwd to xtrace log entries.
+    PS4='\D{+%F %T} \w $ '
+    set -o errexit -o nounset -o pipefail -o xtrace
+
+    python3 /app/process_vrs_alleles.py \
+      --project_id=~{project_id} \
+      --dataset_name ~{dataset_name}
+  >>>
+
+  output {
+    # Exists so downstream tasks (e.g. SetIsLoadedColumn) can order themselves after the VRS merge.
+    Boolean done = true
+  }
+
+  runtime {
+    docker: variants_docker
+    maxRetries: 3
   }
 }
 
@@ -1409,7 +1518,7 @@ task ConfigureParquetLifecycle {
       "action": {"type": "Delete"},
       "condition": {
         "age": 14,
-        "matchesPrefix": ["${BUCKET_PATH_PREFIX}vet/", "${BUCKET_PATH_PREFIX}ref_ranges/", "${BUCKET_PATH_PREFIX}sample_chromosome_ploidy/", "${BUCKET_PATH_PREFIX}vcf_header_lines_scratch/"]
+        "matchesPrefix": ["${BUCKET_PATH_PREFIX}vet/", "${BUCKET_PATH_PREFIX}ref_ranges/", "${BUCKET_PATH_PREFIX}sample_chromosome_ploidy/", "${BUCKET_PATH_PREFIX}vcf_header_lines_scratch/", "${BUCKET_PATH_PREFIX}vrs_allele_scratch/"]
       }
     }
 EOF
@@ -1994,17 +2103,37 @@ task DeleteParquetFiles {
         ;;
     esac
 
+    # `gcloud storage rm` can exit non-zero after a successful delete, e.g. GcsNotFoundError when its
+    # own retry finds the object gone, or a glob matching nothing on a task retry (VS-2053). So rm
+    # failures are tolerated, and the check below decides: success if nothing that the chosen strategy
+    # deletes remains. Each strategy checks exactly what it deletes, so the check leaves quarantined
+    # objects alone for the same reason the delete does.
     if [ "~{use_alternate_delete_strategy}" = "false" ]; then
-      gcloud storage rm --recursive ~{"--billing-project " + billing_project_id} "${OUTPUT_GCS_DIR}/"'**/*.parquet'
+      # The quarantine suffix keeps quarantined objects out of this glob.
+      CHECK_URLS=("${OUTPUT_GCS_DIR}/"'**/*.parquet')
+      gcloud storage rm --recursive ~{"--billing-project " + billing_project_id} "${OUTPUT_GCS_DIR}/"'**/*.parquet' \
+        || echo "WARNING: gcloud storage rm reported errors; checking below what remains." >&2
     else
-      # List the contents of the vet and ref_ranges directories for subsequent deletion in the loop below
+      # The fixed list of table directories, not parquet_dirs.txt, so that a directory left out by a
+      # failed listing is still checked. The quarantine directory is not in this list.
+      CHECK_URLS=()
+      for table_dir in vet ref_ranges sample_chromosome_ploidy vcf_header_lines_scratch vrs_allele_scratch; do
+        CHECK_URLS+=("${OUTPUT_GCS_DIR}/${table_dir}/"'**')
+      done
+      # List the contents of the vet and ref_ranges directories for subsequent deletion in the loop below.
+      # On a retry these directories may already be gone, so a failed listing is tolerated here.
       echo "Listing directories under ${OUTPUT_GCS_DIR}/vet/ and ${OUTPUT_GCS_DIR}/ref_ranges/ ${OUTPUT_GCS_DIR}/sample_chromosome_ploidy/ for deletion..."
       gcloud storage ls ~{"--billing-project " + billing_project_id} \
-        "${OUTPUT_GCS_DIR}/vet/" "${OUTPUT_GCS_DIR}/ref_ranges/" > parquet_dirs.txt
+        "${OUTPUT_GCS_DIR}/vet/" "${OUTPUT_GCS_DIR}/ref_ranges/" > parquet_dirs.txt \
+        || echo "WARNING: could not list every directory to delete; checking below what remains." >&2
       echo "${OUTPUT_GCS_DIR}/sample_chromosome_ploidy/" >> parquet_dirs.txt
       # Only present when headers were loaded; guard on existence so data-only runs don't fail here.
       if gcloud storage ls ~{"--billing-project " + billing_project_id} "${OUTPUT_GCS_DIR}/vcf_header_lines_scratch/" >/dev/null 2>&1; then
         echo "${OUTPUT_GCS_DIR}/vcf_header_lines_scratch/" >> parquet_dirs.txt
+      fi
+      # Only present when VRS IDs were computed; same guard.
+      if gcloud storage ls ~{"--billing-project " + billing_project_id} "${OUTPUT_GCS_DIR}/vrs_allele_scratch/" >/dev/null 2>&1; then
+        echo "${OUTPUT_GCS_DIR}/vrs_allele_scratch/" >> parquet_dirs.txt
       fi
 
       # Iterate over all Google Cloud paths in parquet_dirs.txt and delete all objects therein
@@ -2012,9 +2141,21 @@ task DeleteParquetFiles {
       while IFS= read -r gcs_path; do
         if [ -n "$gcs_path" ]; then
           echo "Deleting objects in: $gcs_path"
-          gcloud storage rm ~{"--billing-project " + billing_project_id} "$gcs_path" --recursive
+          gcloud storage rm ~{"--billing-project " + billing_project_id} "$gcs_path" --recursive \
+            || echo "WARNING: gcloud storage rm reported errors for ${gcs_path}; checking below what remains." >&2
         fi
       done < parquet_dirs.txt
+    fi
+
+    # Decide the outcome by what remains. Note the use of `gcloud storage objects list` rather than
+    # `gcloud storage ls`: on no match `ls` exits 1, the same as a real error, while `objects list`
+    # exits 0 with empty output. A listing error still fails the task under errexit.
+    gcloud storage objects list ~{"--billing-project " + billing_project_id} --format='value(name)' \
+      "${CHECK_URLS[@]}" > remaining_parquet.txt
+    if [ -s remaining_parquet.txt ]; then
+      echo "ERROR: $(wc -l < remaining_parquet.txt) object(s) under ${OUTPUT_GCS_DIR}/ were not deleted, for example:" >&2
+      head -n 10 remaining_parquet.txt >&2
+      exit 1
     fi
 
     echo "✓ Completed deletion of Parquet files."
@@ -2029,6 +2170,8 @@ task DeleteParquetFiles {
     memory: "3 GB"
     disks: "local-disk 100 HDD"
     preemptible: 3
+    # Safe because the command is idempotent: see the comment above the deletion (VS-2053).
+    maxRetries: 3
     cpu: 1
   }
 }

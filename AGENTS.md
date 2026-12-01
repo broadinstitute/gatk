@@ -53,6 +53,54 @@ VDS. The data within the VDS is used to generate an ancestry file for creating
 the VAT (Variant Annotations Table) and interval lists for the "small callsets"
 described in `AOU_DELIVERABLES.md`.
 
+### AoU artifact version numbers
+
+AoU artifact names carry a three-level version, as in
+`aou_srwgs_short_variants_v9_r2_p1.vds`: `v9` is the major version, which is
+AoU's call; `r2` is the release, which advances when the participant set
+changes; and `p1` is the patch. Within a release the patch counter is **one
+sequence shared across every artifact type**, not a separate counter per
+artifact. In v9 r2, p1 is the VDS, p2 the VAT, and p3 and p4 the participant
+mapping tables (VS-2023).
+
+So artifacts of one release routinely carry different patch numbers, and that
+is not evidence that they are mismatched: the v9 r2 p4 mapping table was built
+from the v9 r2 p1 VDS, and pairing the two is correct. Before reporting a
+version mismatch between artifacts, check the release level first, then
+confirm lineage from the ticket that produced the artifact, or from the inputs
+recorded in the Cromwell metadata of the workflow that built it. A differing
+patch number alone should not be flagged.
+
+The same reasoning runs the other way: an unchanged release level means an
+unchanged participant set, whatever the steps in between did. Rebuilding a VDS
+within a release can remove samples and later add them back. In VS-2023,
+`GvsRemoveSamplesFromVDS` took two superpartitions' samples out of the r2 p1
+VDS, and `GvsMergeAndRescoreVDSes` merged them back in from a rebuilt VDS, so
+the r2 p5 VDS holds the same samples as r2 p1. So do not infer a changed sample
+set from one step's name. Check the release level, or the net effect of the
+whole procedure.
+
+### Set provenance-bearing inputs explicitly on AoU runs
+
+For an AoU deliverable, set explicitly in the Terra configuration any input
+whose default decides what the artifact contains, even when the default is the
+value you want. The configuration and the Cromwell metadata then record what
+was used. Left to a default, the answer depends on which WDL version happened
+to run, and a later change to the default silently changes what a rerun
+produces. For example, `GvsCreateVATfromVDS`'s `manual_clinvar_path_prefix`
+decides which ClinVar build annotates the VAT (VS-2052).
+
+`git_branch_or_tag` belongs in the same category, but it does not do what its
+name suggests. It does not choose the code that runs. Terra runs whichever
+Dockstore version is selected in the configuration. The input is passed to
+`GetToolVersions`, which clones that branch and records its HEAD as the run's
+`git_hash`. So set it to the release branch *and* select that branch's version
+in Terra. Set it to one while running the other, and the metadata names a commit
+that is not the code that ran. Selecting the version requires the workflow to be
+registered for the branch in `.dockstore.yml`. Release branches are
+usually registered only for the workflows they were cut to run, so check before
+the run is due.
+
 ## Key Concepts
 
 ### Hard filtered versus soft filtered variants
@@ -115,7 +163,7 @@ artifacts without accounting for them is a recurring source of bugs.
 - **The VAT, and therefore vids,** hold alleles that are minimized *and*
   left-aligned, via `bcftools norm -f` in `GvsCreateVATFromVDS.wdl:731`.
 
-Four consequences worth knowing before writing anything that joins across these:
+Five consequences worth knowing before writing anything that joins across these:
 
 1. Minimize before comparing. `hl.min_rep`, or trimming by hand, reduces a VDS
    allele to the intrinsic form that `alt_allele` stores.
@@ -126,15 +174,50 @@ Four consequences worth knowing before writing anything that joins across these:
 3. Minimizing is not left-aligning. `hl.min_rep` trims shared prefixes and
    suffixes but will not walk an indel through a repeat, so it cannot unify a
    left-aligned vid with a non-left-aligned `alt_allele` row. That needs real
-   normalization against the reference, which is what `GvsMapUnmappedVIDs` and
-   the scripts under
-   `scripts/variantstore/scripts/variant_annotation_table/left_alignment_fixups/`
-   exist to do.
+   normalization against the reference. `GvsCreateParticipantMappingFromVDS`
+   does it by running `bcftools norm` over the VDS keys that are not
+   left-aligned (the `NormalizeKeys` task).
 4. Indel length is invariant under normalization, so it is a safe filter when
    hunting for equivalent representations; position and allele strings are not.
-   The production synonym search keys on it as bcftools `ILEN` over a 200bp
+   The retired synonym search keyed on it as bcftools `ILEN` over a 200bp
    window rightward from the vid's position, left-aligned being the leftmost
-   equivalent form (`generate_bcftools_searches_for_variant_synonyms.py:38-45`).
+   equivalent form.
+5. `vet.alt` keeps the spanning-deletion `*`. `VetFieldEnum.alt` drops only
+   `<NON_REF>` (and `<*>`), and ingest skips a row only when `*` is its sole
+   real ALT (the `SPAN_DEL` check in `CreateVariantIngestFiles.apply`), so `*` reaches `vet`
+   beside a real ALT, as in `T,*`. Any per-ALT array stored next to
+   `vet.alt`, such as `vrs_allele_ids`, must keep a slot for `*`, or every
+   later entry shifts onto the wrong allele. BigQuery arrays cannot hold
+   NULL, so the slot needs a placeholder (`VetCreator.NO_VRS_ALLELE_ID`,
+   the empty string), and any check over the array must skip it. Ingest
+   also writes the placeholder for every ALT on a contig with no refget
+   accession (alt, decoy, HLA), so such a row is all placeholders. Note that
+   `vet.alt` itself is a comma-separated STRING, not an array: only
+   `vrs_allele_ids` is REPEATED. `alt_allele_positions.sql` reads
+   `SPLIT(alt, ',')[OFFSET(allele_pos - 1)]`, so anything copied from such an
+   array into `alt_allele` must use the same offset (VS-2058, VS-2061).
+
+### The GVS reference is not the RefSeq sequence
+
+GVS's hg38 FASTA is the GRCh38 analysis set, which replaces some sequence with
+N: false duplications on chr21, among others. GA4GH sequence digests
+(`SQ.*`), and so VRS IDs, name the RefSeq sequences (NC_000021.9 for GRCh38
+chr21), as vrs-python and SeqRepo do. So a digest computed from our FASTA
+matches RefSeq on chr20 but not on chr21: `SQ.UfFHm4y…` from our FASTA,
+`SQ.5ZUqx…` from NCBI's sequence. The chr21 file is intact, and its MD5
+matches the `.dict`.
+
+So check an accession against NCBI's sequence, never against our FASTA.
+Download it with
+`efetch.fcgi?db=nuccore&id=<accession>&rettype=fasta`, uppercase it, and
+base64url-encode the first 24 bytes of its SHA-512. Where the analysis set
+masks sequence, VRS normalization reads N where the sequence the ID names has
+real bases, so an ID there may differ from vrs-python's (VS-2058, VS-2059).
+
+To compute IDs with vrs-python without SeqRepo, serve those NCBI sequences from
+a small in-memory `_DataProxy`, as `VrsPythonConcordance/generate_expected.py`
+does. Its `AlleleTranslator` needs `ga4gh.vrs[extras]`; the base package fails
+on `import hgvs`.
 
 
 # High-Level Architecture (WDLs, BigQuery, Terra)
@@ -192,6 +275,31 @@ baked into the image (a script, an added tool, or a Python package):
 2. Update the `variants_docker` value in the `GetToolVersions` task of `GvsUtils.wdl` to that new
    tag. Workflows resolve the image through `GetToolVersions`, so this step is what makes the rebuilt
    image actually take effect.
+
+To run these scripts' unit tests locally before building, use a virtualenv
+built from `requirements.txt`, which holds everything the tests import and is
+what CI installs. Then run the CI script from the scripts directory:
+
+    cd scripts/variantstore/scripts
+    python3 -m venv venv
+    venv/bin/pip install -r requirements.txt
+    source venv/bin/activate
+    ./run_python_unit_tests.sh
+
+The script needs Docker. It starts a BigQuery emulator for
+`TestHeaderLoadIntegration`, which any run without one skips. It also runs each
+test file in its own interpreter. A whole-directory `discover -s test` runs
+every file in one process instead, and there four `test_verify_all_loaded`
+tests fail on `assertLogs`, because an earlier file leaves logging in a state
+that breaks them. Those failures say nothing about the change under test.
+
+To iterate on one file, run it alone with unittest discovery:
+
+    python3 -m unittest discover -s test -p test_run_in_hail_cluster.py
+
+The dotted-module form, `python3 -m unittest test.test_run_in_hail_cluster`,
+fails with `ModuleNotFoundError`, because `test/` is not a package and the
+tests import their script as a top-level module.
 
 ### Nirvana Docker Image
 
@@ -317,6 +425,26 @@ The idiom appears throughout the WDLs, where it is harmless because the file
 lands in the task's working directory and is discarded. Do not copy it into
 commands run locally: there it leaves a log of several hundred KB in the
 repo. Omit the flag instead.
+
+### `CREATE OR REPLACE TABLE ... AS SELECT` drops `REQUIRED`
+
+A table created from a query gets every column `NULLABLE`, whatever the
+source declared, and loses its clustering unless the statement restates it.
+So rewriting a table in place with `CREATE OR REPLACE TABLE t AS SELECT ...
+FROM t`, for example to deduplicate it, silently changes its schema. A later
+load or `INSERT` that relies on the original schema may then behave
+differently. To rewrite rows and keep the schema, stage them in a temporary
+table, then `TRUNCATE` and `INSERT`:
+
+```sql
+CREATE TEMP TABLE deduped AS SELECT DISTINCT * FROM `<project>.<dataset>.t`;
+TRUNCATE TABLE `<project>.<dataset>.t`;
+INSERT INTO `<project>.<dataset>.t` SELECT * FROM deduped;
+```
+
+Run all three as one multi-statement query, since the temporary table lasts
+only for that script. In VS-2058 this is the documented recovery for duplicate
+`vrs_allele` rows.
 
 ## Key Workflows
 
@@ -474,27 +602,6 @@ SNP (single nucleotide polymorphism).
 See the documentation in `AOU_DELIVERABLES.md` for information on how to
 generate the VID to Participant ID Mapping Table.
 
-Note that for the past Echo callset there may need to be an additional step to
-patch this table for a set of VIDs that did not have corresponding Participant
-IDs. See the directory `pseudo_vids_only_in_vat` for more information on
-unmatched VIDs that were discovered in the VATs of the Delta and Echo callsets.
-
-### The VAT's AC and AN count only FT-passing genotypes
-
-`hail_create_vat_inputs.py` sets every genotype whose FT fails to no-call before
-it computes `gvs_all_ac`, `gvs_all_an` and the subpopulation counts
-(`failing_gts_to_no_call`). Anything computed from the same VDS without that
-step counts every genotype, so its AC and AN can be higher: Hail's `variant_qc`
-on a densified VDS, for example, or warp's AoU phasing filter. Treat the VAT's
-counts as lower bounds when comparing against such numbers. In particular, a
-VAT AC of 1 does not prove a singleton, because a second carrier may have failed
-FT.
-
-The gap is bounded, though. Only samples with a variant call at a site can fail
-FT there; hom-ref entries come from reference blocks, which carry no FT. So AN
-differs from the raw count by at most the site's carriers. For a rare variant
-that is negligible against an AN of a million or so, and a call rate computed
-from the VAT's AN is then effectively exact.
 
 ### The VAT's gnomAD version depends on reference disks
 
@@ -664,6 +771,281 @@ extensionless so that the Dockerfile's `COPY *.py /app/` leaves it out of the
 Variants image and out of the rebuild-and-bump obligation. Do not rename it to
 `check_wdl_heredocs.py`.
 
+## `bq query` traps that pass every local check
+
+Two failures in the `bq` CLI are invisible to `womtool validate` and
+`check-wdl-heredocs`, because to both the query is only a string. Each surfaces
+only when the task runs, and neither error message names its cause.
+
+1. **A query string that begins with `-` is parsed as a flag.** That includes a
+   leading `--` SQL comment. absl then tries to suggest a flag name close to the
+   whole query, and its recursive edit-distance function exhausts the stack: a
+   `RecursionError` traceback from `_damerau_levenshtein`, with no mention of
+   the query. Start every query with a statement and put comments after it, or
+   pass the query on stdin rather than as an argument.
+2. **BigQuery will not create a view in a script that declares a temporary
+   function**, whether or not the view uses it: `Creating views with temporary
+   user-defined functions is not supported`. Because the failure comes at the
+   `CREATE VIEW`, every table the script built before it already exists. A
+   script using `CREATE TABLE` rather than `CREATE OR REPLACE` then fails on
+   rerun until they are dropped. Create the view in a separate `bq query` call.
+
+## A `bq load` wildcard over Spark output also reads `_temporary/`
+
+A `*` in a BigQuery source URI matches across `/`, so `gs://.../out.parquet/*.parquet`
+matches every Parquet file anywhere under the directory, not just its top level.
+For Spark output that includes `_temporary/`. Spark normally deletes that
+directory when the job commits, but an executor lost to preemption can leave
+partial files there afterward, even when the write itself succeeded. The load
+then fails with `Input file is not in Parquet format`, naming a file under
+`_temporary/0/_temporary/attempt_.../`. That file is from an attempt that never
+committed, so the committed output is not at fault. In VS-2041 this broke the
+chrY load after a run that had otherwise succeeded, though the same glob had
+loaded chr21 without trouble.
+
+So never glob a Spark output directory from its root. Name the directories that
+hold committed output, such as each `partitionBy` directory, as a
+comma-separated list of URIs, and leave out any that do not exist, since a URI
+matching nothing fails the load. `LoadMappingInputs` in
+`GvsCreateParticipantMappingFromVDS.wdl` does this. Local readers are exposed in
+the same way: DuckDB pointed at `out.parquet/**/*.parquet` reads the partial file
+too.
+
+## A Hail export from a wide table finishes on the master alone
+
+A non-parallel `hl.export_vcf` (or `Table.export`) writes one part file per
+partition, then merges them into a single file on the master. The merge is
+serial and its cost tracks the part count, not the data size, so a tiny
+output from a wide table can add hours of wall-clock time. An autoscaling
+cluster sheds its secondary workers meanwhile, so the cost is mostly time,
+plus scaling back up for the next step. In VS-2041 the genome-wide
+participant mapping exported 14,459 keys from 119,189 partitions. Writing
+them took a full pass over the VDS (7.4 hours at 200 workers). Merging
+119,190 parts totaling 3.7 MB took another 37 minutes on the master, which
+then ran for 1 hour 50 minutes with no log output while the cluster scaled
+down to no secondary workers. On chr20, with 2,576 partitions, none of this
+was visible.
+
+So when the result is small, compute it in an aggregation you already run,
+for example `hl.agg.filter(..., hl.agg.collect(...))` alongside the counts.
+Then write it from a one-partition table built with `hl.Table.parallelize`.
+`write_keys_to_normalize` in `hail_create_participant_mapping_inputs.py`
+does this. On chr21 it halved the classify step (1,136 to 515 seconds) and
+the merge dropped to 2 files, with identical outputs. Two actions on the
+same table also mean two passes over the input, because Hail does not keep
+results between actions. Before adding an export or a `take` after an
+`aggregate`, check whether the aggregate can return what you need.
+
+To tell a driver-bound phase from a worker-bound one, compare the Hail log
+timestamps with the cluster's autoscaler log in Cloud Logging
+(`logName="projects/<project>/logs/dataproc.googleapis.com%2Fautoscaler"`,
+filtered on `resource.labels.cluster_name`). The log survives the cluster's
+deletion for the 30-day retention period.
+
+The autoscaler log does not reliably show Spot preemptions. Dataproc replaces
+a preempted secondary worker, so the cluster size it records can stay at its
+maximum while workers are being lost. Count preemptions from the Compute
+Engine audit log instead:
+
+    gcloud logging read 'protoPayload.methodName="compute.instances.preempted"
+      AND protoPayload.resourceName:"<cluster name>"' \
+      --project <project> --freshness=2d --format='value(timestamp)'
+
+A preemption burst while the cluster is fully allocated looks like stalls:
+allocation dips with nothing pending, then the backlog comes back as lost work
+is recomputed.
+
+## Why Hail is pinned at 0.2.134
+
+Nothing in GVS itself needs 0.2.134. Each workflow installs whatever
+`hail_version` names and starts its own cluster with `hailctl`, so it can run
+any version. The pin matches Terra instead. As of November 2026, Terra's
+Leonardo runtime ships Hail 0.2.134 on Dataproc 2.2.52
+(`leo-dataproc-image-2-2-52-debian12-...`). A VDS written with that version
+opens in a Terra notebook as Terra ships it, and an ad-hoc check there runs
+the same Hail as the workflows. So the limit falls on what readers can open,
+not on what GVS can run.
+
+Each Hail release fixes its Dataproc image in `IMAGE_VERSION` in
+`hailtop/hailctl/dataproc/start.py`:
+
+| Hail            | Dataproc image  | Spark |
+|-----------------|-----------------|-------|
+| 0.2.131–0.2.135 | 2.2.5-debian12  | 3.5.0 |
+| 0.2.136         | 2.2.60-debian12 | 3.5.0 |
+| 0.2.137–0.2.139 | 2.3.17-debian12 | 3.5.3 |
+| 0.2.140         | 3.0.1-debian13  | 4.1.2 |
+
+The change log does not mention the image changes in 0.2.136 and 0.2.137, so
+read the source at the release tag rather than relying on the log.
+
+Ad-hoc work in a Terra runtime therefore stops at the 2.2 line. That means
+0.2.135, or 0.2.136 if it is tested first. Beyond that, the newer version
+has to run on a cluster you start with `hailctl` yourself. Start it from the
+Terra terminal, which runs as the workspace's pet service account, with the
+`--service-account` and `--subnet` flags that `run_in_hail_cluster.py`
+passes. From your own account it cannot work, because you can neither act as
+the pet service account nor impersonate it. In VS-2067, a cluster create in a
+Terra workspace project as the pet account failed with
+`iam.serviceAccounts.getAccessToken` denied. Once the cluster is up, your own
+account can submit jobs to it, because that needs only `dataproc.jobs.create`.
+
+### Hail's version numbers do not signal breaking changes
+
+Every Hail release is numbered `0.2.N`, so the version number never says
+whether a release breaks anything. Breaking changes do arrive under these
+increments:
+
+- **0.2.139 changed the on-disk index format, in one direction only.**
+  hail#15445 writes each index as a single flat `partname.idx` file instead of
+  a `partname.idx/` directory. Newer Hail still reads the old layout, but older
+  Hail cannot read the new one, and there is no option to keep writing the old
+  format. A VDS contains row indexes, so a VDS written by 0.2.139 or later
+  cannot be read by anyone on an older Hail. For an AoU deliverable that means
+  any researcher whose Workbench environment is older.
+- **0.2.140 changed the whole runtime.** It moves to Spark 4.1, Scala 2.13,
+  Java 17 or later, Dataproc 3.0 images, and Python 3.12 or later.
+
+So before proposing a `hail_version` bump, read the changelog
+(`hail/python/hail/docs/change_log.md` at the target tag) for every release
+between the pinned version and the target, not only the target's entry, and
+read `start.py` at the target tag for its Dataproc image, which the changelog
+may not mention. Then check two things. First, that researchers' Hail can
+read a VDS written by the new version. Because of the 0.2.139 index change, no
+release from 0.2.139 on passes this for readers on an older Hail, so raise it
+with AoU before a GVS VDS is written with one. For any other candidate, write
+a small VDS with it and read it with the readers' version. Second, if the new
+version needs a newer Dataproc image than Terra's, ad-hoc work moves to
+clusters launched with `hailctl`. VS-2066 tracks the upgrade.
+
+## Changing a Dataproc machine type is more than a name swap
+
+`run_in_hail_cluster.py` starts clusters through `hailctl dataproc start`, and
+three constraints apply to any machine type passed to it. All pass `womtool
+validate` and fail only when the cluster is created.
+
+1. **hailctl only knows the families in its `MACHINE_MEM` table.** It looks the
+   type up there to size Spark memory, so an unlisted type fails with a
+   `KeyError`. Through Hail 0.2.139 the table covers n1, n2, n2d, e2, c2, m1
+   and m2, but not C3, C3D, N4 or any C4 family. The pinned version
+   (`hail_version` in `GvsUtils.wdl`) is 0.2.134. Hail 0.2.140 removes the
+   table and asks `gcloud compute machine-types list` for the vCPUs and memory
+   instead, so it accepts any type that gcloud knows. Upgrading to get that is
+   not a small change, though: see "Why Hail is pinned at 0.2.134" above. To
+   try a newer family on the pinned version, add entries to the table before
+   hailctl starts, since memory sizing is the only thing it uses the table
+   for. For secondary workers alone there is a second route that needs no
+   table entry: `--secondary-worker-machine-types`, described in "Newer
+   families as Spot secondaries" below. Read the pinned version's `start.py`
+   before proposing a type.
+2. **Valid local SSD counts depend on the machine family and vCPU count.** n1
+   accepts one SSD at any size, but N2 and N2D raise the minimum as vCPUs
+   grow. N2D machines with 32 or 48 vCPUs reject 1 and accept 2, 4, 8, 16 or
+   24; an N2 machine with 32 vCPUs needs at least 4. So an n2d-highmem-32
+   master fails to create alongside n2d-highmem-8 workers, which accept 1:
+   `Number of local SSDs for an instance of type n2d-highmem-32 should be one
+   of [0, 2, 4, 8, 16, 24], while [1] is requested`. The master therefore has
+   its own count, `--num-master-local-ssds` (`num_master_local_ssds` on every
+   GVS workflow that takes machine types). Left unset it follows the workers'
+   count, except that 1 becomes 2, so the default n2d-highmem-32 master is
+   valid (VS-2055). That rule covers no other N2 or N2D master: an
+   n2-highmem-32 or an n2d-highmem-64 still fails with it. Look up the allowed
+   counts for both shapes in the Compute Engine local SSD documentation before
+   changing either one, and set the master's count explicitly.
+3. **Newer families fix the local SSD count in the machine type.** C3, C3D, C4
+   and C4D get local SSD only through `-lssd` shapes, with a fixed number of
+   disks: one each for `c4-highmem-8-lssd` and `c4d-highmem-8-lssd`, five for
+   `c4-highmem-32-lssd`. C3 has no highmem `-lssd` shape at all, and N4, N4D
+   and C4A support no local SSD. For the master and primary workers,
+   `run_in_hail_cluster.py` always passes `--num-worker-local-ssds` and
+   `--num-master-local-ssds`, and its "1 becomes 2" master rule is wrong for
+   these shapes. Secondary workers are handled: `--secondary-worker-machine-types`
+   requests 0 for an `-lssd` shape, and Dataproc still mounts the built-in SSD
+   and gives it to YARN (see "Newer families as Spot secondaries" below).
+   Dataproc's supported machine types page lists C3, C4, N4 and N4D, but not
+   C3D or C4D (checked November 2026). C4D nonetheless ran as Spot secondaries
+   in VS-2067.
+
+An error message describes one machine shape, not its family or its
+neighbors. In VS-2055 the n2d-highmem-32 error above was taken to mean that N2
+and N2D with 32 vCPUs both accept 2. They do not: N2 at 32 vCPUs needs 4. That
+claim went into seven WDL help strings, the script and the PR description
+before review caught it. So before writing down a Compute Engine limit, look
+it up in Google's table for every family and size the text names, not just
+the one that failed.
+
+n2d-highmem-8 workers and an n2d-highmem-32 master have been the default
+since VS-2055, replacing n1, in the script and in every WDL that runs
+`run_in_hail_cluster.py`, each of which takes its own machine types. A WDL's
+own default overrides the script's, so changing the default family means
+editing both.
+
+The memory per vCPU differs too: an n2d-highmem-8 has 64 GB against an
+n1-highmem-8's 52 GB. So a run on a new family is not a like-for-like
+comparison of Spark settings tuned on n1.
+
+### Newer families as Spot secondaries, and the per-family local SSD quota
+
+Families that hailctl does not know, such as C4 and C4D, can still run as
+secondary workers. `--secondary-worker-machine-types` in
+`run_in_hail_cluster.py` (`secondary_worker_machine_types` in
+`GvsCreateVDS.wdl`) passes them to Dataproc as ranked flexible VMs. hailctl
+sizes Spark from the primary worker type, so a secondary type needs at least
+that type's YARN memory. Three constraints apply:
+
+1. C4, C4D, N4 and N4D boot only from `hyperdisk-balanced`. Their `-lssd`
+   shapes carry a built-in 375 GB local SSD, so the requested local SSD count
+   must be 0.
+2. Dataproc gives every secondary worker the same disk configuration, so the
+   listed types must agree on it. N2D cannot be the fallback for C4D, but C4
+   can.
+3. The `-lssd` disks count against
+   `LOCAL-SSD-TOTAL-GB-PER-VM-FAMILY-per-project-region`, which defaults to
+   30,000 GB per family per region. That allows 80 VMs per family. N2D's
+   attached SSDs did not count against it in VS-2067: N2D clusters held 200.
+
+So a cluster of newer families that stops short of its maximum size is not
+necessarily stocked out. Before concluding that it is, check the creation
+errors for `QUOTA_EXCEEDED`. In VS-2067, a C4/C4D cluster peaked at 160
+secondaries, 80 of each family. 360 creates failed on the quota and only 58
+on stockout. Spot CPUs come out of `PREEMPTIBLE_CPUS`, not the per-family CPU
+quotas, so the CPU quotas are not the limit.
+
+N4 and N4D are in `HYPERDISK_ONLY_FAMILIES` only so that they get the right
+boot disk. They have no local SSD in any form, neither attached nor as an
+`-lssd` shape, so the script gives them none, and Spark's shuffle and spill
+data then lands on the Hyperdisk boot disk. VS-2067 benchmarked C4 and C4D
+rather than these cheaper families for that reason: a comparison against n2d
+would have changed the I/O path as well as the CPU. So do not propose N4 or
+N4D as a drop-in replacement for an SSD-backed type. Treat them as untested
+until a benchmark has sized the boot disk and its Hyperdisk throughput for
+shuffle.
+
+## Compare cluster configurations over repeated runs
+
+Two identical runs of the same Hail job can differ by more than the
+configuration change being measured. In VS-2055, two n1 runs of AnVIL 3K VDS
+creation took 2h46m and 3h14m, and two n2d runs took 1h47m and 2h00m. Most of
+the n1 spread was Spot preemption: the slower run lost 106 workers while all
+200 were busy, against 2 in the faster one. The rest came from straggler
+stages at the end of the job.
+
+So a single run of each configuration does not settle a comparison. When
+asked to evaluate one, ask for at least two runs per configuration and count
+the preemptions in each, as described in "A Hail export from a wide table
+finishes on the master alone". Compare the phase where the cluster is fully
+allocated with a backlog pending, as well as the total. That phase isolates
+per-core speed, while the tail mostly reflects the autoscaling policy. Treat a
+difference as real when the worst run of one configuration still beats the
+best run of the other.
+
+When costing the runs, price everything a secondary worker carries at Spot
+rates, including its local SSD. Spot local SSD is a separate SKU, "SSD backed
+Local Storage attached to Spot Preemptible VMs", at about 60% of the on-demand
+rate. Pricing it on demand overstated the SSD's share of the VS-2055 costs by
+about 80%. Rates change, so look them up in the Cloud Billing Catalog API
+rather than reusing figures from an earlier write-up.
+
 ## Interpolated multi-line text defeats both heredoc conventions
 
 The dedent described above is computed on the command *after* interpolation. A
@@ -707,6 +1089,12 @@ unless its `runtime` block sets `maxRetries`. The repo's convention is
 exit, so a genuine failure is also attempted four times before it fails. Retries
 run on fresh VMs, so each one costs the full task.
 
+A task that deletes GCS objects should judge success by what remains, not by
+`gcloud storage rm`'s exit status, which can be non-zero after a successful
+delete or on a retry (VS-2053). List what remains with `gcloud storage objects
+list --format='value(name)'`: it exits 0 with empty output when nothing matches,
+while `gcloud storage ls` exits 1, the same as for a real error.
+
 ## The `Reference` struct holds Strings, so pass its paths as `File` inputs
 
 Every field of `Reference` (`structs/Reference.wdl`, filled in by
@@ -746,6 +1134,49 @@ lost. Where the log is needed as a file, print it on failure as well:
 Printing disk usage and the container's peak memory
 (`/sys/fs/cgroup/memory.peak` under cgroup v2) in the same handler tells a full
 disk and an out-of-memory kill apart from a real tool error.
+
+
+## A task that leaves no `stderr` may have failed to localize an input
+
+When a task fails on every attempt with no `stderr` or `stdout` in its
+execution directory, and its GCP Batch job exits with code 1 about 35 seconds
+after starting with nothing in `batch_task_logs`, the command never ran.
+Cromwell's localization step failed, most often because an input file does not
+exist. `maxRetries` repeats the same failure on each attempt. The task's
+`gcs_localization.sh`, which is in the execution directory, lists every file it
+downloads; check each with `gcloud storage ls -l`, starting with
+`gatk_override`, the input most often set by hand. In VS-2058 the jar had been
+copied with `gsutil cp <jar> gvs-internal-scratch/...`, without `gs://`.
+`gsutil` treated that as a local path, wrote a 408 MB file into the working
+tree, and reported success.
+
+## A Hail script's own imports must be shipped to the cluster
+
+`run_in_hail_cluster.py` submits one script to Dataproc. Any GVS module that script
+imports, such as `hail_gvs_util` or `vds_validation`, reaches the cluster only if the
+WDL also passes it with `--secondary-script-path-list`, which becomes `--py-files`.
+Leave one out and the job fails on the cluster with `ModuleNotFoundError: No module
+named '<module>'`, after the cluster has been created. Every local check passes: the
+module is in the Variants image and in `GetHailScripts`'s outputs, the unit tests
+import it from the scripts directory, and `womtool validate` sees only a command
+string.
+
+So moving code into a shared module means updating every WDL whose script now
+imports it, not just the scripts. In VS-1949 (#9381), `remove_samples_from_vds.py`
+started importing `hail_gvs_util`, but `GvsRemoveSamplesFromVDS.wdl` was not changed.
+No integration test runs that workflow, so it stayed broken for five months, until
+VS-2023 ran it (fixed in VS-2062). To check, list each Hail script's imports of GVS
+modules and compare them with the `--secondary-script-path-list` arguments in the
+WDL that runs it:
+
+    cd scripts/variantstore/scripts
+    grep -nE '^\s*(from|import) (hail_gvs_util|vds_validation|import_gvs|import_gvs_ploidy|hail_gvs_import)\b' *.py
+
+Allow for leading whitespace, as above: `hail_gvs_import.py` imports `import_gvs`
+inside a function. The list is transitive, so `GvsCreateVDS` ships `import_gvs_ploidy`
+because `import_gvs` imports it. `GvsCreateVDS` and `GvsMergeAndRescoreVDSes` ship
+their modules correctly and are the examples to copy.
+>>>>>>> ah_var_store
 
 # Documentation Conventions
 
@@ -821,6 +1252,71 @@ its definition elsewhere would turn a spelling nit into broken code.
 Like `reflow-md`, this script is deliberately extensionless so that the Dockerfile's
 `COPY *.py /app/` leaves it out of the Variants image and out of the rebuild-and-bump
 obligation. Do not rename it to `check_us_spelling.py`.
+
+## JIRA tickets follow the team template
+
+Write VS tickets to `scripts/variantstore/docs/vs_ticket_template.md`. The summary is an
+imperative action phrase, with a `[Spike]` prefix for investigations, or for a bug a
+statement of the problem. The description opens with one or two paragraphs of prose
+context, then an optional `Notes:` list for links, contacts and caveats, then `AC:` with
+concrete, testable bullets. Do not use Markdown headings. A spike says what artifact or
+decision it produces, and whether it is timeboxed. The one-line-per-paragraph rule under
+Code Review Conventions applies here too.
+
+## Editing a JIRA description through the Atlassian MCP
+
+VS tickets live on the `broadworkbench` Atlassian site; get its cloud ID from
+`getAccessibleAtlassianResources`. The MCP can only replace a description
+wholesale, and it can read and write it either as markdown or as ADF (Atlassian
+Document Format, JIRA's native JSON). To edit a description that already exists,
+use ADF. Markdown looks like the easy route but does not round-trip.
+
+**Markdown write-back corrupts smartlinks.** The MCP renders an inline issue chip
+(an ADF `inlineCard`) as `<custom data-type="smartlink" data-id="id-N">URL</custom>`.
+Sending that markdown back does not recreate the chip. JIRA stores the tag and
+displays it literally. On VS-2010 this left four broken links to be repaired by
+hand. The value echoed back by the edit matches what was sent, so it is not
+evidence that the round-trip worked.
+
+**ADF round-trips exactly, once it is small enough to send.** Every ADF node
+carries a `localId` attribute. JIRA regenerates these, and stripping them shrank
+the VS-2023 description from 90K characters to 69K, small enough to pass inline in
+one `editJiraIssue` call. `scripts/variantstore/scripts/jira-adf` does the
+mechanical parts:
+
+1. Fetch with `getJiraIssue`, `responseContentFormat: "adf"`,
+   `fields: ["description"]`. A long description exceeds the tool-result limit and
+   is saved to a `tool-results/...txt` file. That is fine, since it never needs to
+   come into context.
+2. `jira-adf extract <saved result> -o desc.json`, then
+   `jira-adf outline desc.json` to number the blocks. `--path 83` lists the
+   children of block 83, such as the items of a bullet list.
+3. Edit with guards that check the target before changing anything:
+   `jira-adf delete desc.json 24:"Then two things" 83.0:"No cluster" -o desc.json`
+   and `jira-adf replace desc.json "old" "new" -o desc.json`. A guard matches
+   visible text only. A bare number such as `9419` would otherwise match inside a
+   `localId`. For anything the subcommands do not cover, edit the JSON in Python,
+   asserting on each node's text before you change it.
+4. `jira-adf strip desc.json -o desc.min.json`. If the result is still too large
+   to Read in one go, `jira-adf split desc.min.json -o desc.part` writes parts
+   that concatenate back to it exactly. Read each part and pass the whole document
+   as `fields: {"description": ...}` with `contentFormat: "adf"`.
+5. Set `responseContentFormat: "markdown"` on the edit and check the returned text.
+   Removed passages should be gone, and untouched landmarks should still be there:
+   smartlinks, tables, the acceptance criteria.
+
+Writing new text from scratch, such as a fresh comment, is fine as markdown. Leave
+out any smartlink tags and use bare URLs or plain issue keys, which JIRA links by
+itself. JIRA also hard-breaks newlines inside a paragraph, so write one line per
+paragraph, as described under "One line per paragraph" below.
+
+Do not go looking for JIRA API credentials in environment variables or `~/.netrc`
+to get around the MCP. Auto mode denies it as credential exploration, and the
+procedure above makes it unnecessary.
+
+Like `reflow-md`, `jira-adf` is deliberately extensionless so that the
+Dockerfile's `COPY *.py /app/` leaves it out of the Variants image. Do not rename
+it to `jira_adf.py`.
 
 # Code Review Conventions
 
@@ -982,6 +1478,16 @@ moot rather than fixed — for example, a cost concern about code that turns out
 to be gated off by a default nobody sets. Record a moot finding as moot, or the
 next round raises it again.
 
+Check that CI has run on the commits since the last round. GitHub runs no
+`pull_request` workflow on a PR that conflicts with its base, and it shows no
+failure for the skipped runs. The PR keeps the green checks of the last commit
+that ran, and the only sign is that later commits have no runs. In VS-2058,
+VS-2055 landed on `ah_var_store` mid-review, and nine commits, including the
+Java changes that fixed round 1's findings, went untested in CI. So compare
+`gh pr view <n> --json mergeable` and the head SHA of the latest
+`gh run list --branch <branch>` run against the branch head before trusting
+the checks.
+
 # Session Retrospectives
 
 ## Offer to capture what a session taught you, every time
@@ -1070,6 +1576,22 @@ Where two call sites must agree on a predicate, a single mutation should break
 tests covering both. If it breaks only one, either the coverage is incomplete
 or the predicate is still duplicated.
 
+## `./gradlew test -Dfoo=bar` does not reach the test
+
+The test JVM is a separate process from Gradle's, and it sees only the system
+properties that `testsettings.gradle` names. Of those, only
+`gatk.spark.debug` is copied from a `-D` given to Gradle. So a test that reads
+`System.getProperty("x", <default>)` always gets its default when run with
+`./gradlew test -Dx=...`. If the default is a missing file and the test then
+skips, the test can never run, here or in CI. In VS-2058,
+`testCreateVrsAlleleParquetFiles` defaulted to one developer's local path and
+skipped everywhere else, and reported `SKIPPED` even with the property set.
+
+So do not make a test depend on a system property. Point it at a file under
+`src/test/resources` (`GATKBaseTest.largeFileTestDir` holds the chr20/21 subset
+of hg38). Treat a `SKIPPED` result as a test that did not run, not as one that
+passed.
+
 ## Do not trust a completion signal without checking it is fresh
 
 When polling for a marker that means "the long job finished" — a sentinel file,
@@ -1087,6 +1609,19 @@ that contains the script name and reports a process that does not exist.
 More generally: when a check returns the answer you were hoping for
 suspiciously early, spend one command confirming it means what you think.
 
+## Check repository state before reporting it
+
+Before telling the user that work is uncommitted, unpushed, or on some branch,
+run `git status -sb` and `git log` and report what they show. Do not carry the
+claim forward from earlier in the session. The user commits and pushes on their
+own, between turns, and a conversation summary records state as of when it was
+written, so a statement that was true an hour ago reads just as confidently as
+one that is true now.
+
+In the VS-2041 work, "nothing is committed yet" was repeated across several
+hand-offs after the user had committed and pushed every change. One command
+would have caught it.
+
 ## Quote the revision in `git show <rev>:<path>`
 
 In zsh, `$c:scripts/foo.wdl` is parsed as a parameter expansion with a history
@@ -1100,6 +1635,19 @@ plausible-looking nothing for each commit. Absence of matches is easy to accept
 as a real answer. When a loop over revisions reports that none of them contain
 something you expect to be there, check the command ran before believing the
 result.
+
+## A space-separated file list in a zsh variable is one word
+
+zsh does not split an unquoted `$VAR` on whitespace, unlike bash. So after
+`F="a.wdl b.wdl"`, both `for f in $F` and `tool $F` see a single argument,
+`a.wdl b.wdl`. The loop runs once, and a tool that takes files fails with a
+"No such file or directory" error naming the whole string. Use an array:
+`F=(a.wdl b.wdl)`, then `for f in $F` or `tool $F`.
+
+Worse than the failure, a loop body that pipes through `tail` or `grep` can
+print almost nothing, which looks like a clean pass. In VS-2055 a `womtool
+validate` loop over seven WDLs printed the joined path once and no verdicts.
+Check that the output names every file before reading it as a pass.
 
 ## Prove a rebuilt image carries the code, do not infer it
 
@@ -1123,3 +1671,82 @@ commit date is circumstantial in the same way.
 It matters most when a WDL starts passing a new argument to a baked-in script.
 A stale image fails with argparse's `error: unrecognized arguments`, which
 surfaces only at runtime inside a Cromwell task, long after review.
+
+A merge in which both sides bumped `variants_docker` needs a new image. Each
+side's image was built from its own tree, so neither holds the other side's
+scripts, and resolving the conflict by picking either tag ships a stale
+script. In VS-2058 the branch's image lacked VS-2055's
+`run_in_hail_cluster.py`, which would have broken Hail cluster creation at
+its new n2d defaults. The `ah_var_store` image had no `process_vrs_alleles.py`
+at all. The refresh check above passes with either tag, because the tag string
+changed. So run `build_docker.sh` on the merged tree, before committing the
+merge, and put the new tag in the merge commit. Then diff every baked-in
+script against the merge, not just the ones your branch touched. The loop
+covers what the Dockerfile copies into `/app/`, the top-level `*.py` and
+`*.sql` files. The VAT schema JSON it copies into `/data/` is not covered:
+
+    docker cp "${CID}":/app/. ./img/
+    for f in $(git ls-files 'scripts/variantstore/scripts/*.py' 'scripts/variantstore/scripts/*.sql' | grep -v /test/ | awk -F/ 'NF==4'); do
+      git show ":${f}" | cmp -s - "./img/$(basename "${f}")" || echo "stale: ${f}"
+    done
+
+## Run the Docker refresh check locally, and read its output, not its exit status
+
+The "Detect missing Docker image tag updates" CI check is a wrapper around
+`scripts/ci/check_docker_refresh.sh`. Running it locally saves a push-and-wait
+cycle:
+
+    bash scripts/ci/check_docker_refresh.sh origin/ah_var_store HEAD
+
+Two things about it are easy to misread.
+
+It always exits 0. The verdict is the summary line it prints, and in CI the
+`status` it writes to `GITHUB_OUTPUT`. "Possible missing Docker tag updates
+detected" is a failure; "required Docker tag updates are present" and "no
+image-affecting changes" are passes. A script that tests `$?` passes every
+time.
+
+It diffs two commits (`base...head`), so it cannot see the working tree. A tag
+bump that is edited but not yet committed reports as missing. To check one
+before committing, run it against a commit object that no branch points to,
+built from a scratch index so the real index is untouched:
+
+    IDX=$(mktemp)
+    cp "$(git rev-parse --git-path index)" "${IDX}"
+    GIT_INDEX_FILE="${IDX}" git add scripts/variantstore/wdl/GvsUtils.wdl
+    C=$(git commit-tree "$(GIT_INDEX_FILE="${IDX}" git write-tree)" -p HEAD -m tmp)
+    bash scripts/ci/check_docker_refresh.sh origin/ah_var_store "${C}"
+
+Nothing references the commit, so git eventually garbage-collects it.
+
+## Check a rebuilt GATK image pair's shape without pulling it
+
+`building_gatk_docker_on_a_vm.md` gives the layer counts and compressed sizes
+of a correct lite/heavy pair. Its first "Gotcha" describes the failure these
+numbers catch: the lite image lost or overwritten because both builds share a
+tag. The registry reports these figures in seconds, with no need to pull about
+3.8 GB:
+
+    docker manifest inspect -v us-central1-docker.pkg.dev/broad-dsde-methods/gvs/gatk:<tag> |
+      python3 -c 'import json,sys; d=json.load(sys.stdin); d=d if isinstance(d,list) else [d]
+    for e in d:
+        m=e.get("OCIManifest") or e.get("SchemaV2Manifest")
+        if m and e["Descriptor"].get("platform",{}).get("architecture")!="unknown":
+            print(len(m["layers"]),"layers",round(sum(l["size"] for l in m["layers"])/1e9,2),"GB")'
+
+The `unknown` filter skips the BuildKit attestation entry that images built
+under the containerd store carry. Compare the result with the tags currently
+in `GetToolVersions` as well as with the doc. In VS-2057 both pairs came out at
+12 layers / 1.29 GB for lite and 13 layers / 2.49 GB for heavy. A matching
+shape shows the right image was pushed under each tag. It does not show that
+the image holds the branch's code.
+
+To show that, run the workflow that exercises the change with `gatk_override`
+unset, so the task takes the image from `GetToolVersions`. Confirm in the
+run's metadata that `gatk_override` was unset and that `GetToolVersions`
+returned the new tag. If an earlier run tested the same code from a
+`gatk_override` jar, compare the two runs' outputs row for row, not just their
+counts. In VS-2058 an ingest on the new image (`6c0a3090`, at `82154170e`)
+produced exactly the VRS IDs of the jar run (`064fd7d1`): no ID in either
+`vrs_allele` table was missing from the other, and no `vet` row, joined on
+sample name, location, ref and alt, had different `vrs_allele_ids`.

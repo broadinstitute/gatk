@@ -39,6 +39,9 @@ workflow GvsBulkIngestGenomes {
 
         # Begin GvsImportGenomes
         String reference_name = "hg38"
+        File? reference_fasta
+        File? reference_fasta_index
+        File? reference_dict
         File? interval_list
 
         # set to "NONE" to ingest all the reference data into GVS for VDS (instead of VCF) output
@@ -60,6 +63,10 @@ workflow GvsBulkIngestGenomes {
         # the initial validation pass regardless of this setting. Set this to true only when bypassing
         # validation (validate_vcf_headers=false) while still wanting headers loaded in a single direct pass.
         Boolean load_vcf_headers = false
+        # Compute VRS allele IDs at ingest (VS-2058). Unset (the default) follows the dataset: on if its vet
+        # tables have vrs_allele_ids, off if they do not, and off for a new dataset. Set true to start a new
+        # VRS dataset. A value that contradicts an existing dataset fails before any sample gets an ID.
+        Boolean? enable_vrs_ids
         Boolean tighter_gcp_quotas = false
         Boolean is_wgs = true
         # End GvsImportGenomes
@@ -99,7 +106,7 @@ workflow GvsBulkIngestGenomes {
         vcf_index_files_column_name: "The column that supplies the path for the GVCF index files to be ingested. If not specified, the workflow will attempt to derive the column name."
         sample_set_name: "The recommended way to load samples; Sample sets must be created by the user. If no sample_set_name is specified, all samples will be loaded into GVS"
         bulk_ingest_fofn: "An explicitly specified FOFN of VCFs to be ingested. If specified, the workflow will not generate a FOFN from the data table. This can be useful for avoiding the scale limitations of Terra data tables. The format is tab delimited with no header: sample_name<tab>gvcf_file_path<tab>gvcf_index_file_path. If this value is specified, none of the data table parameters should be specified."
-        header_load_data_scatter_width: "Scatter width for the headers-only ingest pass that runs when validate_vcf_headers is true. Defaults to load_data_scatter_width, and if that is also unset, to GvsImportGenomes' automatic selection. Separate from data_load_data_scatter_width because the two passes consume different numbers of CreateWriteStream tokens per sample and run at different per-sample rates; AoU sets 400 here and 333 there (see scripts/variantstore/docs/aou/AOU_DELIVERABLES.md)."
+        header_load_data_scatter_width: "Scatter width for the headers-only ingest pass that runs when validate_vcf_headers is true. Defaults to load_data_scatter_width, and if that is also unset, to GvsImportGenomes' automatic selection, which batches a headers-only pass at least 20 samples per shard. Separate from data_load_data_scatter_width because the two passes consume different numbers of CreateWriteStream tokens per sample and run at different per-sample rates; AoU sets 400 here and 333 there (see scripts/variantstore/docs/aou/AOU_DELIVERABLES.md)."
         data_load_data_scatter_width: "Scatter width for the variant and reference data ingest pass. Defaults to load_data_scatter_width, and if that is also unset, to GvsImportGenomes' automatic selection. See header_load_data_scatter_width."
         parquet_vet_truncation_threshold: "VS-1989 post-load verification, forwarded to GvsImportGenomes: ratio whose reciprocal sets the low-side floor -- a vet sample at or below median/ratio is flagged as possibly truncated. Must be > 1, or 0 to disable the truncation screen; default 1.6 (i.e. 0.625x). A heuristic, and the only waivable finding: the high side it was paired with is now covered exactly by the VS-2032 footer row count comparison."
         parquet_allow_flagged_vet_loads: "VS-1989 post-load verification, forwarded to GvsImportGenomes: when false (default), the Parquet of any sample the vet truncation screen flags is moved to a quarantine prefix instead of deleted (the load itself still succeeds, and the unflagged samples' Parquet is deleted as normal); when true that screen is waived and its flagged Parquet is deleted with the rest. It does NOT waive the VS-2032 footer row count comparison, nor family completeness and ploidy cardinality, which always gate load completeness."
@@ -184,6 +191,7 @@ workflow GvsBulkIngestGenomes {
             external_sample_names = SplitBulkImportFofn.sample_name_fofn,
             load_vcf_headers = (load_vcf_headers || validate_vcf_headers),
             load_vet_and_ref_ranges = load_vet_and_ref_ranges,
+            enable_vrs_ids = enable_vrs_ids,
             cloud_sdk_docker = effective_cloud_sdk_docker,
             use_compressed_references = use_compressed_references,
             samples_are_controls = samples_are_controls,
@@ -270,6 +278,9 @@ workflow GvsBulkIngestGenomes {
                 input_vcfs = SplitBulkImportFofn.vcf_file_name_fofn,
                 input_vcf_indexes = SplitBulkImportFofn.vcf_index_file_name_fofn,
                 reference_name = reference_name,
+                reference_fasta = reference_fasta,
+                reference_fasta_index = reference_fasta_index,
+                reference_dict = reference_dict,
                 interval_list = interval_list,
                 load_data_scatter_width = effective_data_load_data_scatter_width,
                 load_data_maxretries_override = load_data_maxretries_override,
@@ -284,6 +295,8 @@ workflow GvsBulkIngestGenomes {
                 use_compressed_references = use_compressed_references,
                 load_vet_and_ref_ranges = load_vet_and_ref_ranges,
                 load_vcf_headers = data_pass_loads_vcf_headers,
+                # The value GvsAssignIds resolved against the dataset, which also decided the vet tables' schema.
+                enable_vrs_ids = AssignIds.enable_vrs_ids,
                 is_rate_limited_beta_customer = tighter_gcp_quotas,
                 use_parquet_ingest = use_parquet_ingest,
                 parquet_output_gcs_dir = data_parquet_output_gcs_dir,
