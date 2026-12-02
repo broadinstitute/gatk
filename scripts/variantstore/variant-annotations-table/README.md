@@ -74,4 +74,13 @@ The workflow's last task checks the tables against the VAT and fails if any of `
     - Copy the tarred and bgzipped export of the VAT into the pre-delivery bucket.
     - Send an email out notifying the AoU Researcher Workbench team of the readiness of the VAT. Additionally, a RW Jira ticket will be made by project management to request copying the VAT to pre-prod.
     - A document describing how this information was shared (for previous callsets) is located [here](https://docs.google.com/document/d/1caqgCS1b_dDJXQT4L-tRxjOkLGDgRNkO9eac1xd9ib0/edit)
-1. Copy the created mapping table to the dataset specified by the All of Us DRC. Further details of this process are included in the Google Doc linked in the previous step.
+1. Deliver the participant mapping to the All of Us DRC as Parquet files in GCS, at the path the DRC specifies. The mapping used to be copied directly into the DRC's BigQuery dataset, as described in the Google Doc linked in the previous step. That dataset is now in a different region and the copy no longer works.
+    - Which relation to export depends on the release. Within v9, export the view `<name>`, so that a patch release keeps the `vid`, `person_ids` shape of the earlier v9 deliveries:
+      ```sql
+      EXPORT DATA OPTIONS (
+        uri = 'gs://<bucket>/<path>/vid-to-participant-mapping/*.parquet',
+        format = 'PARQUET', compression = 'SNAPPY', overwrite = TRUE)
+      AS SELECT vid, person_ids FROM `<project>.<dataset>.<name>`;
+      ```
+    - From v10 the delivery is expected to expose the zygosity columns, which means exporting `<name>_base` (`vid`, `het_ids`, `hom_ids`, `hemi_ids`) instead. That is a schema change for the recipient, so confirm it with the team before the first v10 delivery.
+    - Check that the destination prefix is empty first. `overwrite = TRUE` replaces the files the export writes but leaves any other shards already there, and a reader of the prefix would take them as part of the delivery.
