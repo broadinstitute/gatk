@@ -38,10 +38,10 @@ workflow GvsCreateVrsIdTable {
             help: "A vid is public, and gets a row, when its gvs_all_sc is greater than this. Set it explicitly on AoU runs: it decides what the public artifact contains, and the DRC sets it (VS-2060)."
         }
         output_table_name: {
-            help: "The BigQuery table to create in `project_id`.`dataset_name`. It must not already exist. A staging table `<output_table_name>_public_vids`, which expires after a day, is created beside it."
+            help: "The BigQuery table to create in `project_id`.`dataset_name`. It must not already exist; the run checks this before computing anything. Two working tables are created beside it: `<output_table_name>_public_vids`, which expires after a day, and `<output_table_name>_load`, which the IDs are loaded and checked in and which is copied to `output_table_name` only after every check and upload has passed. A failed run therefore leaves no `output_table_name` to block a rerun; it may leave `<output_table_name>_load`, which a rerun replaces."
         }
         output_gcs_dir: {
-            help: "GCS directory for the public TSV, its metadata sidecar and the per-contig vid lists."
+            help: "GCS directory for the public TSV and its metadata sidecar. Each run writes its per-contig vid lists under a new `public_vids/<run id>/` subdirectory, so reruns into the same directory never read another run's lists."
         }
         output_file_basename: {
             help: "Name of the public file without extension, e.g. aou_srwgs_short_variants_v9_r2_p6_vrs_ids."
@@ -82,16 +82,20 @@ workflow GvsCreateVrsIdTable {
             vat_table_name = vat_table_name,
             sample_count_threshold = sample_count_threshold,
             staging_table_name = output_table_name + "_public_vids",
+            output_table_name = output_table_name,
             contigs = contigs,
+            refseq_manifest = refseq_dir + "/manifest.tsv",
             vids_gcs_dir = gcs_dir + "/public_vids",
             variants_docker = effective_variants_docker,
     }
 
+    # ComputeVrsIds reads its vids from GCS by path, and Cromwell hashes a String path, not the files under it. The
+    # path names this run's own directory, so a call-cache hit can never return IDs computed from another run's vids.
     scatter (contig in ExtractPublicVids.contigs_with_vids) {
         call ComputeVrsIds {
             input:
                 contig = contig,
-                vids_gcs_dir = gcs_dir + "/public_vids",
+                vids_gcs_dir = ExtractPublicVids.vids_run_dir,
                 refseq_manifest = refseq_dir + "/manifest.tsv",
                 refseq_chromosome = refseq_dir + "/" + contig + ".seq",
                 variants_docker = effective_variants_docker,
@@ -132,7 +136,9 @@ task ExtractPublicVids {
         String vat_table_name
         Int sample_count_threshold
         String staging_table_name
+        String output_table_name
         Array[String] contigs
+        File refseq_manifest
         String vids_gcs_dir
         String variants_docker
     }
@@ -150,6 +156,28 @@ task ExtractPublicVids {
         set -o errexit -o nounset -o pipefail -o xtrace
 
         echo "project_id = ~{project_id}" > ~/.bigqueryrc
+
+        # Fail before any compute if the output table exists: LoadAndExport would refuse to replace it, but only after
+        # the whole scatter has run.
+        if bq --apilog=false show --project_id=~{project_id} '~{project_id}:~{dataset_name}.~{output_table_name}' > /dev/null 2>&1; then
+            echo "~{project_id}:~{dataset_name}.~{output_table_name} already exists; a release table is never overwritten." >&2
+            exit 1
+        fi
+
+        # Every contig needs a sequence in the manifest. Without one, ComputeVrsIds would fail while localizing its
+        # .seq file, which leaves no stderr to say why.
+        for contig in ~{sep=" " contigs}; do
+            if ! cut -f1 ~{refseq_manifest} | grep -qx "${contig}"; then
+                echo "Contig ${contig} is not in ~{refseq_manifest}." >&2
+                exit 1
+            fi
+        done
+
+        # This run's own directory for the vid lists. EXPORT DATA names its files vids-000000000000.txt.gz upward, and
+        # ComputeVrsIds reads them with a wildcard, so a shared directory could mix in files from an earlier run that
+        # wrote more of them. The path is also ComputeVrsIds's call-cache key.
+        run_dir="~{vids_gcs_dir}/$(cat /proc/sys/kernel/random/uuid)"
+        echo "${run_dir}" > vids_run_dir.txt
 
         # One row per public vid. ANY_VALUE is safe for contig because every row of a vid has the same one, and MAX
         # for gvs_all_sc because the VAT repeats one count per vid across its transcript rows (VS-2060 sizing).
@@ -188,7 +216,7 @@ task ExtractPublicVids {
         echo "${public_vids}" > public_vid_count.txt
 
         # One EXPORT DATA per contig with any public vids, all in one script so the staging table is scanned per
-        # contig rather than the VAT. Files land under <vids_gcs_dir>/<contig>/.
+        # contig rather than the VAT. Files land under <run_dir>/<contig>/.
         cat > counts.sql <<'SQL'
         SELECT contig, COUNT(*) AS n FROM ~{staging} GROUP BY contig
         SQL
@@ -202,7 +230,7 @@ task ExtractPublicVids {
                 # printf with single-quoted arguments: the table name is in backticks, which bash would run as a
                 # command substitution inside double quotes.
                 printf 'EXPORT DATA OPTIONS (uri = %s, format = %s, compression = %s, header = false, overwrite = true) AS SELECT vid FROM %s WHERE contig = %s;\n' \
-                    "'~{vids_gcs_dir}/${contig}/vids-*.txt.gz'" "'CSV'" "'GZIP'" '~{staging}' "'${contig}'" >> export.sql
+                    "'${run_dir}/${contig}/vids-*.txt.gz'" "'CSV'" "'GZIP'" '~{staging}' "'${contig}'" >> export.sql
             fi
         done
         bq --apilog=false query --project_id=~{project_id} --use_legacy_sql=false ~{bq_labels} < export.sql
@@ -213,10 +241,13 @@ task ExtractPublicVids {
         memory: "3 GB"
         disks: "local-disk 10 HDD"
         preemptible: 3
+        # Safe to retry: the staging table is replaced, and a retry exports into a new run directory.
+        maxRetries: 3
         cpu: 1
     }
 
     output {
+        String vids_run_dir = read_string("vids_run_dir.txt")
         Array[String] contigs_with_vids = read_lines("contigs_with_vids.txt")
         Int public_vid_count = read_int("public_vid_count.txt")
         File public_vid_counts_by_contig = "counts.csv"
@@ -298,6 +329,10 @@ task LoadAndExport {
     String fq_table = "~{project_id}.~{dataset_name}.~{output_table_name}"
     # The bq CLI names tables project:dataset.table; SQL names them project.dataset.table.
     String bq_table = "~{project_id}:~{dataset_name}.~{output_table_name}"
+    # The IDs are loaded and checked here, and copied to bq_table only once everything else has succeeded.
+    String load_table_name = output_table_name + "_load"
+    String fq_load_table = "~{project_id}.~{dataset_name}.~{load_table_name}"
+    String bq_load_table = "~{project_id}:~{dataset_name}.~{load_table_name}"
     String tsv_path = "~{output_gcs_dir}/~{output_file_basename}.tsv.bgz"
     String metadata_path = "~{output_gcs_dir}/~{output_file_basename}.metadata.json"
     # The VRS columns match the vrs_allele table GVS ingest writes (VS-2058, GvsAssignIds.wdl), plus the source vid.
@@ -312,19 +347,28 @@ task LoadAndExport {
 
         # The assembly and accessions recorded in the metadata come from the manifest, which is written with the
         # sequences, so they cannot drift from them the way a constant here could. compute_vrs_ids.py is the one parser
-        # of the manifest's format. Read before the table is created, so that a bad manifest does not leave a table
-        # behind for a rerun to trip over.
+        # of the manifest's format.
         PYTHONPATH=/app python3 -c 'import json, sys, compute_vrs_ids; json.dump(compute_vrs_ids.reference_metadata(sys.argv[1]), sys.stdout)' \
             ~{refseq_manifest} > reference.json
 
-        # Fails if the table exists: a release table is never overwritten.
+        # A release table is never overwritten. ExtractPublicVids checked this before the scatter; check again in case
+        # the table appeared since.
+        if bq --apilog=false show --project_id=~{project_id} ~{bq_table} > /dev/null 2>&1; then
+            echo "~{bq_table} already exists; a release table is never overwritten." >&2
+            exit 1
+        fi
+
+        # Load into a working table, replaced on every attempt, so that a failure in any step below leaves nothing
+        # that blocks a rerun. No expiration, since a copy could carry it to the release table; it is removed at the
+        # end. The copy keeps the schema's REQUIRED modes and the clustering, which a CREATE TABLE AS SELECT would not.
+        bq --apilog=false rm -f -t --project_id=~{project_id} ~{bq_load_table}
         echo '~{schema_json}' > schema.json
-        bq --apilog=false mk --project_id=~{project_id} --table --clustering_fields=vrs_allele_id ~{bq_table} schema.json
+        bq --apilog=false mk --project_id=~{project_id} --table --clustering_fields=vrs_allele_id ~{bq_load_table} schema.json
 
         # Empty fields load as NULL for both STRING and INTEGER columns, which is what the nullable state columns need.
         # No labels: bq load rejects --label.
         bq --apilog=false load --project_id=~{project_id} --source_format=CSV --field_delimiter=tab \
-            ~{bq_table} '~{sep="," shard_paths}'
+            ~{bq_load_table} '~{sep="," shard_paths}'
 
         # One row per public vid, and one vid per VRS ID. Two vids with one ID would make the table ambiguous on its
         # primary key, so fail rather than pick one.
@@ -333,7 +377,7 @@ task LoadAndExport {
           COUNT(*) AS n_rows,
           COUNT(DISTINCT vrs_allele_id) AS n_ids,
           COUNT(DISTINCT vid) AS n_vids
-        FROM `~{fq_table}`
+        FROM `~{fq_load_table}`
         SQL
         bq --apilog=false query --project_id=~{project_id} --use_legacy_sql=false --format=csv ~{bq_labels} \
             < check.sql | tail -n 1 > check.csv
@@ -371,9 +415,27 @@ task LoadAndExport {
               reference_sequences: $reference[0].reference_sequences,
               git_hash: $git_hash, created: $created, tsv: $tsv, tsv_md5: $tsv_md5}' > ~{output_file_basename}.metadata.json
 
-        bq --apilog=false update --project_id=~{project_id} --description "$(cat ~{output_file_basename}.metadata.json)" ~{bq_table}
         gcloud storage cp ~{output_file_basename}.tsv.bgz '~{tsv_path}'
         gcloud storage cp ~{output_file_basename}.metadata.json '~{metadata_path}'
+
+        # Publish the table last, with its description already set, so it appears complete or not at all. bq cp -n
+        # exits 0 and prints "already exists, skipping" when the destination exists and has rows, so check that the
+        # table now carries this run's metadata, whose creation time and TSV MD5 no other run shares, rather than
+        # trusting the exit status.
+        bq --apilog=false update --project_id=~{project_id} --description "$(cat ~{output_file_basename}.metadata.json)" ~{bq_load_table}
+        if bq --apilog=false show --project_id=~{project_id} ~{bq_table} > /dev/null 2>&1; then
+            echo "~{bq_table} already exists; a release table is never overwritten." >&2
+            exit 1
+        fi
+        bq --apilog=false cp -n --project_id=~{project_id} ~{bq_load_table} ~{bq_table}
+        bq --apilog=false show --project_id=~{project_id} --format=json ~{bq_table} > table.json
+        jq -S . ~{output_file_basename}.metadata.json > expected_description.json
+        jq -r '.description // "{}"' table.json | jq -S . > actual_description.json
+        if ! cmp -s expected_description.json actual_description.json || [[ "$(jq -r '.numRows' table.json)" -ne ~{expected_row_count} ]]; then
+            echo "~{bq_table} is not the table this run loaded: its description or row count differs." >&2
+            exit 1
+        fi
+        bq --apilog=false rm -f -t --project_id=~{project_id} ~{bq_load_table}
     >>>
 
     runtime {
