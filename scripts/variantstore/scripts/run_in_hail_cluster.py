@@ -755,10 +755,11 @@ if __name__ == "__main__":
                              'earlier one is stocked out. Omit to give secondary workers the '
                              'worker machine type. Secondary workers are Spot, and on-demand '
                              'capacity for newer families can be scarce while Spot is not: in '
-                             'VS-2067 on-demand C4 and C4D could not be had in any us-central1 '
-                             'zone while Spot C4 secondaries came up every time. Use the '
-                             '"-lssd" shape of a Hyperdisk-only family (C4, C4D, N4, N4D) to get '
-                             'local SSD. Each type needs at least the YARN memory of the worker '
+                             'VS-2067 on-demand "-lssd" C4 and C4D were stocked out in '
+                             'us-central1-c, the one zone tried, while Spot C4 secondaries '
+                             'came up there every time. Use the '
+                             '"-lssd" shape of a C4 or C4D type to get local SSD; N4 and N4D '
+                             'have no local SSD in any shape. Each type needs at least the YARN memory of the worker '
                              'machine type, since Spark executors are sized from that.')
 
     args = parser.parse_args()

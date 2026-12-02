@@ -67,10 +67,10 @@ workflow GvsCreateNoCallSetsFromVDS {
             help: "Optional. Also record hl.agg.call_stats AN for this many random cohorts at every locus (expected_an), to check AN from the sets against. For validation runs only: it widens every row."
         }
         nocall_sets_path: {
-            help: "GCS prefix for the Hail job's outputs: nocall_sets.parquet, shifted_keys.parquet, keys_to_normalize.vcf.bgz, samples.tsv and summary.json. Defaults to a path in the workspace bucket named for the dataset and the table prefix."
+            help: "GCS prefix for the Hail job's outputs: nocall_sets.parquet, shifted_keys.parquet, keys_to_normalize.vcf.bgz, samples.tsv and summary.json, and its resume state, one Hail table per contig under nocall_sets_by_contig/. Defaults to a path in the workspace bucket named for the dataset and the table prefix. A relaunch with the same path, VDS, contigs and num_test_cohorts reuses the contigs already finished there; one with different values fails, so use a new path or delete the old one. To recompute a contig, delete its table."
         }
         use_existing_hail_outputs: {
-            help: "Skip the Hail job and build the tables from outputs already at nocall_sets_path. The Hail job has no resume state of its own, so use this to rerun the table build after it has finished."
+            help: "Skip the Hail job, and with it the cluster, and build the tables from outputs already at nocall_sets_path. Use this to rerun the table build after the Hail job has finished. To resume a Hail job that did not finish, leave this false and relaunch with the same nocall_sets_path."
         }
         secondary_worker_machine_types: {
             help: "Comma-separated machine types for the secondary workers, in order of preference; Dataproc falls back to a later type when an earlier one is stocked out. Left unset, secondary workers use `worker_machine_type`. Unlike `worker_machine_type` these need not be in hailctl's MACHINE_MEM table, so newer families can be used here on Hail 0.2.134; use the -lssd shape of a C4 or C4D type to get local SSD, as in `c4-highmem-8-lssd`; N4 and N4D have no local SSD in any shape. Each type needs at least the YARN memory of `worker_machine_type`, because Spark executors are sized from that. All listed types must share a disk configuration, so do not mix those families with others."

@@ -28,6 +28,13 @@ its own at its position.
 
 With --num_test_cohorts, the same pass also records the AN that hl.agg.call_stats gives for each of several random
 cohorts (expected_an), so AN computed from the sets can be checked against it wherever the output ends up.
+
+Resume. The densifying pass is run one contig at a time, each writing its own Hail table under
+nocall_sets_by_contig/. A relaunch with the same output path skips every contig whose table is complete and reuses
+samples.tsv, so a cluster lost partway costs at most the contig it was on. What follows the last contig (the
+Parquet files, the shifted keys and the summary) is rewritten in full on every launch. run_parameters.json records
+what the path was built with, and a launch with other parameters fails rather than mix the two. To recompute a
+contig, delete its table.
 """
 
 import argparse
@@ -188,6 +195,59 @@ def default_ploidy_summary(ht, n_samples):
     )))
 
 
+def check_run_parameters(output_path, parameters):
+    """Record what `output_path` is being built with, or fail if it already holds outputs built with something else."""
+    path = f'{output_path}/run_parameters.json'
+    if hl.hadoop_exists(path):
+        with hl.hadoop_open(path) as existing:
+            previous = json.load(existing)
+        if previous != parameters:
+            raise ValueError(f'{output_path} holds outputs of a run with other parameters, so they cannot be '
+                             f'resumed: {json.dumps(previous, sort_keys=True)} there, against '
+                             f'{json.dumps(parameters, sort_keys=True)} now. Use another output path, or delete it.')
+        return
+    with hl.hadoop_open(path, 'w') as out:
+        json.dump(parameters, out, indent=2, sort_keys=True)
+
+
+SAMPLE_FIELDS = ['sample_name', 'chrx_nonpar_haploid_calls', 'chrx_nonpar_diploid_calls', 'chrx_default_ploidy']
+
+
+def resumable_sample_table(mt, output_path):
+    """sample_table(mt), from samples.tsv if an earlier launch wrote it: computing it is a pass over chrX."""
+    path = f'{output_path}/samples.tsv'
+    if not hl.hadoop_exists(path):
+        samples = sample_table(mt)
+        with hl.hadoop_open(path, 'w') as out:
+            out.write('\t'.join(['sample_idx'] + SAMPLE_FIELDS) + '\n')
+            for i, s in enumerate(samples):
+                out.write('\t'.join([str(i)] + [str(s[f]) for f in SAMPLE_FIELDS]) + '\n')
+        return samples
+
+    with hl.hadoop_open(path) as existing:
+        lines = [line.rstrip('\n').split('\t') for line in existing]
+    if lines[0] != ['sample_idx'] + SAMPLE_FIELDS:
+        raise ValueError(f'{path} has an unexpected header: {lines[0]}')
+    samples = [dict(sample_name=name, chrx_nonpar_haploid_calls=int(haploid), chrx_nonpar_diploid_calls=int(diploid),
+                    chrx_default_ploidy=int(ploidy)) for _, name, haploid, diploid, ploidy in lines[1:]]
+    # A sample's index is its column position, so the contig tables already written are only valid for these columns.
+    if [s['sample_name'] for s in samples] != mt.key_cols_by().cols().s.collect():
+        raise ValueError(f'{path} does not list the samples of this VDS in its column order, so the outputs there '
+                         'cannot be resumed.')
+    print(f'Reusing {path}')
+    return samples
+
+
+def contig_table_path(output_path, contig):
+    return f'{output_path}/nocall_sets_by_contig/{contig}.ht'
+
+
+def read_nocall_sets(output_path, contigs):
+    """The no-call sets of `contigs` as one table."""
+    tables = [hl.read_table(contig_table_path(output_path, contig)) for contig in contigs]
+    return tables[0].union(*tables[1:]) if len(tables) > 1 else tables[0]
+
+
 def write_shifted_keys(ht, output_path):
     """The keys bcftools norm has to turn into vids: their carriers as Parquet, and a sites-only VCF with the key in
     ID. Returns how many there are."""
@@ -205,26 +265,32 @@ def write_shifted_keys(ht, output_path):
     return len(sites)
 
 
-def main(vds, output_path, num_test_cohorts=0, seed=0):
-    mt = filtered_dense_mt(vds)
-    samples = sample_table(mt)
+def main(vds, output_path, contigs=None, num_test_cohorts=0, seed=0, vds_path=None):
+    """`vds` is the whole input, already restricted to `contigs` if any were asked for."""
+    contigs = list(contigs) if contigs else list(CONTIG_INDEX)
+    check_run_parameters(output_path, dict(vds_input_path=vds_path, contigs=contigs,
+                                           num_test_cohorts=num_test_cohorts, seed=seed))
+    samples = resumable_sample_table(filtered_dense_mt(vds), output_path)
     n_samples = len(samples)
     cohorts = pick_test_cohorts(n_samples, num_test_cohorts, seed) if num_test_cohorts else None
-
-    ht_path = f'{output_path}/nocall_sets.ht'
-    nocall_sets(mt, n_samples, cohorts, [s['chrx_default_ploidy'] for s in samples]).write(ht_path, overwrite=True)
-    ht = hl.read_table(ht_path)
-    n_shifted_keys = write_shifted_keys(ht, output_path)
-    ht.key_by().drop('locus', 'shifted_keys').to_spark().write.mode('overwrite').parquet(f'{output_path}/nocall_sets.parquet')
-
-    with hl.hadoop_open(f'{output_path}/samples.tsv', 'w') as out:
-        fields = list(samples[0])
-        out.write('\t'.join(['sample_idx'] + fields) + '\n')
-        for i, s in enumerate(samples):
-            out.write('\t'.join([str(i)] + [str(s[f]) for f in fields]) + '\n')
     if cohorts is not None:
         with hl.hadoop_open(f'{output_path}/test_cohorts.json', 'w') as out:
             json.dump(cohorts, out)
+
+    chrx_default_ploidy = [s['chrx_default_ploidy'] for s in samples]
+    for contig in contigs:
+        path = contig_table_path(output_path, contig)
+        # Hail writes _SUCCESS last, so a table without one is from a launch that died while writing it.
+        if hl.hadoop_exists(f'{path}/_SUCCESS'):
+            print(f'{contig}: reusing {path}')
+            continue
+        print(f'{contig}: writing {path}')
+        one_contig = hl.vds.filter_intervals(vds, [hl.parse_locus_interval(contig, reference_genome='GRCh38')])
+        nocall_sets(filtered_dense_mt(one_contig), n_samples, cohorts, chrx_default_ploidy).write(path, overwrite=True)
+
+    ht = read_nocall_sets(output_path, contigs)
+    n_shifted_keys = write_shifted_keys(ht, output_path)
+    ht.key_by().drop('locus', 'shifted_keys').to_spark().write.mode('overwrite').parquet(f'{output_path}/nocall_sets.parquet')
 
     summary = {
         'n_samples': n_samples,
@@ -256,4 +322,5 @@ if __name__ == '__main__':
     if args.contigs:
         input_vds = hl.vds.filter_intervals(
             input_vds, [hl.parse_locus_interval(c, reference_genome='GRCh38') for c in args.contigs.split(',')])
-    main(input_vds, args.output_path.rstrip('/'), args.num_test_cohorts, args.seed)
+    main(input_vds, args.output_path.rstrip('/'), args.contigs.split(',') if args.contigs else None,
+         args.num_test_cohorts, args.seed, args.vds_input_path)
