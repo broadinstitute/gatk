@@ -248,6 +248,7 @@ workflows:
          branches:
              - master
              - ah_var_store
+             - VS-1826
          tags:
              - /.*/
    - name: GvsCreateVATfromVDS
