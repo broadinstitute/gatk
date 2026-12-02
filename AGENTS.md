@@ -789,6 +789,12 @@ only when the task runs, and neither error message names its cause.
    script using `CREATE TABLE` rather than `CREATE OR REPLACE` then fails on
    rerun until they are dropped. Create the view in a separate `bq query` call.
 
+   The restriction is specific to views. `EXPORT DATA` works in a script that
+   declares temporary functions, and its `SELECT` can call them. Prepare's
+   Parquet mode relies on this: `build_ref_parquet_export_sql` in
+   `create_ranges_cohort_extract_data_table.py` puts `UnpackRefRangeInfo` ahead
+   of the export of compressed references (VS-1826).
+
 ## A `bq load` wildcard over Spark output also reads `_temporary/`
 
 A `*` in a BigQuery source URI matches across `/`, so `gs://.../out.parquet/*.parquet`
@@ -1503,6 +1509,39 @@ wording in a specific place, and a description is not reviewable.
 Remember that anything written to this repo is public: the redaction rules in
 the Data Handling section apply to retrospectives exactly as they do to code.
 
+## Keep this file lean by moving task-specific material into skills
+
+Every session loads this whole file, and retrospectives only ever add to it. A
+section that matters only during one kind of task, such as reviewing a branch,
+rebuilding an image, sizing a Dataproc cluster or editing a JIRA description,
+costs context in every session that is doing something else. A skill costs
+almost nothing until its description matches the task at hand, and then it
+loads in full.
+
+So periodically scan this file for such clusters and propose moving them into
+skills. Do it whenever a retrospective is about to add to this file, and
+whenever the user asks. Propose before moving anything: name each candidate
+skill, the sections it would absorb, and their size in lines. As with any
+retrospective, the user approves specific wording in a specific place.
+
+What stays here:
+
+- Facts any task can trip over without knowing it is relevant: the overview,
+  key concepts, core tables, location encoding and the redaction rules.
+- Rules whose trigger is easy to miss. A skill loads only when its description
+  matches what the agent thinks it is doing. An agent editing a WDL command
+  block does not know it is about to hit a heredoc trap, so it never asks for
+  the skill that would warn it.
+- For each moved section, a one-line pointer naming the trap and the skill. The
+  pointer is what makes the skill load at the right moment.
+
+Project skills live in `.claude/skills/<name>/SKILL.md`. Claude Code finds them
+there with no install step, so a teammate gets them with `git pull`. The repo's
+`.gitignore` ignores `.claude` as a whole, though. Before the first skill is
+committed, change that entry to `.claude/*` and add `!.claude/skills/`, or
+the skill never leaves the author's machine. Keep each skill's content as
+reviewable as this file's, under the same redaction and spelling rules.
+
 # Verification Practices
 
 ## A new test is not evidence until you have seen it fail
@@ -1646,6 +1685,14 @@ covers what the Dockerfile copies into `/app/`, the top-level `*.py` and
     for f in $(git ls-files 'scripts/variantstore/scripts/*.py' 'scripts/variantstore/scripts/*.sql' | grep -v /test/ | awk -F/ 'NF==4'); do
       git show ":${f}" | cmp -s - "./img/$(basename "${f}")" || echo "stale: ${f}"
     done
+
+The merge can itself bring changes to this file, so before resolving any
+conflict, read what it adds: `git diff HEAD...MERGE_HEAD -- AGENTS.md`. That
+is the version of these instructions the merged branch will follow, and your
+loaded copy predates it. In VS-1826 this section arrived in the very merge
+whose `variants_docker` conflict it covers. The conflict was resolved by
+picking a side and committed before the section was read, so the merge had to
+be rebuilt and amended afterward.
 
 ## Run the Docker refresh check locally, and read its output, not its exit status
 
