@@ -3,6 +3,7 @@ version 1.0
 import "../GvsUtils.wdl" as Utils
 import "../../variant-annotations-table/GvsCreateVATfromVDS.wdl" as CreateVATFromVDS
 import "../../variant-annotations-table/GvsValidateVAT.wdl" as ValidateVAT
+import "../../variant-annotations-table/GvsCreateVrsIdTable.wdl" as CreateVrsIdTable
 
 workflow GvsQuickstartVATIntegration {
     input {
@@ -133,6 +134,35 @@ workflow GvsQuickstartVATIntegration {
             vat_table_name = CreateVATFromVDS.vat_table_name,
             expected_output_csv = expected_prefix + "table_sizes.csv",
             cloud_sdk_docker = effective_cloud_sdk_docker,
+    }
+
+    # The public VRS ID table (VS-2060). The quickstart callset has three samples, so gvs_all_sc is 1 to 3, and a
+    # threshold of 2 keeps the vids seen in all three. The expected IDs come from vrs-python's AlleleTranslator via
+    # generate_expected_vrs_ids.py, a separate path from the workflow's own allele construction.
+    String output_path_with_slash = sub(output_path, "/+$", "") + "/"
+    call CreateVrsIdTable.GvsCreateVrsIdTable {
+        input:
+            project_id = project_id,
+            dataset_name = CreateDatasetForTest.dataset_name,
+            vat_table_name = CreateVATFromVDS.vat_table_name,
+            sample_count_threshold = 2,
+            output_table_name = CreateVATFromVDS.vat_table_name + "_vrs_ids",
+            output_gcs_dir = output_path_with_slash + "vrs_ids",
+            output_file_basename = "quickit_vrs_ids",
+            reference_name = reference_name,
+            git_branch_or_tag = git_branch_or_tag,
+            git_hash = effective_git_hash,
+            basic_docker = effective_basic_docker,
+            variants_docker = effective_variants_docker,
+    }
+
+    # Intentionally unused: runs for its side effect of asserting test outputs match; its output is not consumed downstream.
+    #@ except: UnusedCall
+    call AssertIdenticalOutputs as AssertIdenticalVrsIds {
+        input:
+            actual_file = GvsCreateVrsIdTable.vrs_ids_tsv,
+            expected_file = expected_prefix + "vrs_ids.tsv.gz",
+            gatk_docker = effective_gatk_docker
     }
 
     output {
