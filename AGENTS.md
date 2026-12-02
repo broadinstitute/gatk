@@ -90,6 +90,18 @@ to run, and a later change to the default silently changes what a rerun
 produces. For example, `GvsCreateVATfromVDS`'s `manual_clinvar_path_prefix`
 decides which ClinVar build annotates the VAT (VS-2052).
 
+The rule covers only declarations Terra can set. Those are the ones in a
+workflow's `input {}` section, plus the unset inputs of its direct child calls
+(see "Nested inputs" below). A declaration outside `input {}` is fixed by the
+WDL: Terra does not list it and cannot override it. In `GvsCreateVATfromVDS`,
+`mane_annotation_file` and `entrez_annotation_file` are declared this way, so
+they have nothing to set. The commit that ran records them instead, which is
+one more reason to get `git_branch_or_tag` right. Before telling someone to set
+a path explicitly, check that it is declared inside `input {}`. If a path ought
+to be recorded in the configuration, make it an input. `GvsCreateVrsIdTable`
+declares `refseq_chromosomes_dir` as an optional input for this reason
+(VS-2060).
+
 `git_branch_or_tag` belongs in the same category, but it does not do what its
 name suggests. It does not choose the code that runs. Terra runs whichever
 Dockstore version is selected in the configuration. The input is passed to
@@ -454,6 +466,17 @@ INSERT INTO `<project>.<dataset>.t` SELECT * FROM deduped;
 Run all three as one multi-statement query, since the temporary table lasts
 only for that script. In VS-2058 this is the documented recovery for duplicate
 `vrs_allele` rows.
+
+### `SELECT DISTINCT` over an `ARRAY` column is valid
+
+BigQuery used to reject `DISTINCT` and `GROUP BY` on an `ARRAY` column, so a
+query like `SELECT DISTINCT vid, clinvar_classification FROM <vat>` looks like
+a defect. It is not: GoogleSQL now groups arrays, and a dry run validates it.
+Before reporting a SQL construct as invalid, dry-run a minimal case, which
+costs nothing:
+
+    bq query --use_legacy_sql=false --dry_run \
+      'SELECT DISTINCT v, c FROM (SELECT 1 AS v, ["a"] AS c)'
 
 ## Key Workflows
 
