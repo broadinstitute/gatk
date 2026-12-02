@@ -35,6 +35,12 @@ workflow GvsPrepareCallset {
     String? git_hash
     File? interval_list
     Int interval_list_padding = 1000
+
+    # When true, export the cohort's ref_ranges and vet rows to Parquet under `parquet_extract_directory`, sorted by
+    # (location, sample_id), instead of populating the __REF_DATA and __VET_DATA tables. The __SAMPLES table is
+    # still created. `parquet_extract_directory` is required in that case and must be empty or not yet exist.
+    Boolean parquet_extract = false
+    String? parquet_extract_directory
   }
 
   String full_extract_prefix = if (control_samples) then "~{extract_table_prefix}_controls" else extract_table_prefix
@@ -120,6 +126,8 @@ workflow GvsPrepareCallset {
       vet_extract_table_version       = GetExtractVetTableVersion.version,
       enable_extract_table_ttl        = enable_extract_table_ttl,
       interval_list                   = effective_interval_list,
+      parquet_extract                 = parquet_extract,
+      parquet_extract_directory       = parquet_extract_directory,
   }
 
   output {
@@ -150,6 +158,8 @@ task PrepareRangesCallsetTask {
     String variants_docker
     Boolean enable_extract_table_ttl
     File? interval_list
+    Boolean parquet_extract = false
+    String? parquet_extract_directory
   }
   meta {
     # All kinds of BQ reading happening in the referenced Python script.
@@ -160,6 +170,7 @@ task PrepareRangesCallsetTask {
 
   String use_sample_names_file = if (defined(sample_names_to_extract)) then 'true' else 'false'
   String sample_list_param = if (defined(sample_names_to_extract)) then '--sample_names_to_extract sample_names_file' else '--fq_cohort_sample_names ' + fq_sample_mapping_table
+  String parquet_dir = select_first([parquet_extract_directory, ""])
 
   parameter_meta {
     sample_names_to_extract: {
@@ -173,6 +184,24 @@ task PrepareRangesCallsetTask {
     set -o errexit -o nounset -o pipefail -o xtrace
 
       echo ~{sample_list_param}
+
+      PARQUET_ARGS=""
+      if [ ~{parquet_extract} = 'true' ]; then
+          if [ -z "~{parquet_dir}" ]; then
+              echo "parquet_extract is true but parquet_extract_directory was not set" >&2
+              exit 1
+          fi
+          # EXPORT DATA's overwrite only replaces files of the same name, so a leftover file from an earlier
+          # export would sit in the middle of the sorted stream. Require an empty directory. Names ending in '/'
+          # are folder placeholders (e.g. a directory created in the Cloud Console) and match '**' too; ignore them.
+          LISTING=$(gcloud storage objects list "~{parquet_dir}/**" --limit=100 --format='value(name)')
+          EXISTING=$(echo "${LISTING}" | grep -v '/$' | head -n 1 || true)
+          if [ -n "${EXISTING}" ]; then
+              echo "parquet_extract_directory ~{parquet_dir} is not empty (found ${EXISTING}); use a fresh directory" >&2
+              exit 1
+          fi
+          PARQUET_ARGS="--parquet_extract_gcs_prefix ~{parquet_dir}"
+      fi
 
       if [ ~{use_sample_names_file} = 'true' ]; then
           gsutil cp  ~{sample_names_to_extract} sample_names_file
@@ -195,7 +224,8 @@ task PrepareRangesCallsetTask {
           ~{true="--use_compressed_references True" false='' use_compressed_references} \
           ~{"--vet-ranges-extract-table-version " + vet_extract_table_version} \
           ~{true="--enable_extract_table_ttl True" false='' enable_extract_table_ttl} \
-          ~{"--interval_list " + interval_list}
+          ~{"--interval_list " + interval_list} \
+          ${PARQUET_ARGS}
 
   >>>
   output {
