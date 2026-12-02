@@ -467,17 +467,6 @@ Run all three as one multi-statement query, since the temporary table lasts
 only for that script. In VS-2058 this is the documented recovery for duplicate
 `vrs_allele` rows.
 
-### `SELECT DISTINCT` over an `ARRAY` column is valid
-
-BigQuery used to reject `DISTINCT` and `GROUP BY` on an `ARRAY` column, so a
-query like `SELECT DISTINCT vid, clinvar_classification FROM <vat>` looks like
-a defect. It is not: GoogleSQL now groups arrays, and a dry run validates it.
-Before reporting a SQL construct as invalid, dry-run a minimal case, which
-costs nothing:
-
-    bq query --use_legacy_sql=false --dry_run \
-      'SELECT DISTINCT v, c FROM (SELECT 1 AS v, ["a"] AS c)'
-
 ## Key Workflows
 
 ### GvsJointVariantCalling.wdl
