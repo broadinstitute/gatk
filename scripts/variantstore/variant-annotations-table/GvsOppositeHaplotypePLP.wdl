@@ -24,6 +24,10 @@ import "../wdl/GvsUtils.wdl" as Utils
 # htslib reads gs:// directly, so the VCF is never localized. Note that sample subsetting does not reduce read cost --
 # every record still carries every sample's genotype and is decompressed and tokenized in full.
 #
+# Phase: a P/LP call and a starting call are "opposite" when their alt alleles are in different GT slots, so the phasing
+# must be chromosome-wide, as Beagle's statistical phasing (which produced the AoU phased VCFs) is. Phase sets (PS) are
+# not read: with block-wise phasing, calls in different blocks would be wrongly reported as phased pairs.
+#
 # Keys: VAT vids are minimized and left-aligned, so every VCF record is split (`norm -m-any`, which preserves phase:
 # `1|2` becomes `1|0` and `0|1`) and left-aligned (`norm -f`) before it is compared. Indel regions are padded by
 # `indel_padding_bp` on both sides because a non-normalized record can sit some distance from its left-aligned
@@ -833,7 +837,7 @@ task ScanShard {
                 || { rc=$?; cat split.log realign.log >&2; df -h . >&2; exit ${rc}; }
             cat split.log realign.log
         else
-            # Nothing to pair against, so skip the VCF entirely. The join-rate stats are then absent for this shard.
+            # Nothing to pair against, so skip the VCF entirely. GatherResults leaves this shard out of the match rates.
             touch split.log realign.log
         fi
 
@@ -1080,9 +1084,14 @@ task GatherResults {
 
         prepare = json.load(open(sys.argv[1]))
         plp = json.load(open(sys.argv[2]))
-        shards = Counter()
+        # A shard with no P/LP carriers skips the VCF, so it counts its starting vids but finds none and judges none
+        # unmatched. The match rates therefore come from the scanned shards alone; the totals still cover every shard.
+        shards, scanned = Counter(), Counter()
         for path in sys.argv[3:]:
-            shards.update(json.load(open(path)))
+            shard = json.load(open(path))
+            shards.update(shard)
+            if shard.get("scanned"):
+                scanned.update(shard)
 
         prepare.pop("shards")
 
@@ -1095,10 +1104,14 @@ task GatherResults {
             "prepare": prepare,
             "plp": plp,
             "shards": dict(sorted(shards.items())),
-            "start_vid_match_rate": rate(shards["start_vids_found"], shards["start_vids"]),
-            "start_snv_match_rate": rate(shards["start_snvs"] - shards["start_snvs_unmatched"], shards["start_snvs"]),
-            "start_indel_match_rate": rate(shards["start_indels"] - shards["start_indels_unmatched"],
-                                           shards["start_indels"]),
+            "unscanned_shards": len(sys.argv[3:]) - shards["scanned"],
+            "unscanned_start_vids": shards["start_vids"] - scanned["start_vids"],
+            # Over scanned shards only; null when no starting vid of that class was scanned.
+            "start_vid_match_rate": rate(scanned["start_vids_found"], scanned["start_vids"]),
+            "start_snv_match_rate": rate(scanned["start_snvs"] - scanned["start_snvs_unmatched"],
+                                         scanned["start_snvs"]),
+            "start_indel_match_rate": rate(scanned["start_indels"] - scanned["start_indels_unmatched"],
+                                           scanned["start_indels"]),
         }
         with open("summary.json", "w") as f:
             json.dump(summary, f, indent=2)
