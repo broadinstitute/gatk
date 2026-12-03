@@ -10,7 +10,22 @@ version 1.0
 #   <table_prefix>_vid_overrides         for each VID that is not at its VDS locus, where to look it up and which
 #                                        carriers to count as called there
 #   <table_prefix>_vid_override_detail   how each override was derived
-#   <table_prefix>_cohort_an             table function (sample_names, vids) -> (vid, cohort_size, an)
+#   <table_prefix>_lookup_locations      function (vids) -> the locations whose no-call sets those VIDs need
+#   <table_prefix>_cohort_an             table function (sample_names, vids, lookup_locations) ->
+#                                        (vid, cohort_size, an)
+#
+# BigQuery skips blocks of the clustered _sets table only for a filter on location against constants, so cohort_an
+# takes the locations to read as an argument, and that argument has to be a script variable or a literal. Given as
+# a subquery, or as NULL, every call bills the whole table:
+#
+#   DECLARE vids ARRAY<STRING> DEFAULT ['21-10001000-A-G', 'X-50000123-C-T'];
+#   DECLARE locations ARRAY<INT64> DEFAULT `<dataset>.<table_prefix>_lookup_locations`(vids);
+#   SELECT * FROM `<dataset>.<table_prefix>_cohort_an`(['<sample name>', ...], vids, locations);
+#
+# A call reads the blocks between the first and last location, so keep the VIDs of one call close together. Up to
+# 2,000 locations, it reads only the blocks that hold one of them. A script variable holds at most 1 MB, which is
+# 65,536 locations. That limit applies to the VIDs as well, at far fewer of them, so pass a long VID list to both
+# functions as a subquery. Only the locations have to be a variable.
 import "../wdl/GvsUtils.wdl" as Utils
 import "GvsCreateParticipantMappingFromVDS.wdl" as ParticipantMapping
 
@@ -58,7 +73,7 @@ workflow GvsCreateNoCallSetsFromVDS {
             help: "The VDS the VAT was built from. The no-call sets describe this VDS, so AN computed from them matches only a VAT built from the same one."
         }
         table_prefix: {
-            help: "Prefix of every table this workflow builds, and of the cohort_an table function. Existing tables with the prefix are replaced. The staging tables (_sets_raw, _shifted_keys, _key_to_vid) expire after seven days."
+            help: "Prefix of every table this workflow builds, and of the cohort_an and lookup_locations functions. Existing tables with the prefix are replaced. The staging tables (_sets_raw, _shifted_keys, _key_to_vid) expire after seven days."
         }
         contigs: {
             help: "Optional comma-separated contigs, e.g. chr21,chrX, to restrict the build to them. Default: the whole VDS."
@@ -207,6 +222,7 @@ workflow GvsCreateNoCallSetsFromVDS {
         String vid_overrides_table = CreateNoCallTables.vid_overrides_table
         String vid_override_detail_table = CreateNoCallTables.vid_override_detail_table
         String cohort_an_function = CreateNoCallTables.cohort_an_function
+        String lookup_locations_function = CreateNoCallTables.lookup_locations_function
     }
 }
 
@@ -439,6 +455,7 @@ task CreateNoCallTables {
     String detail_table_name = "~{table_prefix}_vid_override_detail"
     String overrides_table_name = "~{table_prefix}_vid_overrides"
     String function_name = "~{table_prefix}_cohort_an"
+    String lookup_locations_function_name = "~{table_prefix}_lookup_locations"
 
     command <<<
         # Prepend date, time and pwd to xtrace log entries.
@@ -515,8 +532,27 @@ task CreateNoCallTables {
         bq --apilog=false query --nouse_legacy_sql --project_id=~{project_id} "$(cat create_nocall_tables.sql)"
 
         cat > create_cohort_an.sql <<'SQL'
+        CREATE OR REPLACE FUNCTION `~{fq_dataset}.~{lookup_locations_function_name}`(vids ARRAY<STRING>)
+        RETURNS ARRAY<INT64> AS ((
+            -- The locations whose no-call sets these VIDs need, sorted, for the third argument of
+            -- ~{function_name}. Never NULL, which that function reads as "do not filter".
+            SELECT IFNULL(ARRAY_AGG(DISTINCT location IGNORE NULLS ORDER BY location), [])
+            FROM (
+                SELECT IF(o.vid IS NULL,
+                          CASE SPLIT(v, '-')[OFFSET(0)]
+                              WHEN 'X' THEN 23
+                              WHEN 'Y' THEN 24
+                              ELSE CAST(SPLIT(v, '-')[OFFSET(0)] AS INT64) END * 1000000000000
+                              + CAST(SPLIT(v, '-')[OFFSET(1)] AS INT64),
+                          o.lookup_location) AS location
+                FROM UNNEST(vids) AS v
+                LEFT JOIN `~{fq_dataset}.~{overrides_table_name}` AS o ON o.vid = v)
+        ));
+
+        -- lookup_locations is what ~{lookup_locations_function_name}(vids) returns, held in a script variable.
+        -- NULL reads the whole table. A VID whose location is not in the array gets a NULL an.
         CREATE OR REPLACE TABLE FUNCTION `~{fq_dataset}.~{function_name}`(
-            sample_names ARRAY<STRING>, vids ARRAY<STRING>) AS (
+            sample_names ARRAY<STRING>, vids ARRAY<STRING>, lookup_locations ARRAY<INT64>) AS (
             WITH width AS (
                 -- Stored bitmaps are padded to whole 32-bit words, and & needs operands of equal length.
                 SELECT 4 * DIV(COUNT(*) + 31, 32) AS bitmap_bytes FROM `~{fq_dataset}.~{samples_table}`
@@ -525,17 +561,22 @@ task CreateNoCallTables {
                 -- The cohort split by default ploidy on non-PAR chrX. Everywhere else every group is diploid.
                 SELECT chrx_default_ploidy AS chrx_ploidy, COUNT(*) AS n, ARRAY_AGG(sample_idx) AS idxs
                 FROM `~{fq_dataset}.~{samples_table}`
-                WHERE sample_name IN UNNEST(sample_names)
+                -- A join, not `sample_name IN UNNEST(sample_names)`, which scans the array once per sample.
+                JOIN (SELECT DISTINCT name FROM UNNEST(sample_names) AS name) ON sample_name = name
                 GROUP BY chrx_default_ploidy
             ),
             cohort AS (
-                SELECT g.chrx_ploidy, g.n, g.idxs,
-                       CODE_POINTS_TO_BYTES(ARRAY(
-                           SELECT IFNULL(SUM(128 >> MOD(i, 8)), 0)
-                           FROM UNNEST(GENERATE_ARRAY(0, w.bitmap_bytes - 1)) AS b
-                           LEFT JOIN UNNEST(g.idxs) AS i ON DIV(i, 8) = b
-                           GROUP BY b ORDER BY b)) AS bitmap
-                FROM ploidy_groups AS g CROSS JOIN width AS w
+                -- One row holding every group's bitmap. Joining a row per group to the requested VIDs and grouping
+                -- afterward gives the same answer, but took minutes for a few hundred VIDs at 535,000 samples.
+                SELECT IFNULL(SUM(n), 0) AS cohort_size, ARRAY_AGG(STRUCT(chrx_ploidy, n, bitmap)) AS ploidy_groups
+                FROM (
+                    SELECT g.chrx_ploidy, g.n,
+                           CODE_POINTS_TO_BYTES(ARRAY(
+                               SELECT IFNULL(SUM(128 >> MOD(i, 8)), 0)
+                               FROM UNNEST(GENERATE_ARRAY(0, w.bitmap_bytes - 1)) AS b
+                               LEFT JOIN UNNEST(g.idxs) AS i ON DIV(i, 8) = b
+                               GROUP BY b ORDER BY b)) AS bitmap
+                    FROM ploidy_groups AS g CROSS JOIN width AS w)
             ),
             requested AS (
                 SELECT vid,
@@ -550,24 +591,41 @@ task CreateNoCallTables {
                                WHEN 'X' THEN 23
                                WHEN 'Y' THEN 24
                                ELSE CAST(SPLIT(vid, '-')[OFFSET(0)] AS INT64) END AS contig_index
-                    FROM UNNEST(vids) AS vid)
+                    FROM (SELECT DISTINCT vid FROM UNNEST(vids) AS vid))
             )
             SELECT r.vid,
-                   SUM(c.n) AS cohort_size,
+                   c.cohort_size,
                    -- NULL when there is no no-call set to look the VID up in.
-                   SUM(IF(ns.location IS NULL, NULL, IF(r.x_nonpar, c.chrx_ploidy, 2) * (c.n
-                       - IF(ns.is_sparse,
-                            (SELECT COUNT(*) FROM UNNEST(ns.nocall_sample_idxs) AS id WHERE id IN UNNEST(c.idxs)),
-                            BIT_COUNT(ns.nocall_bitmap & c.bitmap))
-                       -- Carriers of the VID at another locus who are no-calls at this one count as called.
-                       + (SELECT COUNT(*) FROM UNNEST(o.rescued_idxs) AS id WHERE id IN UNNEST(c.idxs))))) AS an
+                   IF(ns.location IS NULL, NULL, IFNULL((
+                       SELECT SUM(IF(r.x_nonpar, g.chrx_ploidy, 2) * (g.n
+                           -- Membership is a bit test on the group's bitmap, not `id IN UNNEST(<cohort indexes>)`,
+                           -- which scans the cohort once per index.
+                           - IF(ns.is_sparse,
+                                (SELECT COUNTIF((TO_CODE_POINTS(SUBSTR(g.bitmap, DIV(id, 8) + 1, 1))[OFFSET(0)]
+                                                 & (128 >> MOD(id, 8))) != 0)
+                                 FROM UNNEST(ns.nocall_sample_idxs) AS id),
+                                BIT_COUNT(ns.nocall_bitmap & g.bitmap))
+                           -- Carriers of the VID at another locus who are no-calls at this one count as called.
+                           + (SELECT COUNTIF((TO_CODE_POINTS(SUBSTR(g.bitmap, DIV(id, 8) + 1, 1))[OFFSET(0)]
+                                              & (128 >> MOD(id, 8))) != 0)
+                              FROM UNNEST(o.rescued_idxs) AS id)))
+                       FROM UNNEST(c.ploidy_groups) AS g), 0)) AS an
             FROM requested AS r
-            CROSS JOIN cohort AS c
             LEFT JOIN `~{fq_dataset}.~{overrides_table_name}` AS o ON o.vid = r.vid
-            LEFT JOIN `~{fq_dataset}.~{sets_table_name}` AS ns
+            LEFT JOIN (
+                -- Only a filter on location against constants lets BigQuery skip blocks of this table; the join
+                -- below does not. The range always prunes. The list prunes further, but only when it is short:
+                -- from somewhere between 2,000 and 5,000 values BigQuery stops pruning on it.
+                SELECT location, is_sparse, nocall_sample_idxs, nocall_bitmap
+                FROM `~{fq_dataset}.~{sets_table_name}`
+                WHERE lookup_locations IS NULL
+                   OR (location BETWEEN lookup_locations[SAFE_OFFSET(0)]
+                                    AND lookup_locations[SAFE_ORDINAL(ARRAY_LENGTH(lookup_locations))]
+                       AND (ARRAY_LENGTH(lookup_locations) > 2000 OR location IN UNNEST(lookup_locations)))
+            ) AS ns
                 -- An override with a NULL lookup_location has no set; do not fall back to the VID's own location.
                 ON ns.location = IF(o.vid IS NULL, r.own_location, o.lookup_location)
-            GROUP BY r.vid
+            CROSS JOIN cohort AS c
         );
         SQL
 
@@ -602,5 +660,6 @@ task CreateNoCallTables {
         String vid_overrides_table = "~{fq_dataset}.~{overrides_table_name}"
         String vid_override_detail_table = "~{fq_dataset}.~{detail_table_name}"
         String cohort_an_function = "~{fq_dataset}.~{function_name}"
+        String lookup_locations_function = "~{fq_dataset}.~{lookup_locations_function_name}"
     }
 }

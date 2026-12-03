@@ -932,13 +932,28 @@ A filter only reduces the bill if it lets BigQuery skip blocks. `_base` is
 clustered by `vid`, so that means a filter on `vid` itself against
 constants:
 
-- `WHERE vid IN (SELECT ...)` and a join on `vid` are not reliably pruned.
-  Collect the vids first and pass them as a script variable:
+- `WHERE vid IN (SELECT ...)`, `IN UNNEST(ARRAY(SELECT ...))`, a range
+  between two scalar subqueries and a join on `vid` are not pruned. Collect
+  the vids first and pass them as a script variable:
   `SET vids = (SELECT ARRAY_AGG(vid) FROM ...)`, then
   `WHERE vid IN UNNEST(vids)`.
+- `IN UNNEST(<variable>)` prunes only for a short list. On a table
+  clustered by an INT64 `location`, 2,000 values pruned and 5,000 did not.
+  A range taken from the ends of a sorted array still prunes at 60,000
+  values: `location BETWEEN locs[OFFSET(0)] AND
+  locs[ORDINAL(ARRAY_LENGTH(locs))]`. The same range written over
+  `UNNEST(locs)` in scalar subqueries does not.
+- A script variable holds at most 1,048,576 bytes: 65,536 INT64 values, and
+  fewer than 20,000 vids. Past that the script fails with `Script variable
+  X exceeded the size limit`, so split the work by region.
 - A filter on an expression over the column, such as
   `SPLIT(vid, '-')[OFFSET(0)] = '21'`, prunes nothing. The chr21 run of the
   VS-2054 query scanned the VAT's whole `vid` column.
+
+Pruning is by block, not by row. Ten locations scattered through a 56
+million row table billed 6% of it, 100 billed 56%, and 1,000 billed all of
+it, while 1,000 locations within a 56,000 row span billed under 1%. So
+batch lookups by region.
 
 So do the cheap narrowing first, on columns that are small, and go to the
 array columns only for the rows that survive. Rewritten that way, the
@@ -946,12 +961,56 @@ VS-2054 query billed 283 GB genome-wide. The same pattern probed
 `alt_allele`, which is clustered by `location`, at 1,053 locations for about
 57 GB.
 
-A dry run cannot see clustering pruning: for a clustered table it reports
-an upper bound, and for a multi-statement script the console gives no
-estimate at all. When suggesting such a query, tell the user to set
-"Maximum bytes billed" (`--maximum_bytes_billed` in `bq`), so a query that
-fails to prune stops without charge. Then ask for the bytes billed
-afterward, since that is the only evidence the pruning worked.
+A dry run cannot see clustering pruning: for a clustered table, and for a
+script over one, the console's estimate is an upper bound. When suggesting
+such a query, have the user run it with `bq query
+--maximum_bytes_billed=<bytes>`, so a query that fails to prune stops
+without charge. On a script the flag is a budget for the whole script:
+each statement gets what the earlier ones left. Do not rely on the
+console's settings for this. In VS-2054 neither the per-query "Maximum
+bytes billed" nor the user setting "Limit the number of query bytes
+processed" reached the job: one run billed 407.57 GB under a 50 GiB cap,
+and another 1.45 GB under a 100 MB cap. `bq show -j --format=json <job>`
+shows `maximumBytesBilled` in the configuration of a job that had a cap.
+Then ask for the bytes billed afterward, since that is the only evidence
+the pruning worked.
+
+## A table function cannot prune on a join, so pass it the locations
+
+A table function that joins its argument to a clustered table reads the
+whole table on every call, because a join on the clustering column does
+not prune. The first `<prefix>_cohort_an` of
+`GvsCreateNoCallSetsFromVDS.wdl` did this. A check of 77,021 chrX loci
+billed 407.57 GB, the whole chr21 and chrX table, after a prediction of
+2 to 3 GB (VS-2054).
+
+The filter has to be on the clustering column against an argument, and the
+caller has to pass that argument as a literal or a script variable. A
+subquery in its place, including an inline call to a helper function,
+reads everything. So the function takes a `lookup_locations` array, and
+`<prefix>_lookup_locations(vids)` computes it for the caller to put in a
+variable first. Inside the function the filter is the range from the
+array's ends, plus `IN UNNEST` when the array has at most 2,000 entries.
+With that, the same check billed 1.45 GB.
+
+Before sending such a query to a dataset you cannot reach, such as an AoU
+one, measure it on a synthetic copy:
+
+1. Build the copy with the real clustering, and wide enough that pruning
+   shows: BigQuery prunes by block, so a table of one block always reads
+   in full.
+2. Read the job's `totalBytesBilled`, not a dry run's estimate.
+3. Measure with a query that reads the wide columns. `SELECT COUNT(*)`
+   over the function touches no array or bitmap column, so it bills
+   little whether or not the scan was pruned. Use `SUM(an)`, or write the
+   result to a table.
+
+Two things make the function slow, not costly, for a large cohort.
+`sample_name IN UNNEST(<array>)` scans the array once per row, so join to
+`(SELECT DISTINCT name FROM UNNEST(sample_names) AS name)` instead. And a
+cross join of large BYTES values followed by a `GROUP BY` took minutes at
+535,000 samples, where one row holding an array of structs, read in a
+correlated subquery, took seconds.
 
 ## A `bq load` wildcard over Spark output also reads `_temporary/`
 
