@@ -18,6 +18,7 @@ import org.broadinstitute.barclay.help.DocumentedFeature;
 import org.broadinstitute.hellbender.cmdline.StandardArgumentDefinitions;
 import org.broadinstitute.hellbender.cmdline.argumentcollections.DbsnpArgumentCollection;
 import org.broadinstitute.hellbender.cmdline.programgroups.ShortVariantDiscoveryProgramGroup;
+import org.broadinstitute.hellbender.engine.FeatureInput;
 import org.broadinstitute.hellbender.engine.GATKPath;
 import org.broadinstitute.hellbender.engine.MultiVariantWalkerGroupedOnStart;
 import org.broadinstitute.hellbender.engine.ReadsContext;
@@ -154,6 +155,8 @@ public final class CombineGVCFs extends MultiVariantWalkerGroupedOnStart {
 
     @Override
     public void apply(List<VariantContext> variantContexts, ReferenceContext referenceContext, final List<ReadsContext> readsContexts) {
+        rejectSameSampleVariantCollisions(variantContexts);
+
         // Check that the input variant contexts do not contain MNPs as these may not be properly merged
         for (final VariantContext ctx : variantContexts) {
             if (GATKVariantContextUtils.isUnmixedMnpIgnoringNonRef(ctx)) {
@@ -182,6 +185,47 @@ public final class CombineGVCFs extends MultiVariantWalkerGroupedOnStart {
                 (storedReferenceContext.getWindow().getEnd() < referenceContext.getWindow().getEnd())) {
             storedReferenceContext = referenceContext;
         }
+    }
+
+    private void rejectSameSampleVariantCollisions(final List<VariantContext> variants) {
+        if (variants.size() < 2 || getDrivingVariantsFeatureInputs().size() < 2) {
+            return;
+        }
+        final Map<String, String> sourcesBySample = new HashMap<>();
+        int start = variants.get(0).getStart();
+        for (final VariantContext variant : variants) {
+            // Advanced grouping options can also put nearby starts in the same group.
+            if (start != variant.getStart()) {
+                sourcesBySample.clear();
+                start = variant.getStart();
+            }
+            if (variant.getAlternateAlleles().stream().noneMatch(allele ->
+                    allele.isCalled() && !allele.isSymbolic() && !Allele.SPAN_DEL.equals(allele))) {
+                continue;
+            }
+            final String source = variant.getSource();
+            for (final String sample : variant.getSampleNames()) {
+                final String previousSource = sourcesBySample.putIfAbsent(sample, source);
+                if (previousSource != null && !previousSource.equals(source)) {
+                    final String previousFile = getVariantInputFilename(previousSource);
+                    final String file = getVariantInputFilename(source);
+                    final boolean previousFirst = previousFile.compareTo(file) < 0;
+                    throw new UserException.BadInput(String.format(
+                            "Sample '%s' has variant records at %s:%d in both '%s' and '%s'. "
+                                    + "Use gVCF inputs with disjoint variant starts for this sample.",
+                            sample, variant.getContig(), start,
+                            previousFirst ? previousFile : file, previousFirst ? file : previousFile));
+                }
+            }
+        }
+    }
+
+    private String getVariantInputFilename(final String source) {
+        return getDrivingVariantsFeatureInputs().stream()
+                .filter(input -> input.getName().equals(source))
+                .findFirst()
+                .map(FeatureInput::getFeaturePath)
+                .orElse(source);
     }
 
     /**
