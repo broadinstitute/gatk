@@ -1,0 +1,140 @@
+name: Release
+
+# A `v*` tag gets a DRAFT GitHub release carrying `gatk` for three platforms, each archive with its
+# sha256, a SHA256SUMS over all three, and install notes. Nothing is published until a person
+# reviews the draft and presses Publish.
+#
+# The binary is built with the `dist` profile, the one `speed.yml` measures (Cargo.toml says why it
+# cannot move a byte), with the pinned toolchain and no extra compiler flags, so the speed a
+# release claims is the speed of the bytes it ships. Nothing tunes the code for the build host: the
+# x86-64 binary is run under QEMU's baseline `qemu64` CPU before it is packaged, so an instruction
+# the oldest x86-64 lacks fails here, not on a user's host.
+#
+# The Linux binaries link against glibc 2.17 (CentOS 7, Ubuntu 14.04 and every later distribution),
+# through cargo-zigbuild's glibc 2.17 stubs, and the job fails if one needs a newer symbol. They are
+# not musl: some sites still call the host libm's exp, ln and pow, whose results the suites measured
+# against glibc's (#1611), and musl's libm is another implementation.
+#
+# A pull request that touches this file or tools/release/ runs every step except the release
+# itself: that is the dry run, and it needs no tag.
+
+on:
+  push:
+    tags: ["v*"]
+  pull_request:
+    paths:
+      - ".github/workflows/release.yml"
+      - "tools/release/**"
+
+permissions:
+  contents: read
+
+# A new push to a PR cancels its older run. A tag's run always finishes.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+    name: ${{ matrix.target }}
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-24.04
+            target: x86_64-unknown-linux-gnu
+          - runner: ubuntu-24.04-arm
+            target: aarch64-unknown-linux-gnu
+          - runner: macos-15
+            target: aarch64-apple-darwin
+    env:
+      NAME: gatk-rs-${{ github.ref_type == 'tag' && github.ref_name || 'dryrun' }}-${{ matrix.target }}
+      BIN: target/${{ matrix.target }}/dist/gatk
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          # Pinned; must match rust-toolchain.toml. 1.99 and 1.100 miscompile SplitVcfs in release.
+          toolchain: "1.98.0"
+          targets: ${{ matrix.target }}
+
+      - name: Build (Linux, against glibc 2.17)
+        if: runner.os == 'Linux'
+        run: |
+          python3 -m venv /tmp/zigbuild
+          /tmp/zigbuild/bin/pip install -q ziglang==0.13.0 cargo-zigbuild==0.19.8
+          export PATH=/tmp/zigbuild/bin:$PATH
+          cargo zigbuild --profile dist --locked -p gatk-cli --target ${{ matrix.target }}.2.17
+
+      - name: Build (macOS)
+        if: runner.os == 'macOS'
+        run: cargo build --profile dist --locked -p gatk-cli --target ${{ matrix.target }}
+
+      - name: The binary needs nothing newer than glibc 2.17
+        if: runner.os == 'Linux'
+        run: |
+          newest=$(objdump -T "$BIN" | grep -o 'GLIBC_[0-9.]*' | sed 's/GLIBC_//' | sort -V | tail -1)
+          echo "newest glibc symbol: $newest"
+          test "$(printf '%s\n2.17\n' "$newest" | sort -V | tail -1)" = 2.17
+          ldd "$BIN"
+
+      - name: The binary runs on the host
+        run: tools/release/smoke.sh "$BIN"
+
+      - name: The binary runs on a baseline x86-64 CPU (qemu64)
+        if: matrix.target == 'x86_64-unknown-linux-gnu'
+        run: |
+          sudo apt-get update -qq || echo "apt refresh incomplete; the install below is the gate"
+          sudo apt-get install -y -qq qemu-user
+          RUN="qemu-x86_64 -cpu qemu64" tools/release/smoke.sh "$BIN"
+
+      # The oldest glibc the binary claims, for real: CentOS 7's 2.17.
+      - name: The binary runs on CentOS 7 (glibc 2.17)
+        if: matrix.target == 'x86_64-unknown-linux-gnu'
+        run: |
+          docker run --rm -v "$PWD":/w -w /w centos:7 tools/release/smoke.sh "$BIN"
+
+      - name: Package
+        run: |
+          mkdir -p "dist/${NAME}/bin"
+          cp "$BIN" "dist/${NAME}/bin/"
+          cp LICENSE NOTICE THIRD-PARTY-NOTICES README.md CHANGELOG.md "dist/${NAME}/"
+          python3 tools/release/third_party.py gatk-cli "${{ matrix.target }}" > "dist/${NAME}/THIRD-PARTY-LICENSES.txt"
+          tar -C dist -czf "${NAME}.tar.gz" "${NAME}"
+          shasum -a 256 "${NAME}.tar.gz" > "${NAME}.tar.gz.sha256"
+          cat "${NAME}.tar.gz.sha256"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ env.NAME }}
+          path: ${{ env.NAME }}.tar.gz*
+
+  release:
+    name: Draft release
+    needs: build
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/download-artifact@v7
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Create the draft and attach the archives
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          # The CHANGELOG section of this version is the release's notes, then how to install.
+          awk -v v="${TAG#v}" '/^## /{p = index($0, "[" v "]") > 0; next} p' CHANGELOG.md > notes.md
+          sed "s/@TAG@/${TAG}/g" tools/release/install.md >> notes.md
+          (cd dist && cat ./*.tar.gz.sha256 > SHA256SUMS)
+          gh release view "${TAG}" >/dev/null 2>&1 \
+            || gh release create "${TAG}" --draft --verify-tag --title "gatk-rs ${TAG}" --notes-file notes.md
+          gh release upload "${TAG}" dist/* --clobber

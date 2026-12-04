@@ -1,0 +1,82 @@
+# Draft bioconda recipe, kept here until it is submitted to bioconda-recipes (recipes/gatk-rs/).
+# Before submitting: set the version and the sha256 of the release tarball, and run
+#   bioconda-utils build recipes config.yml --packages gatk-rs
+{% set version = "0.1.0" %}
+
+package:
+  name: gatk-rs
+  version: {{ version }}
+
+source:
+  url: https://github.com/IPNP-BIPN/gatk-rs/archive/refs/tags/v{{ version }}.tar.gz
+  sha256: 0000000000000000000000000000000000000000000000000000000000000000  # set at submission
+
+build:
+  number: 0
+  # htsjdk-rs, bwa-mem4 and fgkl are git dependencies pinned by revision in Cargo.toml, fetched by
+  # cargo during the build.
+
+# The binary is installed as `gatk-rs`, so this package installs beside bioconda's gatk4, whose
+# `gatk` it would otherwise overwrite. The port reads its tool from its first argument, not from its
+# own name, so `gatk-rs HaplotypeCaller ...` is the same command as `gatk HaplotypeCaller ...`.
+# The second output, `gatk-rs-as-gatk`, adds the `gatk` name for pipelines that call it; it refuses
+# to install with gatk4.
+outputs:
+  - name: gatk-rs
+    script: build.sh
+    build:
+      # bioconda's linter requires run_exports on every package.
+      run_exports:
+        - {{ pin_subpackage("gatk-rs", max_pin="x.x") }}
+    requirements:
+      build:
+        - {{ compiler('c') }}
+        - {{ compiler('cxx') }}
+        # Exactly 1.98.0: rustc 1.99 and 1.100 miscompile a release build (SplitVcfs drops SNPs).
+        - rust ==1.98.0
+        - cargo-bundle-licenses
+        - cmake
+        - make
+    test:
+      commands:
+        - gatk-rs --version
+        - gatk-rs CountReads --help 2>&1 | grep -q CountReads
+
+  - name: gatk-rs-as-gatk
+    script: link.sh
+    build:
+      run_exports:
+        - {{ pin_subpackage("gatk-rs-as-gatk", max_pin="x.x") }}
+    requirements:
+      run:
+        - {{ pin_subpackage("gatk-rs", exact=True) }}
+      run_constrained:
+        # No gatk4 at all: both would own bin/gatk.
+        - gatk4 <0a0
+    test:
+      commands:
+        - gatk --version
+
+about:
+  home: https://github.com/IPNP-BIPN/gatk-rs
+  license: Apache-2.0
+  license_file:
+    - LICENSE
+    - NOTICE
+    - THIRD-PARTY-NOTICES
+    # Every linked crate's licence, written by build.sh.
+    - THIRDPARTY.yml
+  summary: A Rust port of GATK 4.7.0.0 whose outputs are content-identical to GATK's
+  description: |
+    gatk-rs is a reimplementation of the Genome Analysis Toolkit in Rust, not the official GATK. It
+    installs a `gatk-rs` command taking GATK's tool names and arguments; `gatk-rs-as-gatk` adds the
+    `gatk` name, and cannot be installed with gatk4. The Picard tools GATK bundles run through
+    picard-rs's binaries, so install picard-rs beside it for `gatk MarkDuplicates` and the like.
+  dev_url: https://github.com/IPNP-BIPN/gatk-rs
+
+extra:
+  # GitHub handles of the people who maintain the recipe, to be named at submission.
+  recipe-maintainers: []
+  additional-platforms:
+    - linux-aarch64
+    - osx-arm64
