@@ -1,0 +1,17 @@
+##fileformat=VCFv4.2
+##contig=<ID=fabricated,length=120>
+##ALT=<ID=NON_REF,Description="Any possible alternate allele">
+##INFO=<ID=DP,Number=1,Type=Integer,Description="Site depth">
+##INFO=<ID=END,Number=1,Type=Integer,Description="Block end">
+##FORMAT=<ID=GT,Number=1,Type=String,Description="Genotype">
+##FORMAT=<ID=AD,Number=R,Type=Integer,Description="Allele depths">
+##FORMAT=<ID=DP,Number=1,Type=Integer,Description="Sample depth">
+##FORMAT=<ID=GQ,Number=1,Type=Integer,Description="Genotype quality">
+##FORMAT=<ID=PL,Number=G,Type=Integer,Description="Genotype likelihoods">
+##FORMAT=<ID=PS,Number=1,Type=Integer,Description="PS">
+##FORMAT=<ID=PID,Number=1,Type=String,Description="PID">
+##FORMAT=<ID=PGT,Number=1,Type=String,Description="PGT">
+#CHROM	POS	ID	REF	ALT	QUAL	FILTER	INFO	FORMAT	synthetic
+fabricated	40	.	A	<NON_REF>	.	.	END=54;DP=88	GT:AD:DP:GQ:PL	0/0:88,0:88:99:0,99,999
+fabricated	61	parent	GAAGTCC	G,<NON_REF>	.	.	DP=128	GT:AD:DP:GQ:PL:PS:PID:PGT	1|1|1:0,88,0:88:80:90,80,80,0,200,200,200,200,200,200:61:group61:1|1|1
+fabricated	65	child	T	G,*,C,<NON_REF>	.	.	DP=40	GT:AD:DP:GQ:PL	0/1:20,20,0,0,0:40:35:35,0,35,150,150,150,150,150,150,150,200,200,200,200,200

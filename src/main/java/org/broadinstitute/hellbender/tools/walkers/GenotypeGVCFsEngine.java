@@ -435,7 +435,7 @@ public class GenotypeGVCFsEngine
      * 1. move MIN_DP to DP if present
      * 2. propagate DP to AD if not present
      * 3. remove SB if present
-     * 4. change the PGT value from "0|1" to "1|1" for homozygous variant genotypes
+     * 4. change the PGT value from "0|1" to "1|1" for diploid homozygous variant genotypes
      * 5. move GQ to RGQ if the site is monomorphic
      *
      * @param vc            the VariantContext with the Genotypes to fix
@@ -464,8 +464,8 @@ public class GenotypeGVCFsEngine
                 attrs.remove(GATKVCFConstants.STRAND_BIAS_BY_SAMPLE_KEY);
             }
 
-            // update PGT for hom vars
-            if ( oldGT.isHomVar() && oldGT.hasExtendedAttribute(GATKVCFConstants.HAPLOTYPE_CALLER_PHASING_GT_KEY) ) {
+            // update PGT for diploid hom vars
+            if ( oldGT.isHomVar() && oldGT.getPloidy() == 2 && oldGT.hasExtendedAttribute(GATKVCFConstants.HAPLOTYPE_CALLER_PHASING_GT_KEY) ) {
                 attrs.put(GATKVCFConstants.HAPLOTYPE_CALLER_PHASING_GT_KEY, GenotypeGVCFs.PHASED_HOM_VAR_STRING);
             }
 
