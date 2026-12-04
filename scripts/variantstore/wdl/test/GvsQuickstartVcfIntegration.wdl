@@ -487,6 +487,19 @@ task AssertCostIsTrackedAndExpected {
             OBS_BYTES=${OBS[3]}
             EXP_BYTES=${EXP[3]}
 
+            # The extract's only query is SampleList's small sample_info query. Every extract shard runs it, and
+            # BigQuery's result cache serves most of them at 0 bytes, but shards that start in the same instant all
+            # miss the cache and are each billed. So the sum is a whole multiple of one query's bytes, and the multiple
+            # varies from run to run (VS-2069). Accept any positive multiple: a different per-query byte count, or 0
+            # (cost no longer recorded), still fails below.
+            if [[ $OBS_KEY == "ExtractTask.GvsExtractCallset.BigQuery Query Scanned" && $EXP_BYTES -gt 0 && $OBS_BYTES -gt 0 ]] \
+                && (( OBS_BYTES % EXP_BYTES == 0 )); then
+              if [[ $OBS_BYTES -ne $EXP_BYTES ]]; then
+                echo "The bytes observed ($OBS_BYTES) for '$OBS_KEY' are $(( OBS_BYTES / EXP_BYTES )) times those expected ($EXP_BYTES): that many extract shards missed the BigQuery result cache, which is allowed"
+              fi
+              continue
+            fi
+
             TOLERANCE=0
 
             # For these costs, there is non-determinism in the pipeline - we allow a % difference
@@ -494,8 +507,6 @@ task AssertCostIsTrackedAndExpected {
               TOLERANCE=0.05   # 5% tolerance  (Note - have seen as high as: 0.0239439)
             elif [[ $OBS_KEY == "ExtractFilterTask.GvsCreateFilterSet.Storage API Scanned" ]]; then
               TOLERANCE=0.05  # 5% tolerance (Note - have seen as high as: n/a)
-            elif [[ $OBS_KEY == "ExtractTask.GvsExtractCallset.BigQuery Query Scanned" ]]; then
-              TOLERANCE=0.05   # 5% tolerance (Note - have seen as high as: n/a)
             elif [[ $OBS_KEY == "ExtractTask.GvsExtractCallset.Storage API Scanned" ]]; then
               TOLERANCE=0.05   # 5% tolerance (Note - have seen as high as: 0.00181463
             fi
