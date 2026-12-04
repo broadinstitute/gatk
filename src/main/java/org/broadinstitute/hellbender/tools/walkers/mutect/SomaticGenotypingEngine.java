@@ -256,7 +256,7 @@ public class SomaticGenotypingEngine implements AutoCloseable {
             returnCalls.add( annotatedCall );
         }
 
-        final List<VariantContext> outputCalls = AssemblyBasedCallerUtils.phaseCalls(returnCalls, calledHaplotypes);
+        final List<VariantContext> outputCalls = AssemblyBasedCallerUtils.phaseSomaticCalls(returnCalls, calledHaplotypes);
         final int eventCount = outputCalls.size();
 
         // calculate the number of somatic events in the best haplotype of each called variant
