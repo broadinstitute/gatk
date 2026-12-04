@@ -1991,6 +1991,45 @@ submission's status, and the timestamps of its tasks' `rc` files, before
 verifying its outputs. In VS-2054 a run reported as finished was still
 creating its Dataproc cluster; the finished one was a different submission.
 
+## Test a resume by damaging a finished run
+
+A job that resumes from its own outputs decides what to redo from the
+files it finds. So its resume can be tested without catching a run
+partway: let a small run finish, make its output look interrupted, and
+resubmit. Nobody has to watch the first run, and no fail-on-purpose code
+goes into the script.
+
+`hail_create_nocall_sets.py` skips a contig only when its table under
+`nocall_sets_by_contig/` has a `_SUCCESS` file. In VS-2054 the test was a
+two-contig run on AnVIL 3K:
+
+1. Run to completion, then copy the final BigQuery tables under another
+   name, since the second run replaces them.
+2. Delete one contig table's `_SUCCESS` and some of its part files, so it
+   looks like a table that died while being written.
+3. Resubmit with identical inputs and call caching off. The first run
+   succeeded, so with caching on the Hail task is a cache hit and no
+   cluster starts.
+4. Check the object timestamps: the untouched contig's files and
+   `samples.tsv` keep the first run's times, and every file of the damaged
+   table is from the second. Then compare the rebuilt tables with the
+   copies row for row, for example by joining on
+   `FARM_FINGERPRINT(TO_JSON_STRING(t))` in both directions, which covers
+   array and BYTES columns.
+
+That run reused chr21, rewrote chrX and rebuilt identical tables. It does
+not cover a real cluster death, whose leftover files may differ from ones
+deleted by hand, or Cromwell's handling of a failed task. Say so when
+reporting the result.
+
+When suggesting the test, have the user send the inputs JSON first, and
+check that the table prefix has no tables and no resume state already.
+What an earlier run with the same prefix left at the default path depends
+on its parameters. If its VDS, contigs and test cohorts match, its outputs
+are reused as if they belonged to this run, so the first run does no
+work and tests nothing. If they differ, the script fails with `holds
+outputs of a run with other parameters`.
+
 ## Check repository state before reporting it
 
 Before telling the user that work is uncommitted, unpushed, or on some branch,
