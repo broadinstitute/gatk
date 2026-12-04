@@ -350,28 +350,23 @@ public class GenotypeGVCFsEngine
         }
     }
 
-    // If includeNonVariants is set, we're using group-by-locus traversal. To match GATK3 GenotypeGVCFs,
-    // see if there is a variant in the overlapping group that starts exactly at the locus start position, and if so
-    // prioritize and process only that variant. Otherwise process all of the overlapping variants.
+    // Preserve all-sites selection. In a single-sample locus traversal, an exact-start record also takes
+    // precedence over spanning records so the same sample's depth is not counted again.
     private List<VariantContext> getVariantSubsetToProcess(final Locatable loc, List<VariantContext> preProcessedVariants) {
-        if (includeNonVariants) {
+        if (includeNonVariants || (preProcessedVariants.size() > 1 && inputVCFHeader.getNGenotypeSamples() == 1)) {
             final List<VariantContext> matchingStart =
                     preProcessedVariants.stream().filter(vc -> vc.getStart() == loc.getStart()).collect(Collectors.toList());
-            if (matchingStart.size() == 0) {
-                return preProcessedVariants;
-            }
-            else if (matchingStart.size() == 1) {
+            if (matchingStart.size() == 1) {
                 return matchingStart;
             }
-            // since this tool only accepts a single input source, there should never be
-            // more than one variant at a given starting locus
-            throw new IllegalStateException(
-                    String.format(
-                            "Variant input contains more than one variant starting at location: %s",
-                            new SimpleInterval(matchingStart.get(0))));
-        } else {
-            return preProcessedVariants;
+            if (includeNonVariants && matchingStart.size() > 1) {
+                throw new IllegalStateException(
+                        String.format(
+                                "Variant input contains more than one variant starting at location: %s",
+                                new SimpleInterval(matchingStart.get(0))));
+            }
         }
+        return preProcessedVariants;
     }
 
     /**

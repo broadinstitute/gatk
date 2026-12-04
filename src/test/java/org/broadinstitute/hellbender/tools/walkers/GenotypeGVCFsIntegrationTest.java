@@ -1,5 +1,6 @@
 package org.broadinstitute.hellbender.tools.walkers;
 
+import htsjdk.samtools.reference.FastaReferenceWriterBuilder;
 import htsjdk.samtools.seekablestream.SeekablePathStream;
 import htsjdk.samtools.util.FileExtensions;
 import htsjdk.samtools.util.Locatable;
@@ -15,6 +16,7 @@ import org.apache.commons.lang3.tuple.Pair;
 import org.broadinstitute.barclay.argparser.CommandLineException;
 import org.broadinstitute.hellbender.CommandLineProgramTest;
 import org.broadinstitute.hellbender.cmdline.StandardArgumentDefinitions;
+import org.broadinstitute.hellbender.exceptions.GATKException;
 import org.broadinstitute.hellbender.exceptions.UserException;
 import org.broadinstitute.hellbender.testutils.ArgumentsBuilder;
 import org.broadinstitute.hellbender.testutils.GenomicsDBTestUtils;
@@ -38,6 +40,7 @@ import org.testng.annotations.Test;
 import javax.ws.rs.core.Variant;
 import java.io.File;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
@@ -934,6 +937,105 @@ public class GenotypeGVCFsIntegrationTest extends CommandLineProgramTest {
                 Assert.assertEquals(vc.getAlleles(), Arrays.asList(Allele.create("CCTTTCTTTCTTT", true)));
             }
         }
+    }
+
+    @DataProvider
+    public Object[][] forcedOutputDepthCases() {
+        return new Object[][]{
+                {"forced-depth-single-sample.g.vcf", 88},
+                {"forced-depth-two-samples.g.vcf", 111}
+        };
+    }
+
+    @Test(dataProvider = "forcedOutputDepthCases")
+    public void testForcedOutputKeepsOverlapDepthForTheRightSamples(final String fixture, final int mixedDepth) throws IOException {
+        final File reference = forcedOutputDepthReference();
+        final File input = createTempFile("forcedOutputDepth", ".g.vcf");
+        Files.copy(getTestFile(fixture).toPath(), input.toPath(), StandardCopyOption.REPLACE_EXISTING);
+        runCommandLine(new ArgumentsBuilder().addInput(input).getArgsList(), "IndexFeatureFile");
+
+        final File ordinary = createTempFile("ordinaryDepth", ".vcf");
+        final File mixed = createTempFile("mixedDepth", ".vcf");
+        for (final File output : List.of(ordinary, mixed)) {
+            final ArgumentsBuilder args = new ArgumentsBuilder().addVCF(input).addReference(reference)
+                    .addOutput(output).addInterval(new SimpleInterval("fabricated", 40, 70))
+                    .add(CombineGVCFs.SOMATIC_INPUT_LONG_NAME, true);
+            if (output.equals(mixed)) {
+                args.add(GenotypeGVCFs.FORCE_OUTPUT_INTERVALS_NAME, "fabricated:45-45");
+            }
+            runCommandLine(args);
+        }
+        final Map<Integer, VariantContext> ordinaryCalls = VariantContextTestUtils.getVariantContexts(ordinary).stream()
+                .collect(Collectors.toMap(VariantContext::getStart, vc -> vc));
+        final Map<Integer, VariantContext> mixedCalls = VariantContextTestUtils.getVariantContexts(mixed).stream()
+                .collect(Collectors.toMap(VariantContext::getStart, vc -> vc));
+        Assert.assertFalse(ordinaryCalls.containsKey(45));
+        Assert.assertNotNull(mixedCalls.get(45), "The forced site must be emitted from the spanning reference block");
+        Assert.assertEquals(mixedCalls.get(45).getAlleles(), List.of(Allele.REF_A));
+
+        final VariantContext ordinaryChild = ordinaryCalls.get(65);
+        final VariantContext mixedChild = mixedCalls.get(65);
+        Assert.assertEquals(ordinaryChild.getAttributeAsInt(VCFConstants.DEPTH_KEY, -1), 88);
+        Assert.assertEquals(mixedChild.getAttributeAsInt(VCFConstants.DEPTH_KEY, -1), mixedDepth,
+                "Site depth at the overlapping child");
+        Assert.assertEquals(ordinaryChild.getGenotype("synthetic").getDP(), 40);
+        Assert.assertEquals(mixedChild.getGenotype("synthetic").getDP(), 40);
+        if (ordinaryChild.getNSamples() == 1) {
+            Assert.assertEquals(mixedChild.getGenotype("synthetic").getAlleles(),
+                    ordinaryChild.getGenotype("synthetic").getAlleles(), "Decoded GT order");
+            final List<String> ordinaryRows = Files.readAllLines(ordinary.toPath()).stream()
+                    .filter(line -> !line.startsWith("#")).collect(Collectors.toList());
+            final List<String> sharedMixedRows = Files.readAllLines(mixed.toPath()).stream()
+                    .filter(line -> !line.startsWith("#") && !line.startsWith("fabricated\t45\t"))
+                    .collect(Collectors.toList());
+            Assert.assertEquals(sharedMixedRows, ordinaryRows, "Shared VCF rows, including phase tags");
+        }
+    }
+
+    @Test
+    public void testForcedOutputWithMultipleExactStarts() throws IOException {
+        final List<String> rows = new ArrayList<>(Files.readAllLines(getTestFile("forced-depth-single-sample.g.vcf").toPath()));
+        final String childPrefix = "fabricated\t65\t";
+        final String originalChild = rows.remove(rows.size() - 1);
+        rows.add(rows.size() - 1, "fabricated\t41\t.\tA\t<NON_REF>\t.\t.\tEND=54;DP=11"
+                + "\tGT:AD:AF:DP:TLOD\t0/0:11,0:0:11:-2");
+        rows.add(originalChild.replace(childPrefix + ".\t", childPrefix + "first\t"));
+        rows.add(originalChild.replace(childPrefix + ".\t", childPrefix + "second\t"));
+        final File input = createTempFile("multipleExactStarts", ".g.vcf");
+        Files.write(input.toPath(), rows);
+        runCommandLine(new ArgumentsBuilder().addInput(input).getArgsList(), "IndexFeatureFile");
+
+        final File reference = forcedOutputDepthReference();
+        final File mixed = createTempFile("multipleExactStarts", ".vcf");
+        runCommandLine(new ArgumentsBuilder().addVCF(input).addReference(reference).addOutput(mixed)
+                .addInterval(new SimpleInterval("fabricated", 40, 70)).add(CombineGVCFs.SOMATIC_INPUT_LONG_NAME, true)
+                .add(GenotypeGVCFs.FORCE_OUTPUT_INTERVALS_NAME, "fabricated:45-45"));
+        final Map<Integer, VariantContext> calls = VariantContextTestUtils.getVariantContexts(mixed).stream()
+                .collect(Collectors.toMap(VariantContext::getStart, vc -> vc));
+        Assert.assertEquals(calls.get(45).getAttributeAsInt(VCFConstants.DEPTH_KEY, -1), 99,
+                "When there is no exact start, both spanning reference blocks must reach the merger");
+        final VariantContext child = calls.get(65);
+        Assert.assertEquals(child.getAttributeAsInt(VCFConstants.DEPTH_KEY, -1), 264,
+                "Both exact starts and the spanning record must reach the merger");
+        Assert.assertEquals(child.getID(), "first,second", "The merger must see both exact starts in input order");
+
+        final GATKException duplicateStart = Assert.expectThrows(GATKException.class, () ->
+                runCommandLine(new ArgumentsBuilder().addVCF(input).addReference(reference)
+                        .addOutput(createTempFile("allSitesMultipleExactStarts", ".vcf"))
+                        .addInterval(new SimpleInterval("fabricated", 40, 70)).add(CombineGVCFs.SOMATIC_INPUT_LONG_NAME, true)
+                        .add(GenotypeGVCFs.ALL_SITES_LONG_NAME, true)));
+        Assert.assertTrue(duplicateStart.getCause().getMessage()
+                .contains("Variant input contains more than one variant starting at location: fabricated:65"));
+    }
+
+    private File forcedOutputDepthReference() throws IOException {
+        final File reference = createTempFile("forcedOutputDepth", ".fa");
+        final String bases = "A".repeat(60) + "GAAGTCC" + "A".repeat(53);
+        try (final var writer = new FastaReferenceWriterBuilder().setFastaFile(reference.toPath())
+                .setMakeFaiOutput(true).setMakeDictOutput(true).build()) {
+            writer.appendSequence("fabricated", "", bases.getBytes(StandardCharsets.US_ASCII));
+        }
+        return reference;
     }
 
     @Test
