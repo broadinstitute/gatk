@@ -1,0 +1,341 @@
+{
+  "tool": "LearnReadOrientationModel",
+  "origin": "gatk",
+  "t": 2,
+  "numeric_policy": "strict",
+  "arguments_total": 17,
+  "arguments_in_array": 7,
+  "arguments_excluded": 10,
+  "excluded": [
+    {
+      "argument": "--arguments_file",
+      "type": "List[File]",
+      "reason": "excluded by the repository: expands into the command line itself, which is measured by the barclay-arguments-file suite instead",
+      "held_at": null,
+      "source": "none"
+    },
+    {
+      "argument": "--gatk-config-file",
+      "type": "String",
+      "reason": "excluded by the repository: a configuration file the corpus does not carry; varying it would measure the config loader",
+      "held_at": null,
+      "source": "none"
+    },
+    {
+      "argument": "--gcs-max-retries",
+      "type": "int",
+      "reason": "excluded by the repository: reaches nothing without a cloud path in the row",
+      "held_at": null,
+      "source": "none"
+    },
+    {
+      "argument": "--gcs-project-for-requester-pays",
+      "type": "String",
+      "reason": "excluded by the repository: reaches nothing without a cloud path in the row",
+      "held_at": null,
+      "source": "none"
+    },
+    {
+      "argument": "--help",
+      "type": "boolean",
+      "reason": "excluded by the repository: prints the usage and returns; the row would measure the argument parser rather than the tool",
+      "held_at": null,
+      "source": "none"
+    },
+    {
+      "argument": "--QUIET",
+      "type": "Boolean",
+      "reason": "excluded by the repository: suppresses the log on stderr, and what is compared is stdout and the output file",
+      "held_at": null,
+      "source": "none"
+    },
+    {
+      "argument": "--showHidden",
+      "type": "boolean",
+      "reason": "excluded by the repository: changes the usage text only",
+      "held_at": null,
+      "source": "none"
+    },
+    {
+      "argument": "--use-jdk-inflater",
+      "type": "boolean",
+      "reason": "excluded by the repository: chooses an inflater, and the input is read the same way either way",
+      "held_at": null,
+      "source": "none"
+    },
+    {
+      "argument": "--verbosity",
+      "type": "LogLevel",
+      "reason": "excluded by the repository: log level on stderr, same reason",
+      "held_at": null,
+      "source": "none"
+    },
+    {
+      "argument": "--version",
+      "type": "boolean",
+      "reason": "excluded by the repository: prints the version and returns, same reason",
+      "held_at": null,
+      "source": "none"
+    }
+  ],
+  "rows": 12,
+  "tuples_total": 109,
+  "tuples_covered": 109,
+  "tuples_forbidden": 0,
+  "constraint_notes": [],
+  "coverage": 1.0,
+  "array": [
+    {
+      "row": 0,
+      "labels": {
+        "--convergence-threshold": "fixture[0]",
+        "--input": "fixture[0]",
+        "--max-depth": "fixture[0]",
+        "--num-em-iterations": "fixture[0]",
+        "--output": "fixture[0]",
+        "--tmp-dir": "fixture[0]",
+        "--use-jdk-deflater": "true"
+      },
+      "arguments": [
+        "--convergence-threshold=1.0E-4",
+        "--input=/work/fixtures/f1r2_tn.tar.gz",
+        "--max-depth=200",
+        "--num-em-iterations=20",
+        "--output=/work/out/priors.tar.gz",
+        "--tmp-dir=/work/tmp",
+        "--use-jdk-deflater=true"
+      ]
+    },
+    {
+      "row": 1,
+      "labels": {
+        "--convergence-threshold": "fixture[0]",
+        "--input": "fixture[1]",
+        "--max-depth": "fixture[1]",
+        "--num-em-iterations": "fixture[1]",
+        "--output": "fixture[1]",
+        "--tmp-dir": "fixture[1]",
+        "--use-jdk-deflater": "false"
+      },
+      "arguments": [
+        "--convergence-threshold=1.0E-4",
+        "--input=/work/fixtures/f1r2_counts.tar.gz",
+        "--max-depth=50",
+        "--num-em-iterations=1",
+        "--output=/work/out/orientation.tar.gz",
+        "--tmp-dir=/work/tmp2",
+        "--use-jdk-deflater=false"
+      ]
+    },
+    {
+      "row": 2,
+      "labels": {
+        "--convergence-threshold": "fixture[0]",
+        "--input": "fixture[2]",
+        "--max-depth": "fixture[0]",
+        "--num-em-iterations": "fixture[1]",
+        "--output": "fixture[2]",
+        "--tmp-dir": "fixture[0]",
+        "--use-jdk-deflater": "false"
+      },
+      "arguments": [
+        "--convergence-threshold=1.0E-4",
+        "--input=/work/fixtures/f1r2_tn.tar.gz /work/fixtures/f1r2_tn.tar.gz",
+        "--max-depth=200",
+        "--num-em-iterations=1",
+        "--output=/work/out/priors.tar",
+        "--tmp-dir=/work/tmp",
+        "--use-jdk-deflater=false"
+      ]
+    },
+    {
+      "row": 3,
+      "labels": {
+        "--convergence-threshold": "fixture[1]",
+        "--input": "fixture[0]",
+        "--max-depth": "fixture[1]",
+        "--num-em-iterations": "fixture[0]",
+        "--output": "fixture[2]",
+        "--tmp-dir": "fixture[1]",
+        "--use-jdk-deflater": "true"
+      },
+      "arguments": [
+        "--convergence-threshold=0.1",
+        "--input=/work/fixtures/f1r2_tn.tar.gz",
+        "--max-depth=50",
+        "--num-em-iterations=20",
+        "--output=/work/out/priors.tar",
+        "--tmp-dir=/work/tmp2",
+        "--use-jdk-deflater=true"
+      ]
+    },
+    {
+      "row": 4,
+      "labels": {
+        "--convergence-threshold": "fixture[1]",
+        "--input": "fixture[1]",
+        "--max-depth": "fixture[0]",
+        "--num-em-iterations": "fixture[0]",
+        "--output": "fixture[1]",
+        "--tmp-dir": "fixture[0]",
+        "--use-jdk-deflater": "true"
+      },
+      "arguments": [
+        "--convergence-threshold=0.1",
+        "--input=/work/fixtures/f1r2_counts.tar.gz",
+        "--max-depth=200",
+        "--num-em-iterations=20",
+        "--output=/work/out/orientation.tar.gz",
+        "--tmp-dir=/work/tmp",
+        "--use-jdk-deflater=true"
+      ]
+    },
+    {
+      "row": 5,
+      "labels": {
+        "--convergence-threshold": "fixture[1]",
+        "--input": "fixture[2]",
+        "--max-depth": "fixture[1]",
+        "--num-em-iterations": "fixture[0]",
+        "--output": "fixture[0]",
+        "--tmp-dir": "fixture[1]",
+        "--use-jdk-deflater": "false"
+      },
+      "arguments": [
+        "--convergence-threshold=0.1",
+        "--input=/work/fixtures/f1r2_tn.tar.gz /work/fixtures/f1r2_tn.tar.gz",
+        "--max-depth=50",
+        "--num-em-iterations=20",
+        "--output=/work/out/priors.tar.gz",
+        "--tmp-dir=/work/tmp2",
+        "--use-jdk-deflater=false"
+      ]
+    },
+    {
+      "row": 6,
+      "labels": {
+        "--convergence-threshold": "fixture[1]",
+        "--input": "fixture[0]",
+        "--max-depth": "fixture[1]",
+        "--num-em-iterations": "fixture[1]",
+        "--output": "fixture[0]",
+        "--tmp-dir": "fixture[0]",
+        "--use-jdk-deflater": "true"
+      },
+      "arguments": [
+        "--convergence-threshold=0.1",
+        "--input=/work/fixtures/f1r2_tn.tar.gz",
+        "--max-depth=50",
+        "--num-em-iterations=1",
+        "--output=/work/out/priors.tar.gz",
+        "--tmp-dir=/work/tmp",
+        "--use-jdk-deflater=true"
+      ]
+    },
+    {
+      "row": 7,
+      "labels": {
+        "--convergence-threshold": "fixture[0]",
+        "--input": "fixture[0]",
+        "--max-depth": "fixture[0]",
+        "--num-em-iterations": "fixture[0]",
+        "--output": "fixture[1]",
+        "--tmp-dir": "fixture[0]",
+        "--use-jdk-deflater": "false"
+      },
+      "arguments": [
+        "--convergence-threshold=1.0E-4",
+        "--input=/work/fixtures/f1r2_tn.tar.gz",
+        "--max-depth=200",
+        "--num-em-iterations=20",
+        "--output=/work/out/orientation.tar.gz",
+        "--tmp-dir=/work/tmp",
+        "--use-jdk-deflater=false"
+      ]
+    },
+    {
+      "row": 8,
+      "labels": {
+        "--convergence-threshold": "fixture[0]",
+        "--input": "fixture[1]",
+        "--max-depth": "fixture[0]",
+        "--num-em-iterations": "fixture[0]",
+        "--output": "fixture[0]",
+        "--tmp-dir": "fixture[0]",
+        "--use-jdk-deflater": "true"
+      },
+      "arguments": [
+        "--convergence-threshold=1.0E-4",
+        "--input=/work/fixtures/f1r2_counts.tar.gz",
+        "--max-depth=200",
+        "--num-em-iterations=20",
+        "--output=/work/out/priors.tar.gz",
+        "--tmp-dir=/work/tmp",
+        "--use-jdk-deflater=true"
+      ]
+    },
+    {
+      "row": 9,
+      "labels": {
+        "--convergence-threshold": "fixture[0]",
+        "--input": "fixture[1]",
+        "--max-depth": "fixture[0]",
+        "--num-em-iterations": "fixture[0]",
+        "--output": "fixture[2]",
+        "--tmp-dir": "fixture[0]",
+        "--use-jdk-deflater": "true"
+      },
+      "arguments": [
+        "--convergence-threshold=1.0E-4",
+        "--input=/work/fixtures/f1r2_counts.tar.gz",
+        "--max-depth=200",
+        "--num-em-iterations=20",
+        "--output=/work/out/priors.tar",
+        "--tmp-dir=/work/tmp",
+        "--use-jdk-deflater=true"
+      ]
+    },
+    {
+      "row": 10,
+      "labels": {
+        "--convergence-threshold": "fixture[0]",
+        "--input": "fixture[2]",
+        "--max-depth": "fixture[0]",
+        "--num-em-iterations": "fixture[0]",
+        "--output": "fixture[1]",
+        "--tmp-dir": "fixture[0]",
+        "--use-jdk-deflater": "true"
+      },
+      "arguments": [
+        "--convergence-threshold=1.0E-4",
+        "--input=/work/fixtures/f1r2_tn.tar.gz /work/fixtures/f1r2_tn.tar.gz",
+        "--max-depth=200",
+        "--num-em-iterations=20",
+        "--output=/work/out/orientation.tar.gz",
+        "--tmp-dir=/work/tmp",
+        "--use-jdk-deflater=true"
+      ]
+    },
+    {
+      "row": 11,
+      "labels": {
+        "--convergence-threshold": "fixture[0]",
+        "--input": "fixture[0]",
+        "--max-depth": "fixture[0]",
+        "--num-em-iterations": "fixture[0]",
+        "--output": "fixture[0]",
+        "--tmp-dir": "fixture[1]",
+        "--use-jdk-deflater": "true"
+      },
+      "arguments": [
+        "--convergence-threshold=1.0E-4",
+        "--input=/work/fixtures/f1r2_tn.tar.gz",
+        "--max-depth=200",
+        "--num-em-iterations=20",
+        "--output=/work/out/priors.tar.gz",
+        "--tmp-dir=/work/tmp2",
+        "--use-jdk-deflater=true"
+      ]
+    }
+  ]
+}

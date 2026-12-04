@@ -1,0 +1,957 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+# A new push to a PR cancels its older run. On main a running run finishes, and only the newest queued one waits.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+# In a stack of pull requests every layer triggers this workflow, and the top layer holds the
+# changes of all of them. The jobs that cost hours (the oracle and everything that needs its image,
+# the device and environment reruns) carry the same `if` and run on the top layer only. `test` and
+# the repository checks run on every layer, which is what says which layer broke. Outside a stack
+# `stack` is null and everything runs. A layer becomes the top without a new run when the one above
+# it is closed or unstacked: push to it, or dispatch this workflow on its branch, before merging.
+jobs:
+  guard:
+    name: Repository invariants
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: LICENSE and README state the same licence
+        # gatk-rs is Apache 2.0 because GATK is Apache 2.0; htsjdk-rs and picard-rs are MIT.
+        # Getting these crossed is easy and consequential, so it is checked rather than remembered.
+        # Several third-party descriptions call GATK BSD-3-Clause; the authority is LICENSE.TXT in
+        # the pinned clone.
+        run: |
+          grep -q "Apache License" LICENSE || { echo "LICENSE is not Apache 2.0"; exit 1; }
+          grep -q "Apache License 2.0, matching GATK" README.md || { echo "README licence claim changed"; exit 1; }
+          grep -qi "not the official GATK" README.md || { echo "attribution notice missing"; exit 1; }
+          echo "licence and attribution consistent"
+
+      - name: The workflow matches the conformance manifest
+        # The oracle jobs are generated from tools/conformance/manifest.json. picard-rs's hand
+        # edits grew that file to 1556 lines of drifted comparators before this guard existed.
+        run: python3 tools/conformance/generate_ci.py --check
+
+      - name: Every committed golden belongs to a declared suite
+        # A golden nothing re-derives can only ever be compared against itself; picard-rs decision
+        # 0008 records what that cost there.
+        run: python3 tools/conformance/audit_goldens.py
+
+  test:
+    name: Test on real x86-64
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: nasm, which is what makes GKL's igzip exact rather than merely valid
+        # `gkl-igzip` links ISA-L, and ISA-L without an assembler falls back to its readable C.
+        # That C still returns valid deflate; it is simply not GKL's, and `gkl-deflate` refuses the
+        # levels it would have answered rather than guessing. GATKConfig writes at level TWO, which
+        # is one of them, so a build without nasm cannot write a block-compressed file at all.
+        #
+        # The refresh is allowed to FAIL and the install is not. The runner image carries
+        # third-party apt sources of its own -- Google Chrome's among them -- and one of those
+        # answering a bad hash fails `apt-get update` as a whole, which took three jobs of this
+        # workflow down for a reason that has nothing to do with this repository. What the gate is
+        # actually about is the next two commands: nasm installs from the distribution's own
+        # archive, and it runs.
+        # `Acquire::Retries` because the archive itself drops a fetch now and then ("Could not wait
+        # for server fd" from security.ubuntu.com), which a retry a few seconds later gets through.
+        run: |
+          sudo apt-get update -qq || echo "apt refresh incomplete; the install below is the gate"
+          sudo apt-get install -o Acquire::Retries=5 -y -qq nasm
+          nasm -v
+
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          # Pinned; must match rust-toolchain.toml.
+          toolchain: "1.98.0"
+          components: rustfmt, clippy
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Every ported symbol comes from a licence-compatible source
+        # htsjdk-rs decision 0014: a transcription of GPL2-only HotSpot source was published in an
+        # MIT crate and found eleven commits later by reading module headers. The same guard runs
+        # in all three repositories now, not just the one where it was learned.
+        run: python3 tools/audit/provenance.py crates
+
+      - name: A change made for speed cannot reorder arithmetic
+        # Milestone S, S.2 (#109). The suites catch a moved byte only where their corpus reaches;
+        # this refuses fused multiply-add, fast-math intrinsics, SIMD and build flags outright,
+        # and ratchets the host transcendentals per file. The self-test plants each violation in
+        # a scratch tree and fails if one is not caught.
+        run: |
+          python3 tools/audit/arithmetic.py
+          python3 tools/audit/arithmetic.py --self-test
+
+      - name: Every device kernel meets the eligibility rule
+        # Milestone GPU.1 (docs/gpu/eligibility.md). A kernel is a second implementation of a
+        # byte-identical path, so it may hold no construct whose answer depends on the device: the
+        # guard refuses floating point in an integer kernel, fused and fast-math operations,
+        # width-dependent reductions and atomics, and a host that compiles with fast math on.
+        run: |
+          python3 tools/audit/gpu_kernels.py
+          python3 tools/audit/gpu_kernels.py --self-test
+          python3 tools/gpu/metal_to_cuda.py --check
+
+      - name: A file already explained does not lose its explanations
+        # docs/COMMENTING.md. The guard is a ratchet, not a floor for the whole tree: it fails only
+        # when a file on tools/audit/commented.txt drops below the density it was recorded at, so
+        # the remaining files are a measured list rather than a feeling.
+        run: |
+          python3 tools/audit/comment_density.py --check
+          python3 tools/audit/comment_density.py --self-test
+
+      - run: cargo fmt --all -- --check
+      - run: cargo clippy --workspace --all-targets -- -D warnings
+      - run: cargo test --workspace --release
+
+      - name: Which PairHMM kernels this runner held to the single pair, and what each costs
+        # docs/speed/targets.md, entry 4. The test above already forced every kernel the runner has;
+        # a passing test's output is captured, so this prints the list, the time per kernel and the
+        # one dispatch picks. The binaries are the step above's, so it costs seconds.
+        run: cargo test --release -p gatk-engine --test pair_hmm_port reads_side_by_side -- --nocapture
+
+      - name: The ports below are pinned by revision, and every revision resolves
+        # GATK's build.gradle pins picardVersion and htsjdkVersion. A floating dependency would let
+        # the layer underneath change under a byte-identity claim without anything failing.
+        #
+        # Checking the FORM of the pin is not enough. `picard-analysis` carried htsjdk-rs's SHA on a
+        # picard-rs URL for months and nothing noticed, because no crate depended on it: cargo never
+        # resolved the pin, so it never had to exist. Every revision named in Cargo.toml must also
+        # appear in Cargo.lock, which is cargo's own record of having resolved it.
+        run: |
+          if grep -E '^(htsjdk|picard|jmath)[a-z-]* = \{ git' Cargo.toml | grep -qv 'rev = "'; then
+            echo "a dependency is not pinned to a revision"
+            exit 1
+          fi
+          revisions=$(grep -oE 'rev = "[0-9a-f]+"' Cargo.toml | grep -oE '[0-9a-f]+' | sort -u)
+          for revision in $revisions; do
+            if ! grep -q "$revision" Cargo.lock; then
+              echo "revision $revision is pinned in Cargo.toml and resolved nowhere in Cargo.lock"
+              exit 1
+            fi
+          done
+          echo "$revisions" | wc -l
+
+  determinism:
+    name: "Determinism: the same suites in a different environment"
+    if: github.event.pull_request.stack == null || github.event.pull_request.stack.position == github.event.pull_request.stack.size
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: nasm, which is what makes GKL's igzip exact rather than merely valid
+        # `gkl-igzip` links ISA-L, and ISA-L without an assembler falls back to its readable C.
+        # That C still returns valid deflate; it is simply not GKL's, and `gkl-deflate` refuses the
+        # levels it would have answered rather than guessing. GATKConfig writes at level TWO, which
+        # is one of them, so a build without nasm cannot write a block-compressed file at all.
+        #
+        # The refresh is allowed to FAIL and the install is not. The runner image carries
+        # third-party apt sources of its own -- Google Chrome's among them -- and one of those
+        # answering a bad hash fails `apt-get update` as a whole, which took three jobs of this
+        # workflow down for a reason that has nothing to do with this repository. What the gate is
+        # actually about is the next two commands: nasm installs from the distribution's own
+        # archive, and it runs.
+        run: |
+          sudo apt-get update -qq || echo "apt refresh incomplete; the install below is the gate"
+          sudo apt-get install -o Acquire::Retries=5 -y -qq nasm
+          nasm -v
+
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          # Pinned; must match rust-toolchain.toml.
+          toolchain: "1.98.0"
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: The suites pass under a foreign locale, timezone, temporary directory and one thread
+        # V.7. Every claim in this repository is a byte claim, and a byte claim that holds only in
+        # one environment is not one. The `test` job already runs the suites in the runner's own
+        # environment; this runs them in a deliberately different one.
+        #
+        # LC_ALL is the axis that has actually bitten this programme: htsjdk-rs decision 0011
+        # established that the REFERENCE's metrics formatting is locale-dependent, and the oracle
+        # pins en_US because of it. Rust's `format!` is locale-independent by construction, so this
+        # gate is what turns "by construction" into "measured": under fr_FR a locale-sensitive
+        # formatter writes `0,333333` and every suite comparing a formatted number would fail.
+        #
+        # TZ moves any accidental date formatting; TMPDIR moves every fixture the suites write, so
+        # a path that leaked into an output would show; and one test thread removes the scheduling
+        # that hid a fixture race until it reached a loaded runner.
+        run: |
+          set -eux
+          mkdir -p /tmp/gatk-rs-elsewhere
+          sudo locale-gen fr_FR.UTF-8 || true
+          LC_ALL=fr_FR.UTF-8 LANG=fr_FR.UTF-8 TZ=Asia/Kolkata \
+            TMPDIR=/tmp/gatk-rs-elsewhere RUST_TEST_THREADS=1 \
+            cargo test --workspace --release
+
+      - name: Two clean builds of the same source are the same bytes
+        # A port whose own build is not reproducible cannot support a claim that its output is.
+        # One crate is enough to catch a build that embeds a path, a timestamp or a hostname, and
+        # `gatk-engine` is the one every tool depends on.
+        run: |
+          set -eux
+          cargo build --release -p gatk-engine
+          find target/release -maxdepth 1 -name 'libgatk_engine*.rlib' -exec sha256sum {} \; \
+            | sed 's#.*/##' > /tmp/build1.txt
+          cargo clean
+          cargo build --release -p gatk-engine
+          find target/release -maxdepth 1 -name 'libgatk_engine*.rlib' -exec sha256sum {} \; \
+            | sed 's#.*/##' > /tmp/build2.txt
+          diff /tmp/build1.txt /tmp/build2.txt
+          cat /tmp/build1.txt
+
+  gpu:
+    name: "GPU: the same suites on the device path"
+    # Milestone GPU.3. A device run is not a separate claim but the same one on other hardware, so
+    # it runs the `test` job's suites, compared by the same assertions, with the PairHMM routed
+    # through the Metal kernel. The tests refuse to pass if GATK_RS_GPU is set and the device path
+    # did not run, so a runner without Metal fails here rather than falling back to the CPU.
+    if: github.event.pull_request.stack == null || github.event.pull_request.stack.position == github.event.pull_request.stack.size
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          # Pinned; must match rust-toolchain.toml.
+          toolchain: "1.98.0"
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: autotools, which isal-sys's build script runs, and an assembler that reads ISA-L's ARM
+        # Xcode 16.4's assembler rejects ISA-L's `movk x, <.equ constant>, lsl 16` (run 42178742672);
+        # a current LLVM accepts it. Scoped to the target, so rustc's linker stays Xcode's.
+        run: |
+          brew install autoconf automake libtool llvm
+          echo "CC_aarch64_apple_darwin=$(brew --prefix llvm)/bin/clang" >> "$GITHUB_ENV"
+
+      - name: Each kernel's speedup beside its byte-equality, then the device, driver and toolkit
+        # gpu_speed exits non-zero if the device's bits are not the CPU path's.
+        env:
+          GATK_RS_GPU: "1"
+        run: |
+          set -o pipefail
+          cargo run --release -p gatk-engine --features gpu --example gpu_speed | tee gpu-speed.txt
+          { echo '### PairHMM on the device'; echo; echo '```'; cat gpu-speed.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          GATK_RS_GPU_DEVICE="$(sed -n 's/^device: \([^;]*\);.*/\1/p' gpu-speed.txt)" \
+            python3 tools/provenance/record.py --out provenance-gpu.json
+
+      - name: Every suite on the CPU path, as this runner's own baseline
+        # The same binaries, without GATK_RS_GPU. A suite this host cannot pass on its CPU (ISA-L's
+        # igzip has no ARM path, so GKL's level 2 refuses here) is this host's limit, not the
+        # device's, and the `test` job holds the CPU claim on x86-64.
+        run: |
+          set -o pipefail
+          cargo test --workspace --release --features gatk-engine/gpu --no-fail-fast 2>&1 \
+            | tee cpu.log || true
+
+      - name: Every suite on the device path, failing exactly where the CPU path fails
+        env:
+          GATK_RS_GPU: "1"
+        run: |
+          set -o pipefail
+          cargo test --workspace --release --features gatk-engine/gpu --no-fail-fast 2>&1 \
+            | tee gpu.log || true
+          for side in cpu gpu; do
+            if grep -qE "could not compile|failed to run custom build command" $side.log; then echo "$side: build failed"; exit 1; fi
+            grep -E '^test .* \.\.\. FAILED$' $side.log | sort > $side-failed.txt || true
+            grep -c '^test result' $side.log > $side-binaries.txt
+          done
+          diff cpu-binaries.txt gpu-binaries.txt
+          test "$(cat gpu-binaries.txt)" -gt 0
+          echo "test binaries: $(cat gpu-binaries.txt); failing on both paths: $(wc -l < cpu-failed.txt)"
+          # A failed Metal command falls back to the CPU path for that call, which keeps the bytes
+          # but means the device did not run it: say how often, where the run is read.
+          fallbacks=$(grep -c "gatk-rs: a Metal command ended" gpu.log || true)
+          if [ "$fallbacks" -gt 0 ]; then
+            echo "::warning::$fallbacks device call(s) failed and ran on the CPU path instead"
+            grep -m5 "gatk-rs: a Metal command ended" gpu.log
+          fi
+          diff cpu-failed.txt gpu-failed.txt
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: provenance-gpu
+          path: |
+            provenance-gpu.json
+            gpu-speed.txt
+
+# {{ORACLE_JOBS}}
+
+  argument-coverage:
+    name: The covering array, against the port binary
+    needs: oracle-image
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/cache/restore@v4
+        with:
+          path: /tmp/oracle-image.tar
+          key: gatk-rs-oracle-${{ hashFiles('tools/oracle/**') }}
+
+      - name: Load the oracle image
+        # The cache holds 10 GiB for the whole repository, and a pull request that changes
+        # tools/oracle keeps its own 881 MiB entry: when the queue is hours long that entry can be
+        # evicted between the job that built it and this one. The image is then rebuilt here, from
+        # the same pinned inputs, rather than failing the job.
+        run: |
+          if [ -f /tmp/oracle-image.tar ]; then
+            docker load -i /tmp/oracle-image.tar
+          else
+            docker build --platform linux/amd64 -t gatk-rs-oracle:4.7.0.0 tools/oracle
+          fi
+
+      - name: The Broad's image, where a tool under `$past_the_interpreter` runs its reference
+        # The pinned image has neither python nor Rscript, so the arrays of the variant-annotation
+        # models and the plots stopped at the interpreter on every row. The Broad's image of the
+        # same release, pinned by digest in the manifest's `oracle_with_r`, gets the reference past
+        # it (tools/coverage/run_array.py), and runs the port of a python tool there too, through the
+        # pinned image's glibc; measure.py builds the port's side for the plots,
+        # tools/coverage/port-with-r, on top of the pinned image.
+        # 8.5 GB unpacked; the Android SDK is not ours.
+        run: |
+          sudo rm -rf /usr/local/lib/android
+          docker pull "$(python3 -c 'import json; print(json.load(open("tools/conformance/manifest.json"))["oracle_with_r"]["image"])')"
+
+      - name: nasm, which is what makes GKL's igzip exact rather than merely valid
+        # `gkl-igzip` links ISA-L, and ISA-L without an assembler falls back to its readable C.
+        # That C still returns valid deflate; it is simply not GKL's, and `gkl-deflate` refuses the
+        # levels it would have answered rather than guessing. GATKConfig writes at level TWO, which
+        # is one of them, so a build without nasm cannot write a block-compressed file at all.
+        #
+        # The refresh is allowed to FAIL and the install is not. The runner image carries
+        # third-party apt sources of its own -- Google Chrome's among them -- and one of those
+        # answering a bad hash fails `apt-get update` as a whole, which took three jobs of this
+        # workflow down for a reason that has nothing to do with this repository. What the gate is
+        # actually about is the next two commands: nasm installs from the distribution's own
+        # archive, and it runs.
+        run: |
+          sudo apt-get update -qq || echo "apt refresh incomplete; the install below is the gate"
+          sudo apt-get install -o Acquire::Retries=5 -y -qq nasm
+          nasm -v
+
+      - name: Build the port binary
+        # linux/amd64, which is what the container runs. The port is executed INSIDE the container
+        # rather than on the host, and the reason is the output: a Tribble index records the file
+        # it was built from by path and by last-modified time, so a port run at a different mount
+        # point produces a different index for a reason that is not the port's.
+        #
+        # `dist` is the shipped binary's profile (fat LTO, one codegen unit): the arrays run THAT
+        # binary, so a constant LTO folds differently is caught here (docs/speed/byte-neutrality.md).
+        run: cargo build --profile dist -p gatk-cli
+
+      - name: h5py, which reads an HDF5 output back as its tree of datasets
+        # The HDF5 library stamps every object header with the time it was made, so two runs of the
+        # reference write different bytes; run_array.py compares the groups, datasets and values
+        # instead, and needs a reader for that. Without one it falls back to a digest, which would
+        # differ on every row that writes a matrix.
+        run: |
+          sudo apt-get install -o Acquire::Retries=5 -y -qq python3-h5py
+          python3 -c "import h5py; print(h5py.version.version)"
+
+      - name: Run the array against both sides
+        run: |
+          # Four tools side by side over one corpus: the runner has four cores, and each row is one
+          # container at a time within its tool.
+          python3 tools/coverage/measure.py --jobs 4 \
+            --tool IndexFeatureFile --tool PrintBGZFBlockInformation --tool CountReads \
+            --tool CountVariants --tool CreateHadoopBamSplittingIndex \
+            --tool PrintReads --tool GatherVcfsCloud --tool ApplyBQSR \
+            --tool CountBases --tool FlagStat \
+            --tool CountReadsSpark --tool CountBasesSpark --tool FlagStatSpark \
+            --tool CountVariantsSpark --tool PrintReadsSpark --tool PileupSpark \
+            --tool BaseRecalibratorSpark --tool ApplyBQSRSpark --tool BQSRPipelineSpark \
+            --tool SortSamSpark --tool PrintVariantsSpark --tool RevertSamSpark \
+            --tool CollectInsertSizeMetricsSpark --tool CompareDuplicatesSpark \
+            --tool CollectMultipleMetricsSpark --tool MarkDuplicatesSpark --tool CollectAllelicCountsSpark \
+            --tool BwaSpark --tool BwaAndMarkDuplicatesPipelineSpark --tool ParallelCopyGCSDirectoryIntoHDFSSpark --tool PathSeqBwaSpark --tool PathSeqPipelineSpark --tool FindBadGenomicKmersSpark --tool CalcMetadataSpark --tool ExtractSVEvidenceSpark --tool DiscoverVariantsFromContigAlignmentsSAMSpark --tool SvDiscoverFromLocalAssemblyContigAlignmentsSpark --tool CpxVariantReInterpreterSpark --tool HtsgetReader --tool HaplotypeCallerSpark --tool ReadsPipelineSpark --tool PathSeqFilterSpark --tool PathSeqScoreSpark \
+            --tool PlotDenoisedCopyRatios --tool PlotModeledSegments --tool DetermineGermlineContigPloidy \
+            --tool GermlineCNVCaller --tool PostprocessGermlineCNVCalls --tool ScoreVariantAnnotations \
+            --tool TrainVariantAnnotationsModel --tool NVScoreVariants \
+            --tool FindBreakpointEvidenceSpark --tool StructuralVariationDiscoveryPipelineSpark \
+            --tool GenomicsDBImport \
+            --tool ExtractOriginalAlignmentRecordsByNameSpark --tool MeanQualityByCycleSpark \
+            --tool QualityScoreDistributionSpark --tool CollectBaseDistributionByCycleSpark \
+            --tool CollectQualityYieldMetricsSpark \
+            --tool CountBasesInReference \
+            --tool SplitIntervals \
+            --tool Pileup --tool PreprocessIntervals \
+            --tool GetSampleName --tool PrintDistantMates \
+            --tool CompareIntervalLists --tool FixMisencodedBaseQualityReads \
+            --tool AnnotateIntervals --tool CheckPileup \
+            --tool FastaReferenceMaker --tool CollectReadCounts \
+            --tool GetPileupSummaries --tool UnmarkDuplicates \
+            --tool CalculateContamination --tool PrintReadsHeader \
+            --tool RevertBaseQualityScores --tool AddOriginalAlignmentTags \
+            --tool LeftAlignIndels --tool DumpTabixIndex \
+            --tool ReadAnonymizer --tool PrintFileDiagnostics \
+            --tool SplitReads --tool ClipReads \
+            --tool SplitNCigarReads --tool MethylationTypeCaller \
+            --tool BaseRecalibrator --tool GtfToBed \
+            --tool CallableLoci --tool ShiftFasta \
+            --tool TransferReadTags --tool PostProcessReadsForRSEM \
+            --tool VariantsToTable --tool CompareBaseQualities \
+            --tool RemoveNearbyIndels --tool UpdateVCFSequenceDictionary \
+            --tool SelectVariants \
+            --tool CheckReferenceCompatibility \
+            --tool CalculateMixingFractions \
+            --tool AnnotateVcfWithExpectedAlleleFraction \
+            --tool AnnotateVcfWithBamDepth \
+            --tool CountFalsePositives \
+            --tool EvaluateInfoFieldConcordance \
+            --tool CallCopyRatioSegments \
+            --tool VariantFiltration \
+            --tool CollectAllelicCounts \
+            --tool FilterIntervals \
+            --tool GetNormalArtifactData \
+            --tool ValidateVariants \
+            --tool LeftAlignAndTrimVariants \
+            --tool GatherBQSRReports \
+            --tool Concordance \
+            --tool DepthOfCoverage \
+            --tool CalculateGenotypePosteriors \
+            --tool DenoiseReadCounts \
+            --tool ModelSegments \
+            --tool ValidateBasicSomaticShortMutations \
+            --tool ConvertCountsToDepthFile --tool PrintReadCounts \
+            --tool CollectSVEvidence \
+            --tool FastaAlternateReferenceMaker \
+            --tool CompareReferences \
+            --tool PathSeqBuildReferenceTaxonomy \
+            --tool PathSeqBuildKmers \
+            --tool CondenseDepthEvidence \
+            --tool PrintSVEvidence \
+            --tool SiteDepthtoBAF \
+            --tool MergeMutectStats \
+            --tool GatherPileupSummaries \
+            --tool GatherNormalArtifactData \
+            --tool MergeAnnotatedRegions \
+            --tool MergeAnnotatedRegionsByAnnotation \
+            --tool TagGermlineEvents \
+            --tool GatherTranches \
+            --tool NuMTFilterTool \
+            --tool MTLowHeteroplasmyFilterTool \
+            --tool ExampleMultiFeatureWalker \
+            --tool CalculateAverageCombinedAnnotations \
+            --tool FilterVariantTranches \
+            --tool ApplyVQSR \
+            --tool SVStratify \
+            --tool SVConcordance \
+            --tool SVCluster \
+            --tool GroupedSVCluster \
+            --tool JointGermlineCNVSegmentation \
+            --tool SVAnnotate \
+            --tool ReferenceBlockConcordance \
+            --tool CombineSegmentBreakpoints \
+            --tool MergeMutect2CallsWithMC3 \
+            --tool FilterFuncotations \
+            --tool AnalyzeCovariates \
+            --tool CollectF1R2Counts \
+            --tool CreateSomaticPanelOfNormals \
+            --tool SplitCRAM \
+            --tool FilterMutectCalls \
+            --tool ComposeSTRTableFile \
+            --tool CalibrateDragstrModel \
+            --tool LearnReadOrientationModel \
+            --tool GeneExpressionEvaluation \
+            --tool AddFlowBaseQuality \
+            --tool AddFlowSNVQuality \
+            --tool FlowPairHMMAlignReadsToHaplotypes \
+            --tool FlowFeatureMapper \
+            --tool CRAMIssue8768Detector \
+            --tool CombineGVCFs \
+            --tool GenotypeGVCFs \
+            --tool ReblockGVCF --tool GnarlyGenotyper --tool VariantEval --tool VariantAnnotator \
+            --tool GroundTruthScorer --tool GroundTruthReadsBuilder \
+            --tool HaplotypeBasedVariantRecaller \
+            --tool CreateReadCountPanelOfNormals \
+            --tool AlleleFrequencyQC \
+            --tool AnalyzeSaturationMutagenesis --tool LocalAssembler \
+            --tool BwaMemIndexImageCreator --tool StructuralVariantDiscoverer \
+            --tool DownsampleByDuplicateSet \
+            --tool ASEReadCounter \
+            --tool ConvertHeaderlessHadoopBamShardToBam \
+            --tool VCFComparator \
+            --tool FuncotatorDataSourceDownloader \
+            --tool FuncotateSegments --tool Funcotator \
+            --tool VariantRecalibrator \
+            --tool ExtractVariantAnnotations \
+            --tool FilterAlignmentArtifacts \
+            --tool HaplotypeCaller --tool RampedHaplotypeCaller --tool Mutect2 \
+            --tool AddCommentsToBam --tool BuildBamIndex --tool CheckTerminatorBlock \
+            --tool FilterVcf --tool FixVcfHeader --tool GatherBamFiles --tool GatherVcfs \
+            --tool MakeSitesOnlyVcf --tool MergeVcfs --tool RenameSampleInVcf \
+            --tool SetNmAndUqTags --tool SetNmMdAndUqTags --tool SortVcf --tool SplitVcfs \
+            --tool UpdateVcfSequenceDictionary --tool VcfFormatConverter --tool VcfToIntervalList \
+            --port target/dist/gatk --corpus-dir /tmp/coverage-corpus
+
+      - name: The committed measurement is the one this run produces
+        # Same rule as a golden: the number in the tree has to be the number CI re-derives, or the
+        # dashboard is printing a claim nothing checks. A first run publishes the file as an
+        # artefact and this step reports the diff rather than failing, which is how the first
+        # measurement gets into the tree at all.
+        run: git --no-pager diff --stat tools/coverage/measured.json
+
+      - name: Record what the run was made of
+        # This job holds both the image and the toolchain, so it is where a third party's run can
+        # be told apart from this one: inputs' hashes, pins, container and compression provider.
+        if: always()
+        run: python3 tools/provenance/record.py --out provenance.json
+
+      - name: Publish the provenance
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: provenance
+          path: provenance.json
+          if-no-files-found: error
+
+      - name: Publish what the run measured
+        # The corpus goes with the number, and not as decoration: a share of 5/6 says a row
+        # diverged and says nothing about which, and the corpus is where that is read.
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: candidate-coverage
+          path: |
+            tools/coverage/measured.json
+            /tmp/coverage-corpus/
+          if-no-files-found: ignore
+
+  argument-coverage-t3:
+    name: "The t=3 covering arrays on the critical path (${{ matrix.tool }})"
+    # The ROADMAP's bar is t=2 everywhere and t=3 on the best-practices chain. One shard per tool,
+    # since HaplotypeCaller's array alone is 300 rows; each writes a fragment, and
+    # argument-coverage-t3-merge folds them into measured.json's `t3` section, frozen from that
+    # job's artefact like the t=2 number.
+    needs: oracle-image
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        tool: [MarkDuplicatesSpark, BaseRecalibrator, ApplyBQSR, HaplotypeCaller, GenotypeGVCFs,
+               Mutect2, FilterMutectCalls, SelectVariants, VariantFiltration, VariantRecalibrator,
+               ApplyVQSR]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/cache/restore@v4
+        with:
+          path: /tmp/oracle-image.tar
+          key: gatk-rs-oracle-${{ hashFiles('tools/oracle/**') }}
+
+      - name: Load the oracle image
+        # The cache holds 10 GiB for the whole repository, and a pull request that changes
+        # tools/oracle keeps its own 881 MiB entry: when the queue is hours long that entry can be
+        # evicted between the job that built it and this one. The image is then rebuilt here, from
+        # the same pinned inputs, rather than failing the job.
+        run: |
+          if [ -f /tmp/oracle-image.tar ]; then
+            docker load -i /tmp/oracle-image.tar
+          else
+            docker build --platform linux/amd64 -t gatk-rs-oracle:4.7.0.0 tools/oracle
+          fi
+
+      - name: nasm, which gkl-igzip needs to build
+        run: |
+          sudo apt-get update -qq || echo "apt refresh incomplete; the install below is the gate"
+          sudo apt-get install -o Acquire::Retries=5 -y -qq nasm python3-h5py
+          nasm -v
+
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: "1.97.1"
+
+      - uses: Swatinem/rust-cache@v2
+
+      - run: cargo build --release -p gatk-cli
+
+      - name: Run the t=3 array against both sides
+        run: |
+          python3 tools/coverage/measure.py --t 3 --tool ${{ matrix.tool }} \
+            --port target/release/gatk --corpus-dir /tmp/coverage-corpus \
+            --fragment /tmp/measured-t3-${{ matrix.tool }}.json
+
+      - name: Publish the fragment and its corpus
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-t3-${{ matrix.tool }}
+          path: |
+            /tmp/measured-t3-${{ matrix.tool }}.json
+            /tmp/coverage-corpus/
+          if-no-files-found: ignore
+
+  argument-coverage-t3-merge:
+    name: The t=3 measurement, merged
+    needs: argument-coverage-t3
+    # Nothing to merge on a layer where the shards were skipped.
+    if: always() && (github.event.pull_request.stack == null || github.event.pull_request.stack.position == github.event.pull_request.stack.size)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: coverage-t3-*
+          path: /tmp/t3
+
+      - name: Fold the fragments into measured.json
+        run: |
+          python3 tools/coverage/measure.py --merge $(find /tmp/t3 -name 'measured-t3-*.json' | sort)
+          git --no-pager diff --stat tools/coverage/measured.json
+
+      - name: Publish what the run measured
+        uses: actions/upload-artifact@v4
+        with:
+          name: candidate-coverage-t3
+          path: tools/coverage/measured.json
+
+  fuzz:
+    name: "Differential fuzzing, seeded from the covering arrays (shard ${{ matrix.shard }}/8)"
+    # V.6. The arrays cover pairs of argument values; this measures which of the reference's
+    # branches those pairs reach, mutates one argument at a time to reach more, and replays every
+    # case it keeps against the port. The number goes to tools/fuzz/measured.json, frozen from this
+    # job's artefacts like every other measurement; a divergence is evidence for a finding, not a
+    # red build, so the job fails only when the harness cannot fuzz anything at all.
+    needs: oracle-image
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5, 6, 7]
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/cache/restore@v6
+        with:
+          path: /tmp/oracle-image.tar
+          key: gatk-rs-oracle-${{ hashFiles('tools/oracle/**') }}
+
+      - name: Load the oracle image
+        # The cache holds 10 GiB for the whole repository, and a pull request that changes
+        # tools/oracle keeps its own 881 MiB entry: when the queue is hours long that entry can be
+        # evicted between the job that built it and this one. The image is then rebuilt here, from
+        # the same pinned inputs, rather than failing the job.
+        run: |
+          if [ -f /tmp/oracle-image.tar ]; then
+            docker load -i /tmp/oracle-image.tar
+          else
+            docker build --platform linux/amd64 -t gatk-rs-oracle:4.7.0.0 tools/oracle
+          fi
+
+      - name: nasm, which gkl-igzip needs to build
+        run: |
+          sudo apt-get update -qq || echo "apt refresh incomplete; the install below is the gate"
+          sudo apt-get install -o Acquire::Retries=5 -y -qq nasm python3-h5py
+          nasm -v
+
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: "1.98.0"
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Build the port binary, in the shipped profile (as in `argument-coverage`)
+        run: cargo build --profile dist -p gatk-cli
+
+      - name: Fuzz the reference and replay against the port
+        run: |
+          python3 tools/fuzz/run_fuzz.py --shard ${{ matrix.shard }}/8 --iterations 30 \
+            --port target/dist/gatk
+
+      - name: Publish the findings
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: fuzz-findings-${{ matrix.shard }}
+          path: tools/fuzz/findings/
+          if-no-files-found: ignore
+
+  nvscorevariants:
+    name: NVScoreVariants on real x86-64
+    # The one job with broadinstitute/gatk:4.7.0.0, which is a second image next to the pinned oracle
+    # because that one has no Python. Everything else about this tool is measured under Rosetta at
+    # AVX2, so this is where those measurements get checked: which CPU dispatch the reference took,
+    # how far the port's layers are from it there, and whether the printed scores still agree. The
+    # bit-level lines are printed and asserted nowhere. The printed scores are asserted.
+    if: github.event.pull_request.stack == null || github.event.pull_request.stack.position == github.event.pull_request.stack.size
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: "1.98.0"
+
+      - name: Weights, fixture, and the reference's dump and layers
+        env:
+          IMAGE: broadinstitute/gatk@sha256:7da5cf586e1c463f0c72908f9ac7dec8c29e37912c82d6e7b3c250f27fcb3891
+        run: |
+          mkdir -p /tmp/nv
+          chmod 777 /tmp/nv
+          grep -m1 "model name" /proc/cpuinfo
+          grep -m1 -o -E "avx512f|avx2" /proc/cpuinfo || true
+          run() { docker run --rm --platform linux/amd64 -v "$PWD/tools/nvscorevariants:/harness:ro" -v /tmp/nv:/nv "$IMAGE" "$@"; }
+          run python3 /harness/extract_weights.py /nv
+          run python3 /harness/make_fixture.py /nv/fixture
+          run python3 /harness/NVScoreVariantsDump.py /nv/fixture > /tmp/nv/reference.dump
+          run env OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 ONEDNN_VERBOSE=1 python3 /harness/dump_layers.py reference /nv/fixture/variants.vcf /nv/fixture/reference.fasta - 64 /nv/d1d.bin /nv/d1d.scores | grep -m3 -E "onednn_verbose,(info,cpu,isa|exec,cpu,convolution)" || true
+          run env OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 python3 /harness/dump_layers.py read_tensor /nv/fixture/variants.vcf /nv/fixture/reference.fasta /nv/fixture/reads.bam 64 /nv/d2d.bin /nv/d2d.scores
+
+      - name: nasm, which `gkl-igzip` needs to build ISA-L's assembly
+        run: |
+          sudo apt-get update -qq || echo "apt refresh incomplete; the install below is the gate"
+          sudo apt-get install -o Acquire::Retries=5 -y -qq nasm
+          nasm -v
+
+      - name: The layers against the port, for the record
+        env:
+          NVSCORE_LAYERS_1D: reference /tmp/nv/fixture/variants.vcf /tmp/nv/fixture/reference.fasta - 64 /tmp/nv/d1d.bin /tmp/nv
+          NVSCORE_LAYERS_2D: read_tensor /tmp/nv/fixture/variants.vcf /tmp/nv/fixture/reference.fasta /tmp/nv/fixture/reads.bam 64 /tmp/nv/d2d.bin /tmp/nv
+        run: |
+          NVSCORE_LAYERS="$NVSCORE_LAYERS_1D" cargo test --release -p gatk-tools --test nv_score_variants_layers -- --nocapture
+          NVSCORE_LAYERS="$NVSCORE_LAYERS_2D" cargo test --release -p gatk-tools --test nv_score_variants_layers -- --nocapture
+
+      - name: The printed scores and every VCF against the reference
+        env:
+          NVSCORE_OUTPUT: /tmp/nv/reference.dump /tmp/nv/fixture /tmp/nv
+        run: cargo test --release -p gatk-tools --test nv_score_variants_output -- --nocapture
+
+  spark-threads:
+    name: The Spark tools at one thread and at four are the same bytes
+    needs: oracle-image
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/cache/restore@v4
+        with:
+          path: /tmp/oracle-image.tar
+          key: gatk-rs-oracle-${{ hashFiles('tools/oracle/**') }}
+
+      - name: Load the oracle image
+        # The cache holds 10 GiB for the whole repository, and a pull request that changes
+        # tools/oracle keeps its own 881 MiB entry: when the queue is hours long that entry can be
+        # evicted between the job that built it and this one. The image is then rebuilt here, from
+        # the same pinned inputs, rather than failing the job.
+        run: |
+          if [ -f /tmp/oracle-image.tar ]; then
+            docker load -i /tmp/oracle-image.tar
+          else
+            docker build --platform linux/amd64 -t gatk-rs-oracle:4.7.0.0 tools/oracle
+          fi
+
+      - name: nasm, which is what makes GKL's igzip exact rather than merely valid
+        # As in `argument-coverage`: without it a build cannot write a block-compressed file.
+        run: |
+          sudo apt-get update -qq || echo "apt refresh incomplete; the install below is the gate"
+          sudo apt-get install -o Acquire::Retries=5 -y -qq nasm
+          nasm -v
+
+      - name: Build the port binary, in the shipped profile (as in `argument-coverage`)
+        run: cargo build --profile dist -p gatk-cli
+
+      - name: Every Spark tool's rows, at RAYON_NUM_THREADS 1 and 4
+        # #72: a parallel path has to be proved byte-equal, not concordant. docs/spark-parallel.md.
+        timeout-minutes: 60
+        run: python3 tools/coverage/thread_independence.py --port target/dist/gatk --threads 4
+
+  oracle-with-r:
+    name: "Oracle with R: the plots around their images"
+    if: github.event.pull_request.stack == null || github.event.pull_request.stack.position == github.event.pull_request.stack.size
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Room for the Broad's image
+        # 8.5 GB unpacked, beside a release build of the workspace. The Android SDK is not ours.
+        run: |
+          sudo rm -rf /usr/local/lib/android
+          df -h /
+
+      - name: nasm, R and the packages the rewritten scripts load
+        # The distribution's packages, so that the job does not depend on CRAN and does not spend
+        # its time compiling them. The scripts' own bootstrap would otherwise install them; what it
+        # does when it cannot is checked by the test below. The refresh may fail for the reason the
+        # `test` job gives, and the install is the gate.
+        run: |
+          sudo apt-get update -qq || echo "apt refresh incomplete; the install below is the gate"
+          sudo apt-get install -o Acquire::Retries=5 -y -qq --no-install-recommends nasm r-base-core r-cran-optparse \
+            r-cran-data.table r-cran-ggplot2 r-cran-cowplot r-cran-dplyr
+          Rscript -e 'for (p in c("optparse", "data.table", "ggplot2", "cowplot", "dplyr")) cat(p, as.character(packageVersion(p)), "\n"); cat(R.version.string, capabilities("cairo"), "\n")'
+
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          # Pinned; must match rust-toolchain.toml.
+          toolchain: "1.98.0"
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: The reference with R there to run its scripts
+        # gatk-rs-oracle has no Rscript on purpose, so this suite names the Broad's published image
+        # of the release, pinned by digest in the manifest's `oracle_with_r`. A separate image means
+        # a separate pull, about 2.4 GB, which is why it is not in the `oracle` matrix.
+        timeout-minutes: 30
+        run: |
+          docker pull "$(python3 -c 'import json; print(json.load(open("tools/conformance/manifest.json"))["oracle_with_r"]["image"])')"
+          python3 tools/conformance/run_suite.py --suites r-plots
+
+      - name: The port against what the reference just did
+        # No PNG byte is compared: see tools/conformance/manifest.json. The dump is read directly,
+        # so that this holds from the first run; freezing the candidate below changes nothing here
+        # except that the `test` job's machines without R go on skipping.
+        timeout-minutes: 30
+        env:
+          GATK_RS_REQUIRE_R: "1"
+          GATK_RS_R_PLOTS_DUMP: ${{ github.workspace }}/tools/conformance/pending/r-plots.RPlotsDump.txt
+        run: cargo test --release -p gatk-cli --test r_plots_end_to_end --test interpreter_tools_end_to_end
+
+      - name: Publish what the container produced
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: candidate-goldens-r-plots
+          path: tools/conformance/pending/
+          if-no-files-found: ignore
+
+  inventory:
+    name: Inventory is internally consistent
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check the generated inventory against itself
+        # The inventory is generated, so the risk is not that it is wrong by hand but that it
+        # is stale or partially regenerated. These checks catch both.
+        run: |
+          python3 - <<'PY'
+          import json, re, sys
+          inv = json.load(open('tools/inventory/generated/inventory.json'))
+          fail = []
+
+          counts = inv['counts']
+          tools = inv['tools']
+
+          if len(tools) != counts['tools']:
+              fail.append(f"counts.tools={counts['tools']} but {len(tools)} tool entries")
+          if counts['tools'] != counts.get('cli_reported_tools'):
+              fail.append(f"tools={counts['tools']} != cli_reported_tools="
+                          f"{counts.get('cli_reported_tools')}; the inventory no longer matches "
+                          f"what `gatk --list` reports")
+
+          total_args = sum(len(t['arguments']) for t in tools)
+          if total_args != counts['arguments']:
+              fail.append(f"counts.arguments={counts['arguments']} but {total_args} counted")
+
+          # Every runnable tool must have at least one argument. A zero-argument entry means a
+          # non-tool (a metrics definition class) leaked back into the tool list.
+          empty = [t['name'] for t in tools if not t['arguments']]
+          if empty:
+              fail.append(f"{len(empty)} tools with no arguments, e.g. {empty[:5]}")
+
+          # Names must be invocable: the " (Picard)" display suffix must have been stripped.
+          suffixed = [t['name'] for t in tools if '(' in t['name']]
+          if suffixed:
+              fail.append(f"non-invocable tool names present: {suffixed[:5]}")
+
+          # Branch names must be unique, or two tools would collide on one branch.
+          branches = [t['branch'] for t in tools]
+          dupes = {b for b in branches if branches.count(b) > 1}
+          if dupes:
+              fail.append(f"duplicate branch names: {sorted(dupes)[:5]}")
+
+          for f in fail:
+              print("FAIL:", f)
+          print(f"tools={len(tools)} arguments={total_args} "
+                f"spark={sum(1 for t in tools if t['spark'])} "
+                f"undocumented={sum(1 for t in tools if not t.get('documented', True))}")
+          sys.exit(1 if fail else 0)
+          PY
+
+      - name: Generator runs and is deterministic
+        run: |
+          python3 -c "import ast,sys; ast.parse(open('tools/inventory/generate_inventory.py').read())"
+          python3 -c "import ast,sys; ast.parse(open('tools/inventory/extract_undocumented.py').read())"
+          echo "generators parse"
+
+  dashboard:
+    name: The status dashboard matches its sources
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: docs/STATUS.md is generated, not written
+        # It is generated from the inventory and the vendored port summaries under
+        # tools/dashboard/ports, both of which are committed, so this runs with only this
+        # repository checked out. Refreshing the summaries from the siblings' fetched main is
+        # `--refresh`, and is a deliberate, reviewable commit.
+        run: python3 tools/dashboard/generate.py --check
+
+      - name: docs/VALIDATION.md is generated, not written
+        # What each tool's state rests on, counted from the goldens and measurements committed
+        # here, so a freeze that does not regenerate it fails.
+        run: python3 tools/reports/generate.py --check
+
+  coverage:
+    name: Covering arrays cover what they claim
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: The arrays are verified, not asserted
+        # --verify enumerates every t-way tuple of the domain and checks the array covers it, so a
+        # regression in the generator fails here rather than producing an array that looks covered.
+        # One small tool, one large one, and t=3 on the large one, which is the shape the plan
+        # commits to on the critical path.
+        run: |
+          python3 tools/coverage/covering.py --tool CollectQualityYieldMetrics --t 2 --verify
+          python3 tools/coverage/covering.py --tool HaplotypeCaller --t 2 --verify
+          python3 tools/coverage/covering.py --tool HaplotypeCaller --t 3 --verify
+          python3 tools/coverage/covering.py --tool HaplotypeCaller --t 2 --numeric-policy perturb --verify
+
+      - name: Constraints actually forbid something
+        # A constraint that quietly does nothing is indistinguishable from one that works, and the
+        # failure mode is silent: the array still verifies, and every row it produces is rejected
+        # by the reference at run time (picard-rs decision 0009). So CI asserts that the forbidden
+        # count is non-zero and that the array still covers every permitted tuple.
+        run: |
+          python3 tools/coverage/covering.py --tool CollectQualityYieldMetrics --t 2 \
+            --fixtures tools/coverage/constraints.example.json --verify | tee /tmp/c.txt
+          grep -q "missing=0" /tmp/c.txt || { echo "constrained array does not cover its space"; exit 1; }
+          grep -qE "forbidden by constraints=[1-9]" /tmp/c.txt || {
+            echo "the constraint forbade nothing; it is not being applied"
+            exit 1
+          }
+
+      - name: The generator is deterministic
+        # The arrays are meant to be regenerated and diffed. Two runs that disagree would make
+        # every diff meaningless, and IPOG has enough tie-breaks for that to happen by accident.
+        run: |
+          python3 tools/coverage/covering.py --tool HaplotypeCaller --t 2 --json /tmp/a.json >/dev/null
+          python3 tools/coverage/covering.py --tool HaplotypeCaller --t 2 --json /tmp/b.json >/dev/null
+          cmp /tmp/a.json /tmp/b.json && echo "identical across runs"
+
+      - name: The measured sizing still matches the document
+        # docs/what-pairwise-coverage-costs.md states these numbers. If the inventory changes, the
+        # document is stale, and a stale number in a sizing document is how a plan drifts.
+        run: |
+          python3 tools/coverage/covering.py --all --t 2 | tee /tmp/all.txt
+          grep -q "oracle runs=19189" /tmp/all.txt || {
+            echo "pairwise sizing changed; update docs/what-pairwise-coverage-costs.md"
+            exit 1
+          }
