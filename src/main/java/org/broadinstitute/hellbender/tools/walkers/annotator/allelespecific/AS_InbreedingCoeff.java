@@ -81,7 +81,6 @@ public final class AS_InbreedingCoeff implements InfoFieldAnnotation, AS_Standar
     }
 
     private double calculateIC(final VariantContext vc, final Allele altAllele, final HeterozygosityCalculator heterozygosityUtils) {
-        final int AN = vc.getCalledChrCount();
         final double altAF;
 
         final double hetCount = heterozygosityUtils.getHetCount(altAllele);
@@ -99,7 +98,7 @@ public final class AS_InbreedingCoeff implements InfoFieldAnnotation, AS_Standar
             //compare number of hets for this allele (and any other second allele) with the expectation based on AFs
             //derive the altAF from the likelihoods to account for any accumulation of fractional counts from non-primary likelihoods,
             //e.g. for a GQ10 variant, the probability of the call will be ~0.9 and the second best call will be ~0.1 so adding up those 0.1s for het counts can dramatically change the AF compared with integer counts
-            altAF = heterozygosityUtils.getAlleleCount(altAllele)/ (double) AN;
+            altAF = heterozygosityUtils.getAlleleCount(altAllele) / (2.0 * heterozygosityUtils.getSampleCount());
             F = 1.0 - (hetCount / (2.0 * (1 - altAF) * altAF * (double) heterozygosityUtils.getSampleCount())); // inbreeding coefficient
         }
 
