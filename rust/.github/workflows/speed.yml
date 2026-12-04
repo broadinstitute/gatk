@@ -1,0 +1,159 @@
+name: Speed
+
+# Milestone S (#107): what the port costs against the reference, on the rows it is proven
+# byte-identical on. Kept out of ci.yml on purpose: it decides nothing about correctness, it is
+# slow, and a timing taken while thirty other jobs share the runner pool is a timing of the pool.
+# It runs when the harness itself changes, on main, and by hand.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "tools/speed/**"
+      - ".github/workflows/speed.yml"
+  pull_request:
+    paths:
+      - "tools/speed/**"
+      - ".github/workflows/speed.yml"
+  workflow_dispatch:
+
+# A new push to a PR cancels its older run. On main a running run finishes, and only the newest queued one waits.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  oracle-image:
+    name: The pinned oracle image
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - id: cache
+        uses: actions/cache@v6
+        with:
+          path: /tmp/oracle-image.tar
+          key: gatk-rs-oracle-${{ hashFiles('tools/oracle/**') }}
+
+      - name: Build the oracle image
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          docker build --platform linux/amd64 -t gatk-rs-oracle:4.7.0.0 tools/oracle
+          docker save gatk-rs-oracle:4.7.0.0 -o /tmp/oracle-image.tar
+
+  measure:
+    name: "measure ${{ matrix.shard }}/8"
+    needs: oracle-image
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5, 6, 7]
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/cache/restore@v6
+        with:
+          path: /tmp/oracle-image.tar
+          key: gatk-rs-oracle-${{ hashFiles('tools/oracle/**') }}
+          fail-on-cache-miss: true
+
+      - run: docker load -i /tmp/oracle-image.tar
+
+      - name: nasm, which is what makes GKL's igzip exact rather than merely valid
+        run: |
+          sudo apt-get update -qq || echo "apt refresh incomplete; the install below is the gate"
+          sudo apt-get install -o Acquire::Retries=5 -y -qq nasm
+          nasm -v
+
+      - name: h5py, which the row probe needs to compare an HDF5 output
+        run: sudo apt-get install -o Acquire::Retries=5 -y -qq python3-h5py
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Build the port binary
+        run: cargo build --profile dist -p gatk-cli
+
+      - name: Record the host CPU
+        run: grep -m1 'model name' /proc/cpuinfo; nproc
+
+      - name: Measure this shard
+        # Tools run one at a time: two timings side by side on one runner measure each other.
+        run: |
+          python3 tools/speed/bench.py --port target/dist/gatk \
+            --shard ${{ matrix.shard }}/8 --out /tmp/speed-${{ matrix.shard }}.json
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: speed-shard-${{ matrix.shard }}
+          path: /tmp/speed-${{ matrix.shard }}.json
+
+  merge:
+    name: One measurement
+    needs: measure
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: speed-shard-*
+          path: /tmp/shards
+          merge-multiple: true
+
+      - name: Merge the shards
+        run: |
+          python3 tools/speed/bench.py --merge /tmp/shards/speed-*.json --out /tmp/speed.json \
+            | tee /tmp/speed.txt
+          { echo '```'; cat /tmp/speed.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: speed
+          path: |
+            /tmp/speed.json
+            /tmp/speed.txt
+
+  filter-mutect-calls-scale:
+    # One tool at a size where JVM start-up does not dominate, on each architecture natively: the
+    # shards above run inside the amd64 oracle image, which on an arm64 host is emulation.
+    name: "FilterMutectCalls at scale, ${{ matrix.runner }}${{ matrix.baseline && ', baseline x86-64' || '' }}"
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-latest, ubuntu-24.04-arm]
+        baseline: [""]
+        include:
+          # glibc's AVX2/FMA/AVX-512 variants masked: what a baseline x86-64 CPU would run.
+          - runner: ubuntu-latest
+            baseline: glibc.cpu.hwcaps=-AVX2,-FMA,-AVX512F,-AVX2_Usable,-FMA_Usable,-AVX512F_Usable
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Build the port binary
+        run: cargo build --release -p gatk-cli
+
+      - name: GATK 4.7.0.0, checksummed as tools/oracle/Dockerfile does
+        run: |
+          curl -fsSL -o /tmp/gatk.zip \
+            https://github.com/broadinstitute/gatk/releases/download/4.7.0.0/gatk-4.7.0.0.zip
+          echo "d093d2693b1626361a413ca59d6d4a0bf968717f280a8fd9ce060b25eb2ed1db  /tmp/gatk.zip" \
+            | sha256sum -c -
+          unzip -q /tmp/gatk.zip -d /tmp
+
+      - name: Record the host CPU
+        run: lscpu | grep -E '^(Architecture|Model name|Flags)' | cut -c1-400; nproc
+
+      - name: Time both sides natively
+        shell: bash
+        run: |
+          docker run --rm -e GLIBC_TUNABLES="${{ matrix.baseline }}" \
+            -v "$PWD":/repo:ro -v "$PWD/target/release":/b:ro -v /tmp/gatk-4.7.0.0:/jar:ro \
+            eclipse-temurin:17-jdk bash -c '
+              (apt-get update -qq && apt-get install -o Acquire::Retries=5 -y -qq python3) >/dev/null
+              python3 /repo/tools/speed/fmc_scale.py /b/gatk /jar/gatk-package-4.7.0.0-local.jar 5' \
+            | tee /tmp/fmc.md
+          cat /tmp/fmc.md >> "$GITHUB_STEP_SUMMARY"

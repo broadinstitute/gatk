@@ -1,0 +1,2314 @@
+{
+  "suites": [
+    {
+      "id": "metrics",
+      "status": "oracle-backed",
+      "tools": [
+        "CollectQualityYieldMetrics",
+        "CollectInsertSizeMetrics",
+        "MeanQualityByCycle",
+        "CollectBaseDistributionByCycle",
+        "CollectAlignmentSummaryMetrics"
+      ],
+      "cases": 4
+    },
+    {
+      "id": "rnaseq",
+      "status": "oracle-backed",
+      "tools": [
+        "CollectRnaSeqMetrics"
+      ],
+      "cases": 1
+    },
+    {
+      "id": "snvq",
+      "status": "oracle-backed",
+      "tools": [
+        "CollectQualityYieldMetricsSNVQ"
+      ],
+      "cases": 1
+    },
+    {
+      "id": "samtofastq",
+      "status": "oracle-backed",
+      "tools": [
+        "SamToFastq"
+      ],
+      "cases": 1
+    },
+    {
+      "id": "fastqtosam",
+      "status": "oracle-backed",
+      "tools": [
+        "FastqToSam"
+      ],
+      "cases": 1
+    },
+    {
+      "id": "sortsam",
+      "status": "oracle-backed",
+      "tools": [
+        "SortSam"
+      ],
+      "cases": 1
+    },
+    {
+      "id": "addreplacerg",
+      "status": "oracle-backed",
+      "tools": [
+        "AddOrReplaceReadGroups"
+      ],
+      "cases": 1
+    },
+    {
+      "id": "cleansam",
+      "status": "oracle-backed",
+      "tools": [
+        "CleanSam"
+      ],
+      "cases": 1
+    },
+    {
+      "id": "fixmate",
+      "status": "oracle-backed",
+      "tools": [
+        "FixMateInformation"
+      ],
+      "cases": 1
+    },
+    {
+      "id": "addoatag",
+      "status": "oracle-backed",
+      "tools": [
+        "AddOATag"
+      ],
+      "cases": 1
+    },
+    {
+      "id": "reordersam",
+      "status": "oracle-backed",
+      "tools": [
+        "ReorderSam"
+      ],
+      "cases": 1
+    },
+    {
+      "id": "replacesamheader",
+      "status": "oracle-backed",
+      "tools": [
+        "ReplaceSamHeader"
+      ],
+      "cases": 1
+    },
+    {
+      "id": "replacesamheader-damaged",
+      "status": "oracle-backed",
+      "tools": [
+        "ReplaceSamHeader"
+      ],
+      "cases": 1
+    },
+    {
+      "id": "revertsam",
+      "status": "oracle-backed",
+      "tools": [
+        "RevertSam"
+      ],
+      "cases": 1
+    },
+    {
+      "id": "revertorigmatecigar",
+      "status": "oracle-backed",
+      "tools": [
+        "RevertOriginalBaseQualitiesAndAddMateCigar"
+      ],
+      "cases": 1
+    },
+    {
+      "id": "viewsam",
+      "status": "oracle-backed",
+      "tools": [
+        "ViewSam"
+      ],
+      "cases": 1
+    },
+    {
+      "id": "rgchecksum",
+      "status": "oracle-backed",
+      "tools": [
+        "CalculateReadGroupChecksum"
+      ],
+      "cases": 1
+    },
+    {
+      "id": "downsamplesam",
+      "status": "oracle-backed",
+      "tools": [
+        "DownsampleSam"
+      ],
+      "cases": 1
+    },
+    {
+      "id": "filtersamreads",
+      "status": "oracle-backed",
+      "tools": [
+        "FilterSamReads"
+      ],
+      "cases": 1
+    },
+    {
+      "id": "createdict",
+      "status": "oracle-backed",
+      "tools": [
+        "CreateSequenceDictionary"
+      ],
+      "cases": 1
+    },
+    {
+      "id": "samformatconverter",
+      "status": "oracle-backed",
+      "tools": [
+        "SamFormatConverter"
+      ],
+      "cases": 2
+    },
+    {
+      "id": "sortsam-bam",
+      "status": "oracle-backed",
+      "tools": [
+        "SortSam"
+      ],
+      "cases": 1
+    },
+    {
+      "id": "sortsam-spill",
+      "status": "oracle-backed",
+      "tools": [
+        "SortSam"
+      ],
+      "cases": 1
+    },
+    {
+      "id": "setnmmduq",
+      "status": "oracle-backed",
+      "tools": [
+        "SetNmMdAndUqTags"
+      ],
+      "cases": 1
+    },
+    {
+      "id": "addoatag-bam",
+      "status": "oracle-backed",
+      "tools": [
+        "AddOATag"
+      ],
+      "cases": 1
+    },
+    {
+      "id": "validatesam",
+      "status": "oracle-backed",
+      "tools": [
+        "ValidateSamFile"
+      ],
+      "cases": 6
+    },
+    {
+      "id": "comparesams",
+      "status": "oracle-backed",
+      "tools": [
+        "CompareSAMs"
+      ],
+      "cases": 4
+    },
+    {
+      "id": "split",
+      "status": "oracle-backed",
+      "tools": [
+        "SplitSamByNumberOfReads",
+        "SplitSamByLibrary"
+      ],
+      "cases": 2
+    },
+    {
+      "id": "bamindexstats",
+      "status": "oracle-backed",
+      "tools": [
+        "BamIndexStats"
+      ],
+      "cases": 1
+    },
+    {
+      "id": "merge",
+      "status": "oracle-backed",
+      "tools": [
+        "MergeSamFiles"
+      ],
+      "cases": 1
+    },
+    {
+      "id": "rejections",
+      "status": "oracle-backed",
+      "tools": [
+        "CollectQualityYieldMetrics",
+        "CollectAlignmentSummaryMetrics"
+      ],
+      "cases": 1
+    },
+    {
+      "id": "commandline-declarations",
+      "status": "oracle-backed",
+      "tools": [],
+      "cases": 1
+    },
+    {
+      "id": "commandline",
+      "status": "oracle-backed",
+      "tools": [],
+      "cases": 1
+    },
+    {
+      "id": "qualityscoredistribution",
+      "status": "oracle-backed",
+      "tools": [
+        "QualityScoreDistribution"
+      ],
+      "cases": 1
+    },
+    {
+      "id": "gcbias",
+      "status": "oracle-backed",
+      "tools": [
+        "CollectGcBiasMetrics"
+      ],
+      "cases": 1
+    },
+    {
+      "id": "accumulatequalityyield",
+      "status": "oracle-backed",
+      "tools": [
+        "AccumulateQualityYieldMetrics"
+      ],
+      "cases": 1
+    },
+    {
+      "id": "bedtointervallist",
+      "status": "oracle-backed",
+      "tools": [
+        "BedToIntervalList"
+      ],
+      "cases": 1
+    },
+    {
+      "id": "intervallisttobed",
+      "status": "oracle-backed",
+      "tools": [
+        "IntervalListToBed"
+      ],
+      "cases": 1
+    },
+    {
+      "id": "intervallisttools",
+      "status": "oracle-backed",
+      "tools": [
+        "IntervalListTools"
+      ],
+      "cases": 3
+    },
+    {
+      "id": "intervallisttoolspadbreak",
+      "status": "oracle-backed",
+      "tools": [
+        "IntervalListTools"
+      ],
+      "cases": 1
+    },
+    {
+      "id": "liftoverintervallist",
+      "status": "oracle-backed",
+      "tools": [
+        "LiftOverIntervalList"
+      ],
+      "cases": 1
+    },
+    {
+      "id": "extractsequences",
+      "status": "oracle-backed",
+      "tools": [
+        "ExtractSequences"
+      ],
+      "cases": 1
+    },
+    {
+      "id": "scatterintervalsbyns",
+      "status": "oracle-backed",
+      "tools": [
+        "ScatterIntervalsByNs"
+      ],
+      "cases": 1
+    },
+    {
+      "id": "nonnfastasize",
+      "status": "oracle-backed",
+      "tools": [
+        "NonNFastaSize"
+      ],
+      "cases": 1
+    },
+    {
+      "id": "normalizefasta",
+      "status": "oracle-backed",
+      "tools": [
+        "NormalizeFasta"
+      ],
+      "cases": 1
+    },
+    {
+      "id": "samtofastqwithtags",
+      "status": "oracle-backed",
+      "tools": [
+        "SamToFastqWithTags"
+      ],
+      "cases": 1
+    },
+    {
+      "id": "mergebamalignment",
+      "status": "oracle-backed",
+      "tools": [
+        "MergeBamAlignment"
+      ],
+      "cases": 1
+    },
+    {
+      "id": "mergebamalignment-full",
+      "status": "oracle-backed",
+      "tools": [
+        "MergeBamAlignment"
+      ],
+      "cases": 1
+    },
+    {
+      "id": "mergebamalignment-header",
+      "status": "oracle-backed",
+      "tools": [
+        "MergeBamAlignment"
+      ],
+      "cases": 1
+    },
+    {
+      "id": "mergebamalignment-pair",
+      "status": "oracle-backed",
+      "tools": [
+        "MergeBamAlignment"
+      ],
+      "cases": 1
+    },
+    {
+      "id": "mergebamalignment-clip",
+      "status": "oracle-backed",
+      "tools": [
+        "MergeBamAlignment"
+      ],
+      "cases": 1
+    },
+    {
+      "id": "mergebamalignment-hits",
+      "status": "oracle-backed",
+      "tools": [
+        "MergeBamAlignment"
+      ],
+      "cases": 1
+    },
+    {
+      "id": "jumpinglibrary",
+      "status": "oracle-backed",
+      "tools": [
+        "CollectJumpingLibraryMetrics"
+      ],
+      "cases": 1
+    },
+    {
+      "id": "comparemetrics",
+      "status": "oracle-backed",
+      "tools": [
+        "CompareMetrics"
+      ],
+      "cases": 1
+    },
+    {
+      "id": "sortgff",
+      "status": "oracle-backed",
+      "tools": [
+        "SortGff"
+      ],
+      "cases": 1
+    },
+    {
+      "id": "checkdupmarking",
+      "status": "oracle-backed",
+      "tools": [
+        "CheckDuplicateMarking"
+      ],
+      "cases": 1
+    },
+    {
+      "id": "qualityyieldflow",
+      "status": "oracle-backed",
+      "tools": [
+        "CollectQualityYieldMetricsFlow"
+      ],
+      "cases": 1
+    },
+    {
+      "id": "vcfsamplenamemap",
+      "status": "oracle-backed",
+      "tools": [
+        "MakeVcfSampleNameMap"
+      ],
+      "cases": 1
+    },
+    {
+      "id": "haplotypedbtovcf",
+      "status": "oracle-backed",
+      "tools": [
+        "ConvertHaplotypeDatabaseToVcf"
+      ],
+      "cases": 1
+    },
+    {
+      "id": "liftoverhaplotypemap",
+      "status": "oracle-backed",
+      "tools": [
+        "LiftOverHaplotypeMap"
+      ],
+      "cases": 1
+    },
+    {
+      "id": "positiondownsample",
+      "status": "oracle-backed",
+      "tools": [
+        "PositionBasedDownsampleSam"
+      ],
+      "cases": 1
+    },
+    {
+      "id": "duplicatemetrics",
+      "status": "oracle-backed",
+      "tools": [
+        "CollectDuplicateMetrics"
+      ],
+      "cases": 1
+    },
+    {
+      "id": "verifyidintensity",
+      "status": "oracle-backed",
+      "tools": [
+        "CreateVerifyIDIntensityContaminationMetricsFile"
+      ],
+      "cases": 1
+    },
+    {
+      "id": "bafregress",
+      "status": "oracle-backed",
+      "tools": [
+        "CreateBafRegressMetricsFile"
+      ],
+      "cases": 1
+    },
+    {
+      "id": "wgsmetrics",
+      "status": "oracle-backed",
+      "tools": [
+        "CollectWgsMetrics"
+      ],
+      "cases": 1
+    },
+    {
+      "id": "rawwgsmetrics",
+      "status": "oracle-backed",
+      "tools": [
+        "CollectRawWgsMetrics"
+      ],
+      "cases": 1
+    },
+    {
+      "id": "umiprevalence",
+      "status": "oracle-backed",
+      "tools": [
+        "CollectUmiPrevalenceMetrics"
+      ],
+      "cases": 1
+    },
+    {
+      "id": "artifacttooxog",
+      "status": "oracle-backed",
+      "tools": [
+        "ConvertSequencingArtifactToOxoG"
+      ],
+      "cases": 1
+    },
+    {
+      "id": "clustercrosscheck",
+      "status": "oracle-backed",
+      "tools": [
+        "ClusterCrosscheckMetrics"
+      ],
+      "cases": 1
+    },
+    {
+      "id": "extractfingerprint",
+      "status": "oracle-backed",
+      "tools": [
+        "ExtractFingerprint"
+      ],
+      "cases": 1
+    },
+    {
+      "id": "identifycontaminant",
+      "status": "oracle-backed",
+      "tools": [
+        "IdentifyContaminant"
+      ],
+      "cases": 1
+    },
+    {
+      "id": "mergepedintovcf",
+      "status": "oracle-backed",
+      "tools": [
+        "MergePedIntoVcf"
+      ],
+      "cases": 1
+    },
+    {
+      "id": "accumulatevcm",
+      "status": "oracle-backed",
+      "tools": [
+        "AccumulateVariantCallingMetrics"
+      ],
+      "cases": 1
+    },
+    {
+      "id": "variantcallingmetrics",
+      "status": "oracle-backed",
+      "tools": [
+        "CollectVariantCallingMetrics"
+      ],
+      "cases": 1
+    },
+    {
+      "id": "variantcallingmetrics-edge",
+      "status": "oracle-backed",
+      "tools": [
+        "CollectVariantCallingMetrics"
+      ],
+      "cases": 1
+    },
+    {
+      "id": "nonzerowgs",
+      "status": "oracle-backed",
+      "tools": [
+        "CollectWgsMetricsWithNonZeroCoverage"
+      ],
+      "cases": 1
+    },
+    {
+      "id": "oxog",
+      "status": "oracle-backed",
+      "tools": [
+        "CollectOxoGMetrics"
+      ],
+      "cases": 1
+    },
+    {
+      "id": "artifactmetrics",
+      "status": "oracle-backed",
+      "tools": [
+        "CollectSequencingArtifactMetrics"
+      ],
+      "cases": 1
+    },
+    {
+      "id": "hsmetrics",
+      "status": "oracle-backed",
+      "tools": [
+        "CollectHsMetrics"
+      ],
+      "cases": 1
+    },
+    {
+      "id": "pcrmetrics",
+      "status": "oracle-backed",
+      "tools": [
+        "CollectTargetedPcrMetrics"
+      ],
+      "cases": 1
+    },
+    {
+      "id": "libcomplexity",
+      "status": "oracle-backed",
+      "tools": [
+        "EstimateLibraryComplexity"
+      ],
+      "cases": 1
+    },
+    {
+      "id": "genotypeconcordance",
+      "status": "oracle-backed",
+      "tools": [
+        "GenotypeConcordance"
+      ],
+      "cases": 1
+    },
+    {
+      "id": "multiplemetrics",
+      "status": "oracle-backed",
+      "tools": [
+        "CollectMultipleMetrics"
+      ],
+      "cases": 1
+    },
+    {
+      "id": "rrbsmetrics",
+      "status": "oracle-backed",
+      "tools": [
+        "CollectRrbsMetrics"
+      ],
+      "cases": 1
+    },
+    {
+      "id": "replicatemetrics",
+      "status": "oracle-backed",
+      "tools": [
+        "CollectIndependentReplicateMetrics"
+      ],
+      "cases": 1
+    },
+    {
+      "id": "arraysmetrics",
+      "status": "oracle-backed",
+      "tools": [
+        "CollectArraysVariantCallingMetrics"
+      ],
+      "cases": 1
+    },
+    {
+      "id": "combinearrays",
+      "status": "oracle-backed",
+      "tools": [
+        "CombineGenotypingArrayVcfs"
+      ],
+      "cases": 1
+    },
+    {
+      "id": "bamtobfq",
+      "status": "oracle-backed",
+      "tools": [
+        "BamToBfq"
+      ],
+      "cases": 1
+    },
+    {
+      "id": "vcftoadpc",
+      "status": "oracle-backed",
+      "tools": [
+        "VcfToAdpc"
+      ],
+      "cases": 1
+    },
+    {
+      "id": "markadapters",
+      "status": "oracle-backed",
+      "tools": [
+        "MarkIlluminaAdapters"
+      ],
+      "cases": 1
+    },
+    {
+      "id": "checkfingerprint",
+      "status": "oracle-backed",
+      "tools": [
+        "CheckFingerprint"
+      ],
+      "cases": 1
+    },
+    {
+      "id": "markduplicates",
+      "status": "oracle-backed",
+      "tools": [
+        "MarkDuplicates"
+      ],
+      "cases": 1
+    },
+    {
+      "id": "markduplicates-noreadgroup",
+      "status": "golden-pending",
+      "tools": [
+        "MarkDuplicates",
+        "MarkDuplicatesWithMateCigar",
+        "SimpleMarkDuplicatesWithMateCigar"
+      ],
+      "cases": 1
+    },
+    {
+      "id": "matecigarduplicates",
+      "status": "oracle-backed",
+      "tools": [
+        "MarkDuplicatesWithMateCigar",
+        "SimpleMarkDuplicatesWithMateCigar"
+      ],
+      "cases": 1
+    },
+    {
+      "id": "umiduplicates",
+      "status": "oracle-backed",
+      "tools": [
+        "UmiAwareMarkDuplicatesWithMateCigar"
+      ],
+      "cases": 1
+    },
+    {
+      "id": "umiduplicates-noreadgroup",
+      "status": "oracle-backed",
+      "tools": [
+        "UmiAwareMarkDuplicatesWithMateCigar"
+      ],
+      "cases": 1
+    },
+    {
+      "id": "crosscheckfingerprints",
+      "status": "oracle-backed",
+      "tools": [
+        "CrosscheckFingerprints"
+      ],
+      "cases": 1
+    },
+    {
+      "id": "fingerprintmetrics",
+      "status": "oracle-backed",
+      "tools": [
+        "CalculateFingerprintMetrics",
+        "CrosscheckReadGroupFingerprints"
+      ],
+      "cases": 1
+    },
+    {
+      "id": "samerrormetrics",
+      "status": "oracle-backed",
+      "tools": [
+        "CollectSamErrorMetrics"
+      ],
+      "cases": 1
+    },
+    {
+      "id": "checkilluminadirectory",
+      "status": "oracle-backed",
+      "tools": [
+        "CheckIlluminaDirectory"
+      ],
+      "cases": 1
+    },
+    {
+      "id": "illuminalanemetrics",
+      "status": "oracle-backed",
+      "tools": [
+        "CollectIlluminaLaneMetrics"
+      ],
+      "cases": 1
+    },
+    {
+      "id": "extractilluminabarcodes",
+      "status": "oracle-backed",
+      "tools": [
+        "ExtractIlluminaBarcodes"
+      ],
+      "cases": 1
+    },
+    {
+      "id": "basecallstofastq",
+      "status": "oracle-backed",
+      "tools": [
+        "IlluminaBasecallsToFastq"
+      ],
+      "cases": 1
+    },
+    {
+      "id": "basecallingmetrics",
+      "status": "oracle-backed",
+      "tools": [
+        "CollectIlluminaBasecallingMetrics"
+      ],
+      "cases": 1
+    },
+    {
+      "id": "basecallstosam",
+      "status": "oracle-backed",
+      "tools": [
+        "IlluminaBasecallsToSam"
+      ],
+      "cases": 1
+    },
+    {
+      "id": "pffailmetrics",
+      "status": "oracle-backed",
+      "tools": [
+        "CollectHiSeqXPfFailMetrics"
+      ],
+      "cases": 1
+    },
+    {
+      "id": "fifobuffer",
+      "status": "oracle-backed",
+      "tools": [
+        "FifoBuffer"
+      ],
+      "cases": 1
+    },
+    {
+      "id": "liftovervcf",
+      "status": "oracle-backed",
+      "tools": [
+        "LiftoverVcf"
+      ],
+      "cases": 1
+    },
+    {
+      "id": "vcfgz",
+      "status": "oracle-backed",
+      "tools": [
+        "SortVcf",
+        "MakeSitesOnlyVcf",
+        "RenameSampleInVcf",
+        "UpdateVcfSequenceDictionary",
+        "FilterVcf",
+        "FixVcfHeader",
+        "MergeVcfs",
+        "SplitVcfs",
+        "LiftoverVcf",
+        "VcfFormatConverter",
+        "GatherVcfs"
+      ],
+      "cases": 1
+    },
+    {
+      "id": "mendelianviolations",
+      "status": "oracle-backed",
+      "tools": [
+        "FindMendelianViolations"
+      ],
+      "cases": 1
+    },
+    {
+      "id": "baitdesigner",
+      "status": "oracle-backed",
+      "tools": [
+        "BaitDesigner"
+      ],
+      "cases": 1
+    },
+    {
+      "id": "bpmtocsv",
+      "status": "oracle-backed",
+      "tools": [
+        "BpmToNormalizationManifestCsv"
+      ],
+      "cases": 1
+    },
+    {
+      "id": "comparegtc",
+      "status": "oracle-backed",
+      "tools": [
+        "CompareGtcFiles"
+      ],
+      "cases": 1
+    },
+    {
+      "id": "gtctovcf",
+      "status": "oracle-backed",
+      "tools": [
+        "GtcToVcf"
+      ],
+      "cases": 1
+    },
+    {
+      "id": "createextendedmanifest",
+      "status": "oracle-backed",
+      "tools": [
+        "CreateExtendedIlluminaManifest"
+      ],
+      "cases": 1
+    },
+    {
+      "id": "headerlines",
+      "status": "oracle-backed",
+      "tools": [
+        "AccumulateVariantCallingMetrics",
+        "CalculateFingerprintMetrics",
+        "CheckFingerprint",
+        "ClusterCrosscheckMetrics",
+        "CollectAlignmentSummaryMetrics",
+        "CollectArraysVariantCallingMetrics",
+        "CollectBaseDistributionByCycle",
+        "CollectDuplicateMetrics",
+        "CollectGcBiasMetrics",
+        "CollectHiSeqXPfFailMetrics",
+        "CollectIlluminaBasecallingMetrics",
+        "CollectIlluminaLaneMetrics",
+        "CollectIndependentReplicateMetrics",
+        "CollectInsertSizeMetrics",
+        "CollectJumpingLibraryMetrics",
+        "CollectMultipleMetrics",
+        "CollectOxoGMetrics",
+        "CollectQualityYieldMetrics",
+        "CollectQualityYieldMetricsFlow",
+        "CollectQualityYieldMetricsSNVQ",
+        "CollectRnaSeqMetrics",
+        "CollectRrbsMetrics",
+        "CollectSamErrorMetrics",
+        "CollectSequencingArtifactMetrics",
+        "CollectHsMetrics",
+        "CollectTargetedPcrMetrics",
+        "CollectUmiPrevalenceMetrics",
+        "CollectVariantCallingMetrics",
+        "CollectWgsMetrics",
+        "CollectRawWgsMetrics",
+        "CollectWgsMetricsWithNonZeroCoverage",
+        "CompareMetrics",
+        "CompareSAMs",
+        "ConvertSequencingArtifactToOxoG",
+        "CreateBafRegressMetricsFile",
+        "CreateVerifyIDIntensityContaminationMetricsFile",
+        "CrosscheckFingerprints",
+        "CrosscheckReadGroupFingerprints",
+        "DownsampleSam",
+        "EstimateLibraryComplexity",
+        "ExtractIlluminaBarcodes",
+        "IlluminaBasecallsToFastq",
+        "IlluminaBasecallsToSam",
+        "FindMendelianViolations",
+        "GenotypeConcordance",
+        "MarkDuplicates",
+        "MarkDuplicatesWithMateCigar",
+        "SimpleMarkDuplicatesWithMateCigar",
+        "UmiAwareMarkDuplicatesWithMateCigar",
+        "MarkIlluminaAdapters",
+        "MeanQualityByCycle",
+        "QualityScoreDistribution",
+        "PositionBasedDownsampleSam",
+        "IntervalListTools"
+      ],
+      "cases": 1
+    },
+    {
+      "id": "bcf",
+      "status": "oracle-backed",
+      "tools": [
+        "VcfFormatConverter",
+        "SortVcf",
+        "MergeVcfs",
+        "MakeSitesOnlyVcf"
+      ],
+      "cases": 1
+    },
+    {
+      "id": "bcf-partial",
+      "status": "oracle-backed",
+      "tools": [
+        "VcfFormatConverter"
+      ],
+      "cases": 1
+    },
+    {
+      "id": "cram-io",
+      "status": "golden-pending",
+      "tools": [
+        "SamFormatConverter",
+        "SortSam",
+        "CollectAlignmentSummaryMetrics",
+        "SplitSamByNumberOfReads"
+      ],
+      "cases": 1
+    },
+    {
+      "id": "strict-validation",
+      "status": "golden-pending",
+      "tools": [
+        "CollectQualityYieldMetrics",
+        "SortSam",
+        "MarkDuplicates",
+        "CleanSam"
+      ],
+      "cases": 1
+    },
+    {
+      "id": "inputshapes",
+      "status": "oracle-backed",
+      "tools": [
+        "CleanSam",
+        "CollectSamErrorMetrics",
+        "RevertOriginalBaseQualitiesAndAddMateCigar"
+      ],
+      "cases": 1
+    },
+    {
+      "id": "nonbamshapes",
+      "status": "oracle-backed",
+      "tools": [
+        "BaitDesigner",
+        "CheckFingerprint",
+        "CollectIndependentReplicateMetrics",
+        "CollectVariantCallingMetrics",
+        "CombineGenotypingArrayVcfs",
+        "ConvertHaplotypeDatabaseToVcf",
+        "CreateExtendedIlluminaManifest",
+        "CreateSequenceDictionary",
+        "ExtractFingerprint",
+        "ExtractIlluminaBarcodes",
+        "GtcToVcf",
+        "IdentifyContaminant",
+        "LiftoverVcf",
+        "SortVcf"
+      ],
+      "cases": 1
+    },
+    {
+      "id": "filterandmerge",
+      "status": "golden-pending",
+      "tools": [
+        "FilterSamReads",
+        "MergeBamAlignment"
+      ],
+      "cases": 1
+    },
+    {
+      "id": "rawrecords",
+      "status": "golden-pending",
+      "tools": [
+        "SortSam",
+        "MarkDuplicates",
+        "MergeSamFiles",
+        "SamFormatConverter",
+        "CleanSam",
+        "ReorderSam",
+        "DownsampleSam",
+        "FixMateInformation",
+        "AddOrReplaceReadGroups",
+        "SplitSamByLibrary",
+        "SplitSamByNumberOfReads"
+      ],
+      "cases": 1
+    }
+  ],
+  "source": "picard-rs origin/main",
+  "commit": "7d740c8f25d4dca9e968e01df2769f2c6edd5954",
+  "coverage": {
+    "AccumulateQualityYieldMetrics": {
+      "rows": 6,
+      "accepted": 6,
+      "rejected": 0,
+      "distinct_outputs": 2,
+      "distinct_rejections": 0,
+      "matched": 6,
+      "t": 2,
+      "share": 1.0
+    },
+    "AccumulateVariantCallingMetrics": {
+      "rows": 15,
+      "accepted": 12,
+      "rejected": 3,
+      "distinct_outputs": 4,
+      "distinct_rejections": 1,
+      "matched": 15,
+      "t": 2,
+      "share": 1.0
+    },
+    "AddCommentsToBam": {
+      "rows": 13,
+      "accepted": 10,
+      "rejected": 3,
+      "distinct_outputs": 6,
+      "distinct_rejections": 1,
+      "matched": 13,
+      "t": 2,
+      "share": 1.0
+    },
+    "AddOATag": {
+      "rows": 9,
+      "accepted": 9,
+      "rejected": 0,
+      "distinct_outputs": 4,
+      "distinct_rejections": 0,
+      "matched": 9,
+      "t": 2,
+      "share": 1.0
+    },
+    "AddOrReplaceReadGroups": {
+      "rows": 21,
+      "accepted": 13,
+      "rejected": 8,
+      "distinct_outputs": 13,
+      "distinct_rejections": 5,
+      "matched": 21,
+      "t": 2,
+      "share": 1.0
+    },
+    "BaitDesigner": {
+      "rows": 18,
+      "accepted": 14,
+      "rejected": 4,
+      "distinct_outputs": 14,
+      "distinct_rejections": 1,
+      "matched": 18,
+      "t": 2,
+      "share": 1.0
+    },
+    "BamIndexStats": {
+      "rows": 9,
+      "accepted": 3,
+      "rejected": 6,
+      "distinct_outputs": 1,
+      "distinct_rejections": 2,
+      "matched": 9,
+      "t": 2,
+      "share": 1.0
+    },
+    "BamToBfq": {
+      "rows": 17,
+      "accepted": 7,
+      "rejected": 10,
+      "distinct_outputs": 6,
+      "distinct_rejections": 5,
+      "matched": 17,
+      "t": 2,
+      "share": 1.0
+    },
+    "BedToIntervalList": {
+      "rows": 10,
+      "accepted": 10,
+      "rejected": 0,
+      "distinct_outputs": 4,
+      "distinct_rejections": 0,
+      "matched": 10,
+      "t": 2,
+      "share": 1.0
+    },
+    "BpmToNormalizationManifestCsv": {
+      "rows": 10,
+      "accepted": 4,
+      "rejected": 6,
+      "distinct_outputs": 2,
+      "distinct_rejections": 2,
+      "matched": 10,
+      "t": 2,
+      "share": 1.0
+    },
+    "BuildBamIndex": {
+      "rows": 18,
+      "accepted": 9,
+      "rejected": 9,
+      "distinct_outputs": 3,
+      "distinct_rejections": 2,
+      "matched": 18,
+      "t": 2,
+      "share": 1.0
+    },
+    "CalculateFingerprintMetrics": {
+      "rows": 19,
+      "accepted": 19,
+      "rejected": 0,
+      "distinct_outputs": 12,
+      "distinct_rejections": 0,
+      "matched": 19,
+      "t": 2,
+      "share": 1.0
+    },
+    "CalculateReadGroupChecksum": {
+      "rows": 6,
+      "accepted": 6,
+      "rejected": 0,
+      "distinct_outputs": 2,
+      "distinct_rejections": 0,
+      "matched": 6,
+      "t": 2,
+      "share": 1.0
+    },
+    "CheckDuplicateMarking": {
+      "rows": 13,
+      "accepted": 4,
+      "rejected": 9,
+      "distinct_outputs": 1,
+      "distinct_rejections": 4,
+      "matched": 13,
+      "t": 2,
+      "share": 1.0
+    },
+    "CheckFingerprint": {
+      "rows": 19,
+      "accepted": 8,
+      "rejected": 11,
+      "distinct_outputs": 8,
+      "distinct_rejections": 10,
+      "matched": 19,
+      "t": 2,
+      "share": 1.0
+    },
+    "CheckIlluminaDirectory": {
+      "rows": 17,
+      "accepted": 6,
+      "rejected": 11,
+      "distinct_outputs": 1,
+      "distinct_rejections": 7,
+      "matched": 17,
+      "t": 2,
+      "share": 1.0
+    },
+    "CheckTerminatorBlock": {
+      "rows": 12,
+      "accepted": 6,
+      "rejected": 6,
+      "distinct_outputs": 2,
+      "distinct_rejections": 1,
+      "matched": 12,
+      "t": 2,
+      "share": 1.0
+    },
+    "CleanSam": {
+      "rows": 9,
+      "accepted": 9,
+      "rejected": 0,
+      "distinct_outputs": 2,
+      "distinct_rejections": 0,
+      "matched": 9,
+      "t": 2,
+      "share": 1.0
+    },
+    "ClusterCrosscheckMetrics": {
+      "rows": 10,
+      "accepted": 10,
+      "rejected": 0,
+      "distinct_outputs": 5,
+      "distinct_rejections": 0,
+      "matched": 10,
+      "t": 2,
+      "share": 1.0
+    },
+    "CollectAlignmentSummaryMetrics": {
+      "rows": 20,
+      "accepted": 20,
+      "rejected": 0,
+      "distinct_outputs": 17,
+      "distinct_rejections": 0,
+      "matched": 20,
+      "t": 2,
+      "share": 1.0
+    },
+    "CollectArraysVariantCallingMetrics": {
+      "rows": 11,
+      "accepted": 6,
+      "rejected": 5,
+      "distinct_outputs": 3,
+      "distinct_rejections": 2,
+      "matched": 11,
+      "t": 2,
+      "share": 1.0
+    },
+    "CollectBaseDistributionByCycle": {
+      "rows": 12,
+      "accepted": 9,
+      "rejected": 3,
+      "distinct_outputs": 3,
+      "distinct_rejections": 2,
+      "matched": 12,
+      "t": 2,
+      "share": 1.0
+    },
+    "CollectDuplicateMetrics": {
+      "rows": 9,
+      "accepted": 6,
+      "rejected": 3,
+      "distinct_outputs": 4,
+      "distinct_rejections": 2,
+      "matched": 9,
+      "t": 2,
+      "share": 1.0
+    },
+    "CollectGcBiasMetrics": {
+      "rows": 27,
+      "accepted": 22,
+      "rejected": 5,
+      "distinct_outputs": 13,
+      "distinct_rejections": 3,
+      "matched": 27,
+      "t": 2,
+      "share": 1.0
+    },
+    "CollectHiSeqXPfFailMetrics": {
+      "rows": 12,
+      "accepted": 8,
+      "rejected": 4,
+      "distinct_outputs": 4,
+      "distinct_rejections": 1,
+      "matched": 12,
+      "t": 2,
+      "share": 1.0
+    },
+    "CollectHsMetrics": {
+      "rows": 17,
+      "accepted": 10,
+      "rejected": 7,
+      "distinct_outputs": 9,
+      "distinct_rejections": 3,
+      "matched": 17,
+      "t": 2,
+      "share": 1.0
+    },
+    "CollectIlluminaBasecallingMetrics": {
+      "rows": 14,
+      "accepted": 10,
+      "rejected": 4,
+      "distinct_outputs": 8,
+      "distinct_rejections": 2,
+      "matched": 14,
+      "t": 2,
+      "share": 1.0
+    },
+    "CollectIlluminaLaneMetrics": {
+      "rows": 14,
+      "accepted": 8,
+      "rejected": 6,
+      "distinct_outputs": 5,
+      "distinct_rejections": 4,
+      "matched": 14,
+      "t": 2,
+      "share": 1.0
+    },
+    "CollectIndependentReplicateMetrics": {
+      "rows": 14,
+      "accepted": 13,
+      "rejected": 1,
+      "distinct_outputs": 11,
+      "distinct_rejections": 1,
+      "matched": 14,
+      "t": 2,
+      "share": 1.0
+    },
+    "CollectInsertSizeMetrics": {
+      "rows": 22,
+      "accepted": 12,
+      "rejected": 10,
+      "distinct_outputs": 10,
+      "distinct_rejections": 3,
+      "matched": 22,
+      "t": 2,
+      "share": 1.0
+    },
+    "CollectJumpingLibraryMetrics": {
+      "rows": 15,
+      "accepted": 9,
+      "rejected": 6,
+      "distinct_outputs": 6,
+      "distinct_rejections": 1,
+      "matched": 15,
+      "t": 2,
+      "share": 1.0
+    },
+    "CollectMultipleMetrics": {
+      "rows": 16,
+      "accepted": 9,
+      "rejected": 7,
+      "distinct_outputs": 8,
+      "distinct_rejections": 3,
+      "matched": 16,
+      "t": 2,
+      "share": 1.0
+    },
+    "CollectOxoGMetrics": {
+      "rows": 18,
+      "accepted": 9,
+      "rejected": 9,
+      "distinct_outputs": 8,
+      "distinct_rejections": 5,
+      "matched": 18,
+      "t": 2,
+      "share": 1.0
+    },
+    "CollectQualityYieldMetrics": {
+      "rows": 10,
+      "accepted": 10,
+      "rejected": 0,
+      "distinct_outputs": 5,
+      "distinct_rejections": 0,
+      "matched": 10,
+      "t": 2,
+      "share": 1.0
+    },
+    "CollectQualityYieldMetricsFlow": {
+      "rows": 12,
+      "accepted": 8,
+      "rejected": 4,
+      "distinct_outputs": 8,
+      "distinct_rejections": 2,
+      "matched": 12,
+      "t": 2,
+      "share": 1.0
+    },
+    "CollectQualityYieldMetricsSNVQ": {
+      "rows": 12,
+      "accepted": 8,
+      "rejected": 4,
+      "distinct_outputs": 7,
+      "distinct_rejections": 2,
+      "matched": 12,
+      "t": 2,
+      "share": 1.0
+    },
+    "CollectRawWgsMetrics": {
+      "rows": 22,
+      "accepted": 16,
+      "rejected": 6,
+      "distinct_outputs": 14,
+      "distinct_rejections": 3,
+      "matched": 22,
+      "t": 2,
+      "share": 1.0
+    },
+    "CollectRnaSeqMetrics": {
+      "rows": 27,
+      "accepted": 18,
+      "rejected": 9,
+      "distinct_outputs": 14,
+      "distinct_rejections": 4,
+      "matched": 27,
+      "t": 2,
+      "share": 1.0
+    },
+    "CollectRrbsMetrics": {
+      "rows": 19,
+      "accepted": 10,
+      "rejected": 9,
+      "distinct_outputs": 9,
+      "distinct_rejections": 4,
+      "matched": 19,
+      "t": 2,
+      "share": 1.0
+    },
+    "CollectSamErrorMetrics": {
+      "rows": 28,
+      "accepted": 12,
+      "rejected": 16,
+      "distinct_outputs": 11,
+      "distinct_rejections": 6,
+      "matched": 28,
+      "t": 2,
+      "share": 1.0
+    },
+    "CollectSequencingArtifactMetrics": {
+      "rows": 19,
+      "accepted": 10,
+      "rejected": 9,
+      "distinct_outputs": 9,
+      "distinct_rejections": 4,
+      "matched": 19,
+      "t": 2,
+      "share": 1.0
+    },
+    "CollectTargetedPcrMetrics": {
+      "rows": 18,
+      "accepted": 14,
+      "rejected": 4,
+      "distinct_outputs": 10,
+      "distinct_rejections": 2,
+      "matched": 18,
+      "t": 2,
+      "share": 1.0
+    },
+    "CollectUmiPrevalenceMetrics": {
+      "rows": 10,
+      "accepted": 10,
+      "rejected": 0,
+      "distinct_outputs": 6,
+      "distinct_rejections": 0,
+      "matched": 10,
+      "t": 2,
+      "share": 1.0
+    },
+    "CollectVariantCallingMetrics": {
+      "rows": 10,
+      "accepted": 2,
+      "rejected": 8,
+      "distinct_outputs": 2,
+      "distinct_rejections": 2,
+      "matched": 10,
+      "t": 2,
+      "share": 1.0
+    },
+    "CollectWgsMetrics": {
+      "rows": 22,
+      "accepted": 16,
+      "rejected": 6,
+      "distinct_outputs": 14,
+      "distinct_rejections": 3,
+      "matched": 22,
+      "t": 2,
+      "share": 1.0
+    },
+    "CollectWgsMetricsWithNonZeroCoverage": {
+      "rows": 23,
+      "accepted": 18,
+      "rejected": 5,
+      "distinct_outputs": 18,
+      "distinct_rejections": 1,
+      "matched": 23,
+      "t": 2,
+      "share": 1.0
+    },
+    "CombineGenotypingArrayVcfs": {
+      "rows": 15,
+      "accepted": 9,
+      "rejected": 6,
+      "distinct_outputs": 3,
+      "distinct_rejections": 2,
+      "matched": 15,
+      "t": 2,
+      "share": 1.0
+    },
+    "CompareGtcFiles": {
+      "rows": 10,
+      "accepted": 4,
+      "rejected": 6,
+      "distinct_outputs": 1,
+      "distinct_rejections": 2,
+      "matched": 10,
+      "t": 2,
+      "share": 1.0
+    },
+    "CompareMetrics": {
+      "rows": 32,
+      "accepted": 6,
+      "rejected": 26,
+      "distinct_outputs": 3,
+      "distinct_rejections": 10,
+      "matched": 32,
+      "t": 2,
+      "share": 1.0
+    },
+    "CompareSAMs": {
+      "rows": 11,
+      "accepted": 7,
+      "rejected": 4,
+      "distinct_outputs": 3,
+      "distinct_rejections": 3,
+      "matched": 11,
+      "t": 2,
+      "share": 1.0
+    },
+    "ConvertHaplotypeDatabaseToVcf": {
+      "rows": 12,
+      "accepted": 9,
+      "rejected": 3,
+      "distinct_outputs": 3,
+      "distinct_rejections": 1,
+      "matched": 12,
+      "t": 2,
+      "share": 1.0
+    },
+    "ConvertSequencingArtifactToOxoG": {
+      "rows": 13,
+      "accepted": 5,
+      "rejected": 8,
+      "distinct_outputs": 3,
+      "distinct_rejections": 5,
+      "matched": 13,
+      "t": 2,
+      "share": 1.0
+    },
+    "CreateBafRegressMetricsFile": {
+      "rows": 9,
+      "accepted": 6,
+      "rejected": 3,
+      "distinct_outputs": 2,
+      "distinct_rejections": 1,
+      "matched": 9,
+      "t": 2,
+      "share": 1.0
+    },
+    "CreateExtendedIlluminaManifest": {
+      "rows": 13,
+      "accepted": 4,
+      "rejected": 9,
+      "distinct_outputs": 2,
+      "distinct_rejections": 5,
+      "matched": 13,
+      "t": 2,
+      "share": 1.0
+    },
+    "CreateSequenceDictionary": {
+      "rows": 10,
+      "accepted": 8,
+      "rejected": 2,
+      "distinct_outputs": 6,
+      "distinct_rejections": 1,
+      "matched": 10,
+      "t": 2,
+      "share": 1.0
+    },
+    "CreateVerifyIDIntensityContaminationMetricsFile": {
+      "rows": 9,
+      "accepted": 6,
+      "rejected": 3,
+      "distinct_outputs": 2,
+      "distinct_rejections": 1,
+      "matched": 9,
+      "t": 2,
+      "share": 1.0
+    },
+    "CrosscheckFingerprints": {
+      "rows": 24,
+      "accepted": 9,
+      "rejected": 15,
+      "distinct_outputs": 8,
+      "distinct_rejections": 14,
+      "matched": 24,
+      "t": 2,
+      "share": 1.0
+    },
+    "CrosscheckReadGroupFingerprints": {
+      "rows": 20,
+      "accepted": 7,
+      "rejected": 13,
+      "distinct_outputs": 6,
+      "distinct_rejections": 7,
+      "matched": 20,
+      "t": 2,
+      "share": 1.0
+    },
+    "DownsampleSam": {
+      "rows": 13,
+      "accepted": 13,
+      "rejected": 0,
+      "distinct_outputs": 8,
+      "distinct_rejections": 0,
+      "matched": 13,
+      "t": 2,
+      "share": 1.0
+    },
+    "EstimateLibraryComplexity": {
+      "rows": 14,
+      "accepted": 14,
+      "rejected": 0,
+      "distinct_outputs": 9,
+      "distinct_rejections": 0,
+      "matched": 14,
+      "t": 2,
+      "share": 1.0
+    },
+    "ExtractFingerprint": {
+      "rows": 15,
+      "accepted": 15,
+      "rejected": 0,
+      "distinct_outputs": 12,
+      "distinct_rejections": 0,
+      "matched": 15,
+      "t": 2,
+      "share": 1.0
+    },
+    "ExtractIlluminaBarcodes": {
+      "rows": 30,
+      "accepted": 17,
+      "rejected": 13,
+      "distinct_outputs": 16,
+      "distinct_rejections": 5,
+      "matched": 30,
+      "t": 2,
+      "share": 1.0
+    },
+    "ExtractSequences": {
+      "rows": 7,
+      "accepted": 7,
+      "rejected": 0,
+      "distinct_outputs": 4,
+      "distinct_rejections": 0,
+      "matched": 7,
+      "t": 2,
+      "share": 1.0
+    },
+    "FastqToSam": {
+      "rows": 21,
+      "accepted": 7,
+      "rejected": 14,
+      "distinct_outputs": 7,
+      "distinct_rejections": 4,
+      "matched": 21,
+      "t": 2,
+      "share": 1.0
+    },
+    "FifoBuffer": {
+      "rows": 10,
+      "accepted": 10,
+      "rejected": 0,
+      "distinct_outputs": 4,
+      "distinct_rejections": 0,
+      "matched": 10,
+      "t": 2,
+      "share": 1.0
+    },
+    "FilterSamReads": {
+      "rows": 26,
+      "accepted": 5,
+      "rejected": 21,
+      "distinct_outputs": 4,
+      "distinct_rejections": 18,
+      "matched": 26,
+      "t": 2,
+      "share": 1.0
+    },
+    "FilterVcf": {
+      "rows": 20,
+      "accepted": 13,
+      "rejected": 7,
+      "distinct_outputs": 12,
+      "distinct_rejections": 3,
+      "matched": 20,
+      "t": 2,
+      "share": 1.0
+    },
+    "FindMendelianViolations": {
+      "rows": 12,
+      "accepted": 5,
+      "rejected": 7,
+      "distinct_outputs": 2,
+      "distinct_rejections": 3,
+      "matched": 12,
+      "t": 2,
+      "share": 1.0
+    },
+    "FixMateInformation": {
+      "rows": 12,
+      "accepted": 7,
+      "rejected": 5,
+      "distinct_outputs": 4,
+      "distinct_rejections": 3,
+      "matched": 12,
+      "t": 2,
+      "share": 1.0
+    },
+    "FixVcfHeader": {
+      "rows": 21,
+      "accepted": 9,
+      "rejected": 12,
+      "distinct_outputs": 9,
+      "distinct_rejections": 5,
+      "matched": 21,
+      "t": 2,
+      "share": 1.0
+    },
+    "GatherBamFiles": {
+      "rows": 9,
+      "accepted": 9,
+      "rejected": 0,
+      "distinct_outputs": 2,
+      "distinct_rejections": 0,
+      "matched": 9,
+      "t": 2,
+      "share": 1.0
+    },
+    "GatherVcfs": {
+      "rows": 33,
+      "accepted": 16,
+      "rejected": 17,
+      "distinct_outputs": 7,
+      "distinct_rejections": 7,
+      "matched": 33,
+      "t": 2,
+      "share": 1.0
+    },
+    "GenotypeConcordance": {
+      "rows": 12,
+      "accepted": 8,
+      "rejected": 4,
+      "distinct_outputs": 6,
+      "distinct_rejections": 1,
+      "matched": 12,
+      "t": 2,
+      "share": 1.0
+    },
+    "GtcToVcf": {
+      "rows": 18,
+      "accepted": 13,
+      "rejected": 5,
+      "distinct_outputs": 9,
+      "distinct_rejections": 1,
+      "matched": 18,
+      "t": 2,
+      "share": 1.0
+    },
+    "IdentifyContaminant": {
+      "rows": 13,
+      "accepted": 13,
+      "rejected": 0,
+      "distinct_outputs": 11,
+      "distinct_rejections": 0,
+      "matched": 13,
+      "t": 2,
+      "share": 1.0
+    },
+    "IlluminaBasecallsToFastq": {
+      "rows": 30,
+      "accepted": 13,
+      "rejected": 17,
+      "distinct_outputs": 10,
+      "distinct_rejections": 8,
+      "matched": 30,
+      "t": 2,
+      "share": 1.0
+    },
+    "IlluminaBasecallsToSam": {
+      "rows": 31,
+      "accepted": 14,
+      "rejected": 17,
+      "distinct_outputs": 12,
+      "distinct_rejections": 9,
+      "matched": 31,
+      "t": 2,
+      "share": 1.0
+    },
+    "IntervalListToBed": {
+      "rows": 8,
+      "accepted": 8,
+      "rejected": 0,
+      "distinct_outputs": 5,
+      "distinct_rejections": 0,
+      "matched": 8,
+      "t": 2,
+      "share": 1.0
+    },
+    "IntervalListTools": {
+      "rows": 34,
+      "accepted": 16,
+      "rejected": 18,
+      "distinct_outputs": 12,
+      "distinct_rejections": 8,
+      "matched": 34,
+      "t": 2,
+      "share": 1.0
+    },
+    "LiftOverHaplotypeMap": {
+      "rows": 8,
+      "accepted": 5,
+      "rejected": 3,
+      "distinct_outputs": 3,
+      "distinct_rejections": 1,
+      "matched": 8,
+      "t": 2,
+      "share": 1.0
+    },
+    "LiftOverIntervalList": {
+      "rows": 10,
+      "accepted": 6,
+      "rejected": 4,
+      "distinct_outputs": 5,
+      "distinct_rejections": 1,
+      "matched": 10,
+      "t": 2,
+      "share": 1.0
+    },
+    "LiftoverVcf": {
+      "rows": 17,
+      "accepted": 16,
+      "rejected": 1,
+      "distinct_outputs": 16,
+      "distinct_rejections": 1,
+      "matched": 17,
+      "t": 2,
+      "share": 1.0
+    },
+    "MakeSitesOnlyVcf": {
+      "rows": 12,
+      "accepted": 8,
+      "rejected": 4,
+      "distinct_outputs": 5,
+      "distinct_rejections": 2,
+      "matched": 12,
+      "t": 2,
+      "share": 1.0
+    },
+    "MakeVcfSampleNameMap": {
+      "rows": 6,
+      "accepted": 3,
+      "rejected": 3,
+      "distinct_outputs": 1,
+      "distinct_rejections": 1,
+      "matched": 6,
+      "t": 2,
+      "share": 1.0
+    },
+    "MarkDuplicates": {
+      "rows": 47,
+      "accepted": 21,
+      "rejected": 26,
+      "distinct_outputs": 19,
+      "distinct_rejections": 9,
+      "matched": 47,
+      "t": 2,
+      "share": 1.0
+    },
+    "MarkDuplicatesWithMateCigar": {
+      "rows": 30,
+      "accepted": 6,
+      "rejected": 24,
+      "distinct_outputs": 5,
+      "distinct_rejections": 3,
+      "matched": 30,
+      "t": 2,
+      "share": 1.0
+    },
+    "MarkIlluminaAdapters": {
+      "rows": 28,
+      "accepted": 16,
+      "rejected": 12,
+      "distinct_outputs": 4,
+      "distinct_rejections": 2,
+      "matched": 28,
+      "t": 2,
+      "share": 1.0
+    },
+    "MeanQualityByCycle": {
+      "rows": 12,
+      "accepted": 9,
+      "rejected": 3,
+      "distinct_outputs": 3,
+      "distinct_rejections": 2,
+      "matched": 12,
+      "t": 2,
+      "share": 1.0
+    },
+    "MergeBamAlignment": {
+      "rows": 38,
+      "accepted": 23,
+      "rejected": 15,
+      "distinct_outputs": 21,
+      "distinct_rejections": 5,
+      "matched": 38,
+      "t": 2,
+      "share": 1.0
+    },
+    "MergePedIntoVcf": {
+      "rows": 19,
+      "accepted": 19,
+      "rejected": 0,
+      "distinct_outputs": 8,
+      "distinct_rejections": 0,
+      "matched": 19,
+      "t": 2,
+      "share": 1.0
+    },
+    "MergeSamFiles": {
+      "rows": 18,
+      "accepted": 1,
+      "rejected": 17,
+      "distinct_outputs": 1,
+      "distinct_rejections": 3,
+      "matched": 18,
+      "t": 2,
+      "share": 1.0
+    },
+    "MergeVcfs": {
+      "rows": 28,
+      "accepted": 17,
+      "rejected": 11,
+      "distinct_outputs": 13,
+      "distinct_rejections": 5,
+      "matched": 28,
+      "t": 2,
+      "share": 1.0
+    },
+    "NonNFastaSize": {
+      "rows": 7,
+      "accepted": 7,
+      "rejected": 0,
+      "distinct_outputs": 2,
+      "distinct_rejections": 0,
+      "matched": 7,
+      "t": 2,
+      "share": 1.0
+    },
+    "NormalizeFasta": {
+      "rows": 8,
+      "accepted": 8,
+      "rejected": 0,
+      "distinct_outputs": 5,
+      "distinct_rejections": 0,
+      "matched": 8,
+      "t": 2,
+      "share": 1.0
+    },
+    "PositionBasedDownsampleSam": {
+      "rows": 12,
+      "accepted": 12,
+      "rejected": 0,
+      "distinct_outputs": 4,
+      "distinct_rejections": 0,
+      "matched": 12,
+      "t": 2,
+      "share": 1.0
+    },
+    "QualityScoreDistribution": {
+      "rows": 15,
+      "accepted": 10,
+      "rejected": 5,
+      "distinct_outputs": 3,
+      "distinct_rejections": 2,
+      "matched": 15,
+      "t": 2,
+      "share": 1.0
+    },
+    "RenameSampleInVcf": {
+      "rows": 14,
+      "accepted": 8,
+      "rejected": 6,
+      "distinct_outputs": 7,
+      "distinct_rejections": 3,
+      "matched": 14,
+      "t": 2,
+      "share": 1.0
+    },
+    "ReorderSam": {
+      "rows": 10,
+      "accepted": 10,
+      "rejected": 0,
+      "distinct_outputs": 2,
+      "distinct_rejections": 0,
+      "matched": 10,
+      "t": 2,
+      "share": 1.0
+    },
+    "ReplaceSamHeader": {
+      "rows": 10,
+      "accepted": 2,
+      "rejected": 8,
+      "distinct_outputs": 1,
+      "distinct_rejections": 3,
+      "matched": 10,
+      "t": 2,
+      "share": 1.0
+    },
+    "RevertOriginalBaseQualitiesAndAddMateCigar": {
+      "rows": 15,
+      "accepted": 13,
+      "rejected": 2,
+      "distinct_outputs": 5,
+      "distinct_rejections": 1,
+      "matched": 15,
+      "t": 2,
+      "share": 1.0
+    },
+    "RevertSam": {
+      "rows": 21,
+      "accepted": 16,
+      "rejected": 5,
+      "distinct_outputs": 14,
+      "distinct_rejections": 3,
+      "matched": 21,
+      "t": 2,
+      "share": 1.0
+    },
+    "SamFormatConverter": {
+      "rows": 9,
+      "accepted": 7,
+      "rejected": 2,
+      "distinct_outputs": 2,
+      "distinct_rejections": 1,
+      "matched": 9,
+      "t": 2,
+      "share": 1.0
+    },
+    "SamToFastq": {
+      "rows": 19,
+      "accepted": 3,
+      "rejected": 16,
+      "distinct_outputs": 3,
+      "distinct_rejections": 7,
+      "matched": 19,
+      "t": 2,
+      "share": 1.0
+    },
+    "SamToFastqWithTags": {
+      "rows": 18,
+      "accepted": 2,
+      "rejected": 16,
+      "distinct_outputs": 2,
+      "distinct_rejections": 6,
+      "matched": 18,
+      "t": 2,
+      "share": 1.0
+    },
+    "ScatterIntervalsByNs": {
+      "rows": 10,
+      "accepted": 10,
+      "rejected": 0,
+      "distinct_outputs": 6,
+      "distinct_rejections": 0,
+      "matched": 10,
+      "t": 2,
+      "share": 1.0
+    },
+    "SetNmAndUqTags": {
+      "rows": 11,
+      "accepted": 8,
+      "rejected": 3,
+      "distinct_outputs": 4,
+      "distinct_rejections": 1,
+      "matched": 11,
+      "t": 2,
+      "share": 1.0
+    },
+    "SetNmMdAndUqTags": {
+      "rows": 11,
+      "accepted": 8,
+      "rejected": 3,
+      "distinct_outputs": 4,
+      "distinct_rejections": 1,
+      "matched": 11,
+      "t": 2,
+      "share": 1.0
+    },
+    "SimpleMarkDuplicatesWithMateCigar": {
+      "rows": 35,
+      "accepted": 9,
+      "rejected": 26,
+      "distinct_outputs": 7,
+      "distinct_rejections": 3,
+      "matched": 35,
+      "t": 2,
+      "share": 1.0
+    },
+    "SortGff": {
+      "rows": 14,
+      "accepted": 5,
+      "rejected": 9,
+      "distinct_outputs": 4,
+      "distinct_rejections": 3,
+      "matched": 14,
+      "t": 2,
+      "share": 1.0
+    },
+    "SortSam": {
+      "rows": 10,
+      "accepted": 7,
+      "rejected": 3,
+      "distinct_outputs": 2,
+      "distinct_rejections": 2,
+      "matched": 10,
+      "t": 2,
+      "share": 1.0
+    },
+    "SortVcf": {
+      "rows": 12,
+      "accepted": 7,
+      "rejected": 5,
+      "distinct_outputs": 5,
+      "distinct_rejections": 2,
+      "matched": 12,
+      "t": 2,
+      "share": 1.0
+    },
+    "SplitSamByLibrary": {
+      "rows": 9,
+      "accepted": 9,
+      "rejected": 0,
+      "distinct_outputs": 3,
+      "distinct_rejections": 0,
+      "matched": 9,
+      "t": 2,
+      "share": 1.0
+    },
+    "SplitSamByNumberOfReads": {
+      "rows": 13,
+      "accepted": 12,
+      "rejected": 1,
+      "distinct_outputs": 9,
+      "distinct_rejections": 1,
+      "matched": 13,
+      "t": 2,
+      "share": 1.0
+    },
+    "SplitVcfs": {
+      "rows": 25,
+      "accepted": 12,
+      "rejected": 13,
+      "distinct_outputs": 12,
+      "distinct_rejections": 9,
+      "matched": 25,
+      "t": 2,
+      "share": 1.0
+    },
+    "UmiAwareMarkDuplicatesWithMateCigar": {
+      "rows": 26,
+      "accepted": 16,
+      "rejected": 10,
+      "distinct_outputs": 13,
+      "distinct_rejections": 6,
+      "matched": 26,
+      "t": 2,
+      "share": 1.0
+    },
+    "UpdateVcfSequenceDictionary": {
+      "rows": 17,
+      "accepted": 11,
+      "rejected": 6,
+      "distinct_outputs": 5,
+      "distinct_rejections": 4,
+      "matched": 17,
+      "t": 2,
+      "share": 1.0
+    },
+    "ValidateSamFile": {
+      "rows": 15,
+      "accepted": 8,
+      "rejected": 7,
+      "distinct_outputs": 1,
+      "distinct_rejections": 7,
+      "matched": 15,
+      "t": 2,
+      "share": 1.0
+    },
+    "VcfFormatConverter": {
+      "rows": 16,
+      "accepted": 7,
+      "rejected": 9,
+      "distinct_outputs": 6,
+      "distinct_rejections": 5,
+      "matched": 16,
+      "t": 2,
+      "share": 1.0
+    },
+    "VcfToAdpc": {
+      "rows": 15,
+      "accepted": 12,
+      "rejected": 3,
+      "distinct_outputs": 7,
+      "distinct_rejections": 1,
+      "matched": 15,
+      "t": 2,
+      "share": 1.0
+    },
+    "VcfToIntervalList": {
+      "rows": 11,
+      "accepted": 8,
+      "rejected": 3,
+      "distinct_outputs": 6,
+      "distinct_rejections": 1,
+      "matched": 11,
+      "t": 2,
+      "share": 1.0
+    },
+    "ViewSam": {
+      "rows": 14,
+      "accepted": 5,
+      "rejected": 9,
+      "distinct_outputs": 4,
+      "distinct_rejections": 1,
+      "matched": 14,
+      "t": 2,
+      "share": 1.0
+    }
+  }
+}

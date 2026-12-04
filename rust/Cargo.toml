@@ -1,0 +1,65 @@
+[workspace]
+members = ["crates/*"]
+resolver = "2"
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+# GATK is Apache 2.0, not BSD-3-Clause, whatever several third-party descriptions say. htsjdk-rs
+# and picard-rs are MIT, matching their references; the three repositories of this programme
+# deliberately do not share one licence.
+license = "Apache-2.0"
+repository = "https://github.com/IPNP-BIPN/gatk-rs"
+
+# Both dependencies are pinned by revision, never by branch, mirroring how GATK's build.gradle
+# pins picardVersion and htsjdkVersion. A floating dependency would let the layer underneath change
+# under a byte-identity claim without anything failing.
+#
+# The direction is upstream's: Main.getPackageList() returns
+# ["org.broadinstitute.hellbender", "picard"], which is why `gatk MarkDuplicates` runs Picard's
+# code, and why gatk-rs will depend on picard-rs when a crate here needs it. There is no
+# `picard-analysis` line yet on purpose: one stood here for months carrying htsjdk-rs's SHA on
+# picard-rs's URL, and nothing noticed, because no crate depended on it and cargo therefore never
+# resolved it. A pin nothing resolves is a pin nothing checks, so the line arrives with its first
+# caller.
+[workspace.dependencies]
+# BWA-MEM for `BwaSpark` and what is built on it (IPNP-BIPN/gatk-rs#1390): the same owner's MIT
+# reimplementation, because transcribing lh3/bwa is ruled out. Its default features are the
+# binary's allocator, htslib output and FASTQ decompressors, none of which a library call reads.
+bwa-mem4 = { git = "https://github.com/IPNP-BIPN/bwa-mem4", rev = "41b46129606d0f996e72a91557b1c2f0f0853121", default-features = false }
+bwa-mem4-core = { git = "https://github.com/IPNP-BIPN/bwa-mem4", rev = "41b46129606d0f996e72a91557b1c2f0f0853121", default-features = false }
+bwa-mem4-index = { git = "https://github.com/IPNP-BIPN/bwa-mem4", rev = "41b46129606d0f996e72a91557b1c2f0f0853121", default-features = false }
+bwa-mem4-mem = { git = "https://github.com/IPNP-BIPN/bwa-mem4", rev = "41b46129606d0f996e72a91557b1c2f0f0853121", default-features = false }
+# SmithWatermanJavaAligner's kernel (IPNP-BIPN/gatk-rs#1391, docs/fgkl-and-lorikeet.md): Fulcrum
+# Genomics' MIT aligner, identical to the golden on all 704 rows and to the port on 32,000
+# synthetic alignments, and 14x faster. Integer arithmetic, so no backend can move a bit.
+fgkl-smithwaterman = { git = "https://github.com/fulcrumgenomics/fgkl", rev = "b31732cf33220231f2cdf3eea6b99cb40258045c" }
+clap = { version = "4", default-features = false, features = ["std", "derive"] }
+htsjdk-bam = { git = "https://github.com/IPNP-BIPN/htsjdk-rs", rev = "1e7128392d2e815dc4a1321d37941243523d3d6b" }
+# GATKConfig writes at compression level TWO, which GKL routes through ISA-L igzip rather than zlib.
+# htsjdk-rs ports igzip levels 1-2 in Rust (its decision 0050) instead of linking ISA-L, whose output
+# depends on where its stream struct lives: one hash bucket is derived from that address, so a linked
+# ISA-L wrote a different BAM from run to run (MarkDuplicatesSpark row 2). `gkl-igzip` is now a no-op.
+htsjdk-bgzf = { git = "https://github.com/IPNP-BIPN/htsjdk-rs", rev = "1e7128392d2e815dc4a1321d37941243523d3d6b", features = ["gkl-igzip"] }
+# `SplitCRAM` walks containers and copies them, which is the only CRAM a ported tool touches.
+htsjdk-cram = { git = "https://github.com/IPNP-BIPN/htsjdk-rs", rev = "1e7128392d2e815dc4a1321d37941243523d3d6b" }
+htsjdk-metrics = { git = "https://github.com/IPNP-BIPN/htsjdk-rs", rev = "1e7128392d2e815dc4a1321d37941243523d3d6b" }
+htsjdk-tribble = { git = "https://github.com/IPNP-BIPN/htsjdk-rs", rev = "1e7128392d2e815dc4a1321d37941243523d3d6b" }
+htsjdk-vcf = { git = "https://github.com/IPNP-BIPN/htsjdk-rs", rev = "1e7128392d2e815dc4a1321d37941243523d3d6b" }
+jmath = { git = "https://github.com/IPNP-BIPN/htsjdk-rs", rev = "1e7128392d2e815dc4a1321d37941243523d3d6b" }
+# GatherBamFiles writes a .md5 beside its output, which is the only digest a ported tool computes
+# for itself. htsjdk-bam already pulls this crate in for the same algorithm.
+md-5 = "0.11.0"
+# FuncotatorDataSourceDownloader checks the archive it copied against a SHA-256 sum.
+sha2 = "0.11.0"
+
+# The shipped binary's profile (docs/speed/targets.md, P0; docs/speed/byte-neutrality.md says why it
+# cannot move a byte). Whole-program inlining across crates and one code-generation unit: LLVM does
+# not reassociate or contract floating point without fast-math flags, which Rust never emits, so
+# this changes what is inlined and how registers are allocated, never which operations run in which
+# order. `release` stays the default profile because the 391 test binaries would each pay a fat
+# link; the arrays, the speed jobs and the release build use this one.
+[profile.dist]
+inherits = "release"
+lto = "fat"
+codegen-units = 1
