@@ -1,11 +1,13 @@
 package org.broadinstitute.hellbender.tools.walkers;
 
+import htsjdk.samtools.reference.FastaReferenceWriterBuilder;
 import htsjdk.samtools.seekablestream.SeekablePathStream;
 import htsjdk.variant.utils.VCFHeaderReader;
 import htsjdk.variant.variantcontext.Allele;
 import htsjdk.variant.variantcontext.Genotype;
 import htsjdk.variant.vcf.VCFCodec;
 import htsjdk.variant.vcf.VCFConstants;
+import htsjdk.variant.vcf.VCFFileReader;
 import htsjdk.variant.vcf.VCFHeader;
 import org.apache.commons.codec.digest.DigestUtils;
 import htsjdk.variant.variantcontext.VariantContext;
@@ -27,6 +29,8 @@ import org.testng.annotations.Test;
 
 import java.io.File;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -49,6 +53,80 @@ public class CombineGVCFsIntegrationTest extends CommandLineProgramTest {
             "RAW_MQ", //MQ data format and key have changed since GATK3
             "PS"); //PS format field was added in GATK4
     private static final File NA12878_HG37 = new File(toolsTestDir + "haplotypecaller/expected.testGVCFMode.gatk4.g.vcf");
+
+    @DataProvider
+    public Object[][] gqSummaryInputs() {
+        return new Object[][]{{true, true}, {false, true}, {true, false}};
+    }
+
+    @Test(dataProvider = "gqSummaryInputs")
+    public void testGqSummaryWithOverlappingSamples(final boolean marked, final boolean includeSpanning) throws IOException {
+        final File reference = createTempFile("combineGqReference", ".fa");
+        final byte[] bases = ("A".repeat(60) + "GAAGTCC" + "A".repeat(53)).getBytes(StandardCharsets.US_ASCII);
+        try (final var writer = new FastaReferenceWriterBuilder().setFastaFile(reference.toPath())
+                .setMakeFaiOutput(true).setMakeDictOutput(true).build()) {
+            writer.appendSequence("fabricated", "", bases);
+        }
+        final File exact = createTempFile("combineGqExactStart", ".g.vcf");
+        final String input = Files.readString(getTestFile("synthetic-gq-exact-start.g.vcf").toPath());
+        Files.writeString(exact.toPath(), marked ? input : input.replace(";GQ_MEAN=80.00", ""));
+        runCommandLine(new ArgumentsBuilder().addInput(exact).getArgsList(), "IndexFeatureFile");
+        final File combined = createTempFile("combineGq", ".g.vcf");
+        final ArgumentsBuilder combineArgs = new ArgumentsBuilder().addReference(reference).addVCF(exact).addOutput(combined)
+                .add(CALL_GENOTYPES_LONG_NAME, true);
+        if (includeSpanning) {
+            final File spanning = createTempFile("combineGqSpanning", ".g.vcf");
+            Files.copy(getTestFile("synthetic-gq-spanning-block.g.vcf").toPath(), spanning.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+            runCommandLine(new ArgumentsBuilder().addInput(spanning).getArgsList(), "IndexFeatureFile");
+            combineArgs.addVCF(spanning);
+        }
+        runCommandLine(combineArgs);
+        final VariantContext merged = readIndexedGqSite(combined);
+        assertGqSummary(merged, includeSpanning, marked && !includeSpanning ? 80.0 : null, false);
+
+        for (final boolean requested : List.of(false, true)) {
+            final File output = createTempFile("genotypeCombinedGq", ".vcf");
+            final ArgumentsBuilder args = new ArgumentsBuilder().addReference(reference).addVCF(combined).addOutput(output)
+                    .addInterval("fabricated:40-70").addRaw(requested ? "-A" : "-AX").addRaw("GenotypeSummaries");
+            runCommandLine(args.getArgsList(), "GenotypeGVCFs");
+            final VariantContext call = readIndexedGqSite(output);
+            final Double mean = requested ? Double.valueOf(includeSpanning ? 85.0 : 80.0)
+                    : marked && !includeSpanning ? Double.valueOf(80.0) : null;
+            assertGqSummary(call, includeSpanning, mean, requested && includeSpanning);
+            Assert.assertEquals(call.getAttributeAsInt(VCFConstants.ALLELE_NUMBER_KEY, -1), includeSpanning ? 4 : 2);
+        }
+    }
+
+    private static void assertGqSummary(final VariantContext vc, final boolean includeSpanning, final Double mean,
+                                        final boolean hasDeviation) {
+        Assert.assertEquals(vc.getGenotype("a").getGQ(), 80);
+        Assert.assertEquals(vc.getGenotypes().size(), includeSpanning ? 2 : 1);
+        if (includeSpanning) {
+            Assert.assertEquals(vc.getGenotype("b").getGQ(), 90);
+        }
+        Assert.assertEquals(vc.getAttributeAsInt(VCFConstants.DEPTH_KEY, -1), includeSpanning ? 80 : 40);
+        final String meanKey = GATKVCFConstants.GQ_MEAN_KEY;
+        final String deviation = GATKVCFConstants.GQ_STDEV_KEY;
+        if (mean == null) {
+            Assert.assertFalse(vc.hasAttribute(meanKey), "A partial-source GQ mean survived the merge");
+        } else {
+            Assert.assertEquals(vc.getAttributeAsDouble(meanKey, -1), mean.doubleValue());
+        }
+        Assert.assertEquals(vc.hasAttribute(deviation), hasDeviation);
+        if (hasDeviation) {
+            Assert.assertEquals(vc.getAttributeAsDouble(deviation, -1), 7.07);
+        }
+    }
+
+    private static VariantContext readIndexedGqSite(final File vcf) {
+        final List<VariantContext> indexed = new ArrayList<>();
+        try (final VCFFileReader reader = new VCFFileReader(vcf, true);
+             final var query = reader.query("fabricated", 40, 70)) {
+            query.forEachRemaining(indexed::add);
+        }
+        VariantContextTestUtils.assertEqualVariants(indexed, VariantContextTestUtils.getVariantContexts(vcf));
+        return indexed.stream().filter(record -> record.getStart() == 65).findFirst().orElseThrow();
+    }
 
     private static <T> void assertForEachElementInLists(final List<T> actual, final List<T> expected, final BiConsumer<T, T> assertion) {
         Assert.assertEquals(actual.size(), expected.size(), "different number of elements in lists:\n"
