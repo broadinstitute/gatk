@@ -1,0 +1,17 @@
+##fileformat=VCFv4.2
+##contig=<ID=fabricated,length=120>
+##ALT=<ID=NON_REF,Description="Any possible alternate allele">
+##INFO=<ID=DP,Number=1,Type=Integer,Description="Site depth">
+##INFO=<ID=END,Number=1,Type=Integer,Description="Block end">
+##FORMAT=<ID=GT,Number=1,Type=String,Description="Genotype">
+##FORMAT=<ID=AD,Number=R,Type=Integer,Description="Allele depths">
+##FORMAT=<ID=DP,Number=1,Type=Integer,Description="Sample depth">
+##FORMAT=<ID=GQ,Number=1,Type=Integer,Description="Genotype quality">
+##FORMAT=<ID=PL,Number=G,Type=Integer,Description="Genotype likelihoods">
+##INFO=<ID=RAW_GT_COUNT,Number=3,Type=Integer,Description="Fabricated cohort marker">
+##INFO=<ID=GQ_MEAN,Number=1,Type=Float,Description="Synthetic input mean">
+##INFO=<ID=GQ_STDDEV,Number=1,Type=Float,Description="Synthetic input standard deviation">
+#CHROM	POS	ID	REF	ALT	QUAL	FILTER	INFO	FORMAT	synthetic	spanning
+fabricated	40	.	A	<NON_REF>	.	.	END=54;DP=88	GT:AD:DP:GQ:PL	0/0:88,0:88:99:0,99,999	./.
+fabricated	61	parent	GAAGTCC	G,<NON_REF>	.	.	DP=128	GT:AD:DP:GQ:PL	0/1:44,44,0:88:70:70,0,80,200,200,200	0/0:40,0,0:40:70:0,100,180,200,200,200
+fabricated	65	child	T	G,*,<NON_REF>	.	.	DP=80;GQ_MEAN=80.00	GT:AD:DP:GQ:PL	1/2:0,20,20,0:40:80:100,80,80,80,0,80,200,200,200,200	1:0,20,20,0:40:.:90,0,150,200
