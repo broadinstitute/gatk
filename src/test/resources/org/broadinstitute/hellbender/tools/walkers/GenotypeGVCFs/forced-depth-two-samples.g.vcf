@@ -1,0 +1,17 @@
+##fileformat=VCFv4.2
+##contig=<ID=fabricated,length=120>
+##ALT=<ID=NON_REF,Description="Represents any possible alternative allele">
+##INFO=<ID=END,Number=1,Type=Integer,Description="Reference block end">
+##INFO=<ID=DP,Number=1,Type=Integer,Description="Total depth">
+##FORMAT=<ID=GT,Number=1,Type=String,Description="Genotype">
+##FORMAT=<ID=AD,Number=R,Type=Integer,Description="Allelic depths">
+##FORMAT=<ID=AF,Number=A,Type=Float,Description="Allele fractions">
+##FORMAT=<ID=DP,Number=1,Type=Integer,Description="Sample depth">
+##FORMAT=<ID=TLOD,Number=A,Type=Float,Description="Tumor log odds">
+##FORMAT=<ID=PGT,Number=1,Type=String,Description="Physical phasing genotype">
+##FORMAT=<ID=PID,Number=1,Type=String,Description="Physical phasing identifier">
+##FORMAT=<ID=PS,Number=1,Type=Integer,Description="Phase set">
+#CHROM	POS	ID	REF	ALT	QUAL	FILTER	INFO	FORMAT	synthetic	spanning
+fabricated	40	.	A	<NON_REF>	.	.	END=54;DP=88	GT:AD:AF:DP:TLOD	0/0:88,0:0:88:-2	./.:0,0:0:0:-2
+fabricated	61	.	G	<NON_REF>	.	.	END=67;DP=23	GT:AD:AF:DP:TLOD	./.:0,0:0:0:-2	0/0:23,0:0:23:-2
+fabricated	65	.	T	G,<NON_REF>	.	.	DP=88	GT:AD:AF:DP:TLOD:PGT:PID:PS	0|1|2:20,20,0:0.5,0.018:40:152.98,-1.482:0|1:65_T_G:65	0/0:1,0,0:0,0:1:-2,-2
