@@ -34,7 +34,7 @@ public final class BaseRecalibratorSparkFn {
             return Iterators.singletonIterator(bqsr.getRecalibrationTables());
         });
 
-        final RecalibrationTables emptyRecalibrationTable = new RecalibrationTables(new StandardCovariateList(recalArgs, header));
+        final RecalibrationTables emptyRecalibrationTable = createEmptyRecalibrationTables(recalArgs, header);
         final RecalibrationTables combinedTables = unmergedTables.treeAggregate(emptyRecalibrationTable,
                 RecalibrationTables::inPlaceCombine,
                 RecalibrationTables::inPlaceCombine,
@@ -47,5 +47,10 @@ public final class BaseRecalibratorSparkFn {
 
         final StandardCovariateList covariates = new StandardCovariateList(recalArgs, header);
         return RecalUtils.createRecalibrationReport(recalArgs.generateReportTable(covariates.covariateNames()), quantizationInfo.generateReportTable(), RecalUtils.generateReportTables(combinedTables, covariates));
+    }
+
+    static RecalibrationTables createEmptyRecalibrationTables(final RecalibrationArgumentCollection recalArgs, final SAMFileHeader header) {
+        // Use the same read-group dimension as the partition engines, even when groups share a platform unit.
+        return new RecalibrationTables(new StandardCovariateList(recalArgs, header), header.getReadGroups().size());
     }
 }
