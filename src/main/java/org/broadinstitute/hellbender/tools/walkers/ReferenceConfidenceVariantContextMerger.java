@@ -50,6 +50,24 @@ public final class ReferenceConfidenceVariantContextMerger {
     private static final List<String> SOMATIC_INFO_ANNOTATIONS_TO_DROP = Arrays.asList(
             GATKVCFConstants.POPULATION_AF_KEY);
 
+    // Both somatic callers preserve sample names during merge, so match AD provenance to the input genotypes.
+    static VariantContext omitUndeclaredSomaticFallbackAD(final VariantContext result, final List<VariantContext> inputs,
+                                                         final VCFHeader outputHeader) {
+        if (result == null || outputHeader.hasFormatLine(VCFConstants.GENOTYPE_ALLELE_DEPTHS)) {
+            return result;
+        }
+        final Set<String> samplesWithInputAD = inputs.stream()
+                .flatMap(vc -> vc.getGenotypes().stream())
+                .filter(Genotype::hasAD)
+                .map(Genotype::getSampleName)
+                .collect(Collectors.toSet());
+        final List<Genotype> genotypes = result.getGenotypes().stream()
+                .map(gt -> gt.hasAD() && !samplesWithInputAD.contains(gt.getSampleName())
+                        ? new GenotypeBuilder(gt).noAD().make() : gt)
+                .toList();
+        return new VariantContextBuilder(result).genotypes(genotypes).make();
+    }
+
     public ReferenceConfidenceVariantContextMerger(VariantAnnotatorEngine engine, final VCFHeader inputHeader) {
         this(engine, inputHeader, false, false);
     }

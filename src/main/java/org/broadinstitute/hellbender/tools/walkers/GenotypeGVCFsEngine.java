@@ -137,7 +137,9 @@ public class GenotypeGVCFsEngine
         final VariantContext regenotypedVC = somaticInput ? regenotypeSomaticVC(mergedVC, ref, features, outputNonVariants, tlodThreshold, sqThreshold, afTolerance) :
                 regenotypeVC(mergedVC, ref, features, outputNonVariants);
 
-        return regenotypedVC;
+        return somaticInput
+                ? ReferenceConfidenceVariantContextMerger.omitUndeclaredSomaticFallbackAD(regenotypedVC, variantsToProcess, outputHeader)
+                : regenotypedVC;
     }
 
 
