@@ -1256,4 +1256,61 @@ public class GenotypeGVCFsIntegrationTest extends CommandLineProgramTest {
         Assert.assertEquals(calledGenotypes.get(0).getAlleles().size(), 1);
         Assert.assertEquals(calledGenotypes.get(0).getAlleles().get(0), Allele.create("TA", false));
     }
+
+    @DataProvider(name = "somaticMissingAD")
+    public Object[][] somaticMissingAD() {
+        return new Object[][]{
+                {"missing-undeclared", false, null},
+                {"missing-declared", false, null},
+                {"single-alt", false, null},
+                {"mixed", false, new int[]{16, 13}},
+                {"dp-only", true, null}
+        };
+    }
+
+    @Test(dataProvider = "somaticMissingAD")
+    public void testSomaticAllelePruningWithMissingAD(final String fixture, final boolean hasSampleDP,
+                                                       final int[] measuredAD) throws IOException {
+        final File input = createTempFile("somatic-missing-ad", ".g.vcf");
+        Files.copy(getTestFile("somatic-missing-ad-" + fixture + ".g.vcf").toPath(),
+                input.toPath(), StandardCopyOption.REPLACE_EXISTING);
+        runCommandLine(new ArgumentsBuilder().addInput(input).getArgsList(), "IndexFeatureFile");
+
+        for (final boolean forced : new boolean[]{false, true}) {
+            final File output = createTempFile("somatic-missing-ad", ".vcf");
+            final ArgumentsBuilder args = new ArgumentsBuilder()
+                    .addReference(getTestFile("somatic-missing-ad-ref.fa"))
+                    .addVCF(input)
+                    .addOutput(output)
+                    .add(CombineGVCFs.SOMATIC_INPUT_LONG_NAME, true)
+                    .addInterval(new SimpleInterval("fabricated", 65, 65));
+            if (forced) {
+                args.add(GenotypeGVCFs.FORCE_OUTPUT_INTERVALS_NAME, "fabricated:65-65");
+            }
+            runCommandLine(args);
+
+            final List<VariantContext> calls = VariantContextTestUtils.getVariantContexts(output);
+            Assert.assertEquals(calls.size(), 1);
+            final VariantContext call = calls.get(0);
+            Assert.assertEquals(call.getAlternateAlleles(), Collections.singletonList(Allele.create("C")));
+            Assert.assertEquals(call.getAttributeAsInt(VCFConstants.DEPTH_KEY, -1), 30);
+            final Genotype missing = call.getGenotype("missing");
+            Assert.assertEquals(missing.getGenotypeString(), "A/C");
+            Assert.assertEquals(Double.parseDouble(missing.getExtendedAttribute("AF").toString()), 0.43, 0.001);
+            Assert.assertEquals(Double.parseDouble(missing.getExtendedAttribute("TLOD").toString()), 20.0, 0.001);
+            Assert.assertEquals(missing.hasDP(), hasSampleDP);
+            Assert.assertEquals(missing.hasAD(), hasSampleDP);
+            if (hasSampleDP) {
+                Assert.assertEquals(missing.getDP(), 30);
+                Assert.assertEquals(missing.getAD(), new int[]{30, 0});
+            }
+            if (measuredAD != null) {
+                final Genotype measured = call.getGenotype("measured");
+                Assert.assertEquals(measured.getGenotypeString(), "A/C");
+                Assert.assertEquals(measured.getAD(), measuredAD);
+                Assert.assertEquals(Double.parseDouble(measured.getExtendedAttribute("AF").toString()), 0.43, 0.001);
+                Assert.assertEquals(Double.parseDouble(measured.getExtendedAttribute("TLOD").toString()), 22.0, 0.001);
+            }
+        }
+    }
 }

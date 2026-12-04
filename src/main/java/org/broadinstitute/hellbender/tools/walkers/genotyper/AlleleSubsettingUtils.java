@@ -198,7 +198,9 @@ public final class AlleleSubsettingUtils {
                 }
             }
             gb.alleles(keepGTAlleles);
-            gb.AD(generateAD(g.getAD(), relevantIndices));
+            if (g.hasAD()) {
+                gb.AD(generateAD(g.getAD(), relevantIndices));
+            }
             Set<String> keys = g.getExtendedAttributes().keySet();
             for (final String key : keys) {
                 final VCFFormatHeaderLine headerLine = outputHeader.getFormatHeaderLine(key);
