@@ -9,3 +9,7 @@ src/test/resources/large/funcotator/funcotator_dataSources/simple_uniprot/hg38 -
 src/test/resources/large/** filter=lfs diff=lfs merge=lfs -text
 src/main/resources/large/** filter=lfs diff=lfs merge=lfs -text
 *.psd filter=lfs diff=lfs merge=lfs -text
+src/test/resources/org/broadinstitute/hellbender/tools/walkers/GenotypeGVCFs/single-sample-phase.fa text eol=lf
+src/test/resources/org/broadinstitute/hellbender/tools/walkers/GenotypeGVCFs/single-sample-phase.fa.fai text eol=lf
+src/test/resources/org/broadinstitute/hellbender/tools/walkers/GenotypeGVCFs/two-sample-somatic-phase.g.vcf text eol=lf
+src/test/resources/org/broadinstitute/hellbender/tools/walkers/GenotypeGVCFs/threeSamples.MT.vcf text eol=lf

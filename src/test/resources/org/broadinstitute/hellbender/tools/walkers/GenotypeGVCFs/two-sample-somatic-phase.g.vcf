@@ -1,0 +1,19 @@
+##fileformat=VCFv4.2
+##FORMAT=<ID=DP,Number=1,Type=Integer,Description="Approximate read depth (reads with MQ=255 or with bad mates are filtered)">
+##FORMAT=<ID=GQ,Number=1,Type=Integer,Description="Genotype Quality">
+##FORMAT=<ID=GT,Number=1,Type=String,Description="Genotype">
+##FORMAT=<ID=MIN_DP,Number=1,Type=Integer,Description="Minimum DP observed within the GVCF block">
+##FORMAT=<ID=PGT,Number=1,Type=String,Description="Synthetic physical genotype">
+##FORMAT=<ID=PID,Number=1,Type=String,Description="Synthetic phase identifier">
+##FORMAT=<ID=PL,Number=G,Type=Integer,Description="Normalized, Phred-scaled likelihoods for genotypes as defined in the VCF specification">
+##FORMAT=<ID=PS,Number=1,Type=Integer,Description="Synthetic phase set">
+##INFO=<ID=END,Number=1,Type=Integer,Description="Stop position of the interval">
+##contig=<ID=fixture,length=200>
+##INFO=<ID=DP,Number=1,Type=Integer,Description="Depth">
+##FORMAT=<ID=AD,Number=R,Type=Integer,Description="Allelic depths">
+##FORMAT=<ID=AF,Number=A,Type=Float,Description="Allele fraction">
+##FORMAT=<ID=SQ,Number=A,Type=Float,Description="Somatic quality">
+#CHROM	POS	ID	REF	ALT	QUAL	FILTER	INFO	FORMAT	SampleA	SampleB
+fixture	100	.	ATCG	A,AG,<NON_REF>	.	.	DP=45	GT:AD:AF:DP:PGT:PID:PS:SQ	2|0:10,0,10,0:0.0,0.5,0.0:20:1|0:probe_SampleA:100:0,30,0	2|0:15,0,10,0:0.0,0.4,0.0:25:1|0:probe_SampleB:100:0,30,0
+fixture	140	.	A	C,<NON_REF>	.	.	DP=45	GT:AD:AF:DP:PGT:PID:PS:SQ	1|0:10,10,0:0.5,0.0:20:1|0:probe_SampleA:100:30,0	1|0:15,10,0:0.4,0.0:25:1|0:probe_SampleB:100:30,0
+fixture	150	.	A	G,<NON_REF>	.	.	DP=45	GT:AD:AF:DP:PGT:PID:PS:SQ	0|1:10,10,0:0.5,0.0:20:0|1:probe_SampleA:100:30,0	1|0:15,10,0:0.4,0.0:25:1|0:probe_SampleB:100:30,0
