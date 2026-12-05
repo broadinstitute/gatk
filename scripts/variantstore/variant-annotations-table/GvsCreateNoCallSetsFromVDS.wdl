@@ -26,6 +26,8 @@ version 1.0
 # 2,000 locations, it reads only the blocks that hold one of them. A script variable holds at most 1 MB, which is
 # 65,536 locations. That limit applies to the VIDs as well, at far fewer of them, so pass a long VID list to both
 # functions as a subquery. Only the locations have to be a variable.
+#
+# scripts/variantstore/docs/aou/COHORT_AN.md is the guide for callers of the two functions.
 import "../wdl/GvsUtils.wdl" as Utils
 import "GvsCreateParticipantMappingFromVDS.wdl" as ParticipantMapping
 
