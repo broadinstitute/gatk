@@ -68,4 +68,20 @@ public class MTLowHeteroplasmyFilterToolTest extends CommandLineProgramTest {
                 "exprected no variants to have " + GATKVCFConstants.LOW_HET_FILTER_NAME + " filter.");
     }
 
+    @Test
+    public void testLowHetThresholdArgumentIsUsed() {
+        // with a threshold of 0 no allele fraction is low het, so even max-allowed-low-hets 0 filters nothing
+        final File outputFile = createTempFile("low-het-threshold-test", ".vcf");
+        final ArgumentsBuilder argsBuilder = new ArgumentsBuilder()
+                .addReference(MITO_REF.getAbsolutePath())
+                .add(StandardArgumentDefinitions.VARIANT_SHORT_NAME, NA12878_MITO_FILTERED_VCF.getAbsolutePath())
+                .add(MTLowHeteroplasmyFilterTool.MAX_ALLOWED_LOW_HETS_LONG_NAME, 0)
+                .add(MTLowHeteroplasmyFilterTool.LOW_HET_THRESHOLD_LONG_NAME, 0.0)
+                .addOutput(outputFile);
+        runCommandLine(argsBuilder);
+        Assert.assertTrue(VariantContextTestUtils.streamVcf(outputFile)
+                .map(VariantContext::getFilters).noneMatch(filterSet -> filterSet.contains(GATKVCFConstants.LOW_HET_FILTER_NAME)),
+                "expected no variants to have " + GATKVCFConstants.LOW_HET_FILTER_NAME + " filter with a low het threshold of 0.");
+    }
+
 }
