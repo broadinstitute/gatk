@@ -134,7 +134,8 @@ public class PostProcessReadsForRSEM extends GATKTool {
      */
     public boolean passesRSEMFilter(final GATKRead read1, final GATKRead read2) {
         if (read1 == null || read2 == null){
-            logger.warn("read1 or read2 is null. This read will not be output. " + read1.getName());
+            final GATKRead presentRead = read1 != null ? read1 : read2;
+            logger.warn("read1 or read2 is null. This read will not be output. " + (presentRead != null ? presentRead.getName() : ""));
             return false;
         }
         // If either of the pair is unmapped, throw out.
@@ -212,8 +213,8 @@ public class PostProcessReadsForRSEM extends GATKTool {
         final boolean isRead1 = true;
         final Map<Boolean, List<GATKRead>> groupedByRead1 =
                 secondaryAlignments.stream().collect(Collectors.groupingBy(r -> r.isFirstOfPair()));
-        final List<GATKRead> read1Reads = groupedByRead1.get(isRead1);
-        final List<GATKRead> read2Reads = groupedByRead1.get(!isRead1);
+        final List<GATKRead> read1Reads = groupedByRead1.getOrDefault(isRead1, Collections.emptyList());
+        final List<GATKRead> read2Reads = groupedByRead1.getOrDefault(!isRead1, Collections.emptyList());
         if(read1Reads.size() != read2Reads.size()){
             logger.warn("Num read1s != num read2s among the secondary alignments; " +
                     secondaryAlignments.get(0).getName());

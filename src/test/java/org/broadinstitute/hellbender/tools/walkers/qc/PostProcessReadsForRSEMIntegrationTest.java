@@ -8,6 +8,9 @@ import org.testng.Assert;
 import org.testng.annotations.Test;
 
 import java.io.File;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Iterator;
 import java.util.List;
@@ -55,5 +58,31 @@ public class PostProcessReadsForRSEMIntegrationTest extends CommandLineProgramTe
             i++;
         }
 
+    }
+
+    @Test
+    public void testIncompletePairsAreSkipped() throws IOException {
+        // "lone" has only a second-of-pair primary alignment; "pair" has a primary pair plus a
+        // first-of-pair secondary alignment whose mate is absent. Neither should cause an exception.
+        final File input = createTempFile("incomplete_pairs", ".sam");
+        Files.write(input.toPath(), Arrays.asList(
+                "@HD\tVN:1.6\tSO:queryname",
+                "@SQ\tSN:t1\tLN:1000",
+                "lone\t131\tt1\t100\t60\t10M\t=\t200\t110\tACGTACGTAC\tIIIIIIIIII",
+                "pair\t67\tt1\t100\t60\t10M\t=\t200\t110\tACGTACGTAC\tIIIIIIIIII",
+                "pair\t131\tt1\t200\t60\t10M\t=\t100\t-110\tACGTACGTAC\tIIIIIIIIII",
+                "pair\t323\tt1\t500\t60\t10M\t=\t600\t110\tACGTACGTAC\tIIIIIIIIII"));
+        final File output = createTempFile("output", ".bam");
+
+        final ArgumentsBuilder args = new ArgumentsBuilder();
+        args.addInput(input);
+        args.addOutput(output);
+        runCommandLine(args, PostProcessReadsForRSEM.class.getSimpleName());
+
+        final List<String> outputReads = new ArrayList<>();
+        try (final ReadsPathDataSource outputReadSource = new ReadsPathDataSource(output.toPath())) {
+            outputReadSource.forEach(r -> outputReads.add(r.getName() + ":" + r.getStart()));
+        }
+        Assert.assertEquals(outputReads, Arrays.asList("pair:100", "pair:200"));
     }
 }
