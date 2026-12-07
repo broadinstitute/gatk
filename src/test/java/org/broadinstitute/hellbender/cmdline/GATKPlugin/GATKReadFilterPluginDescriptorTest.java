@@ -556,7 +556,8 @@ public class GATKReadFilterPluginDescriptorTest extends GATKBaseTest {
         Assert.assertEquals(allFilters.get(0).getClass(), ReadFilter.ReadFilterNegate.class);
     }
 
-    @Test(expectedExceptions = CommandLineException.class)
+    @Test(expectedExceptions = CommandLineException.class,
+            expectedExceptionsMessageRegExp = ".*The read filter\\(s\\): GoodCigarReadFilter are both enabled and inverted.*")
     public void testEnableInvertConflict() {
         CommandLineParser clp = new CommandLineArgumentParser(
                 new Object(),

@@ -310,7 +310,7 @@ public class GATKReadFilterPluginDescriptor extends CommandLinePluginDescriptor<
         final Set<String> enabledAndInverted = new HashSet<>(userArgs.getUserEnabledReadFilterNames());
         enabledAndInverted.retainAll(userArgs.getUserEnabledInvertedReadFilterNames());
         if (!enabledAndInverted.isEmpty()) {
-            final String badFiltersList = Utils.join(", ", enabledAndDisabled);
+            final String badFiltersList = Utils.join(", ", enabledAndInverted);
             throw new CommandLineException(
                     String.format("The read filter(s): %s are both enabled and inverted", badFiltersList));
         }
