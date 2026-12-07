@@ -1,10 +1,20 @@
 package org.broadinstitute.hellbender.tools.walkers.mutect.filtering;
 
 import com.google.common.primitives.Doubles;
+import htsjdk.variant.variantcontext.Allele;
+import htsjdk.variant.variantcontext.GenotypeBuilder;
+import htsjdk.variant.variantcontext.VariantContext;
+import htsjdk.variant.variantcontext.VariantContextBuilder;
+import htsjdk.variant.vcf.VCFHeader;
 import org.broadinstitute.hellbender.tools.walkers.mutect.Mutect2;
 import org.testng.Assert;
 import org.testng.annotations.DataProvider;
 import org.testng.annotations.Test;
+
+import java.io.File;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.List;
 
 public class Mutect2FilteringEngineUnitTest {
     @DataProvider(name = "falsePositiveRateData")
@@ -26,5 +36,27 @@ public class Mutect2FilteringEngineUnitTest {
                                        final double expectedThreshold) {
         final double threshold = ThresholdCalculator.calculateThresholdBasedOnFalseDiscoveryRate(Doubles.asList(posteriors), maxErrorRate);
         Assert.assertEquals(threshold, expectedThreshold);
+    }
+
+    @DataProvider(name = "symbolicAlleleOrder")
+    public Object[][] makeSymbolicAlleleOrderData() {
+        final Allele ref = Allele.create("A", true);
+        final Allele alt = Allele.create("C");
+        return new Object[][]{
+                {Arrays.asList(ref, alt, Allele.NON_REF_ALLELE)},
+                {Arrays.asList(ref, Allele.NON_REF_ALLELE, alt)},
+        };
+    }
+
+    // a site whose only real alt allele passes every filter must not be failed, wherever the symbolic allele is
+    @Test(dataProvider = "symbolicAlleleOrder")
+    public void testSymbolicAltAlleleDoesNotFailPassingSite(final List<Allele> alleles) {
+        final Mutect2FilteringEngine engine = new Mutect2FilteringEngine(new M2FiltersArgumentCollection(),
+                new VCFHeader(Collections.emptySet(), Collections.singletonList("tumor")), new File("nonexistent.stats"));
+        final VariantContext vc = new VariantContextBuilder("source", "1", 100, 100, alleles)
+                .genotypes(new GenotypeBuilder("tumor", alleles.subList(0, 2)).make())
+                .make();
+        final VariantContext filtered = engine.applyFiltersAndAccumulateOutputStats(vc, null);
+        Assert.assertFalse(filtered.isFiltered(), "unexpected site filters " + filtered.getFilters());
     }
 }
