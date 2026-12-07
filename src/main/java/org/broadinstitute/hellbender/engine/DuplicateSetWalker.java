@@ -106,7 +106,7 @@ public abstract class DuplicateSetWalker extends ReadWalker {
     public abstract void apply(ReadsWithSameUMI readsWithSameUMI, ReferenceContext referenceContext, FeatureContext featureContext );
 
     private void processLastReadSet(){
-        if (currentReadsWithSameUMI.getReads().size() > 0){
+        if (currentReadsWithSameUMI.getReads().size() > 0 && !rejectSet(currentReadsWithSameUMI)){
             apply(currentReadsWithSameUMI,
                     new ReferenceContext(reference, currentReadsWithSameUMI.getInterval()),
                     new FeatureContext(features, currentReadsWithSameUMI.getInterval()));
