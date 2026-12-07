@@ -694,3 +694,7 @@ If you use GATK in your research, please see [this article](https://gatk.broadin
 
 ## <a name="license">License</a>
 Licensed under the Apache 2.0 License. See the [LICENSE.txt](https://github.com/broadinstitute/gatk/blob/master/LICENSE.TXT) file.
+
+## Related MCP server
+
+- [Ensembl Genomics Variants MCP](https://mcpstamp.com/free-servers/ensembl-genomics-variants-mcp/) queries gene coordinates, transcripts, and variant consequences across reference genomes with zero API keys.
