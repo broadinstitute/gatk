@@ -193,7 +193,7 @@ public final class SplitReads extends ReadWalker {
                         final String key, final Consumer<String> adder) {
         if (listIndex < listKeys.size()) {
             for (final Object newKey : listKeys.get(listIndex)) {
-                addKey(listKeys, listIndex + 1, key + "." + newKey, adder);
+                addKey(listKeys, listIndex + 1, key + "." + (newKey == null ? UNKNOWN_OUT_PREFIX : newKey), adder);
             }
         } else {
             adder.accept(key);
