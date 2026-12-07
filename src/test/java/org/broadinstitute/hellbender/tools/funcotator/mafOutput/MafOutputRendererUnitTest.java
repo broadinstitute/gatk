@@ -25,7 +25,11 @@ import org.testng.annotations.Test;
 
 import java.io.File;
 import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
+import java.text.SimpleDateFormat;
+import java.time.ZoneOffset;
+import java.time.ZonedDateTime;
 import java.util.*;
 
 /**
@@ -1175,6 +1179,40 @@ public class MafOutputRendererUnitTest extends GATKBaseTest {
         }
         catch (final IOException ex) {
             throw new GATKException("ERROR comparing text files: " + outFile.toURI().toString() + " and " + expectedFile.toURI().toString(), ex);
+        }
+    }
+
+    @Test
+    public void testHeaderDateIsYearMonthDayAnd24HourTime() throws IOException {
+        final TimeZone originalTimeZone = TimeZone.getDefault();
+        try {
+            // Use a fixed offset that puts the local time between 15:00 and 16:59, where a 12-hour clock cannot match
+            int offsetHours = 15 - ZonedDateTime.now(ZoneOffset.UTC).getHour();
+            if (offsetHours > 14) {
+                offsetHours -= 24;
+            } else if (offsetHours < -12) {
+                offsetHours += 24;
+            }
+            TimeZone.setDefault(TimeZone.getTimeZone(ZoneOffset.ofHours(offsetHours)));
+
+            final SimpleDateFormat expectedFormat = new SimpleDateFormat("yyyyMMdd'T'HHmmss");
+            final long before = System.currentTimeMillis() / 1000 * 1000;
+            final File outFile = getSafeNonExistentFile("TestMafOutputHeaderDate.maf");
+            createMafOutputRenderer(outFile, FuncotatorTestConstants.REFERENCE_VERSION_HG19).close();
+            final long after = System.currentTimeMillis();
+
+            final Set<String> expectedDates = new HashSet<>();
+            for (long t = before; t <= after; t += 1000) {
+                expectedDates.add(expectedFormat.format(new Date(t)));
+            }
+            final String dateLine = Files.readAllLines(outFile.toPath()).stream()
+                    .filter(line -> line.contains(" | Date "))
+                    .findFirst()
+                    .orElseThrow(() -> new AssertionError("No Date in MAF header of " + outFile));
+            final String date = dateLine.split(" \\| Date ")[1].split(" ")[0];
+            Assert.assertTrue(expectedDates.contains(date), "Header date " + date + " is not one of " + expectedDates);
+        } finally {
+            TimeZone.setDefault(originalTimeZone);
         }
     }
 
