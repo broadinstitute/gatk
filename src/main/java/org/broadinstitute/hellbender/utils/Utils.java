@@ -44,7 +44,9 @@ public final class Utils {
 
     private Utils(){}
 
-    private final static DateTimeFormatter longDateTimeFormatter = DateTimeFormatter.ofLocalizedDateTime(FormatStyle.LONG);
+    // Explicit locale: this class is initialized before Main calls forceJVMLocaleToUSEnglish(), so the default locale
+    // here is still the user's one
+    private final static DateTimeFormatter longDateTimeFormatter = DateTimeFormatter.ofLocalizedDateTime(FormatStyle.LONG).withLocale(Locale.US);
 
     /**
      *  Static random number generator and seed.
