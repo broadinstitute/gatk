@@ -40,7 +40,7 @@ public abstract class PerAlleleAnnotation implements InfoFieldAnnotation {
                 .filter(ba -> ba.isInformative() && isUsableRead(ba.evidence))
                 .forEach(ba -> getValueForRead(ba.evidence, vc).ifPresent(v -> values.get(ba.allele).add(v)));
 
-        final int[] statistics = vc.getAlleles().stream().filter(this::includeAllele).mapToInt(a -> aggregate(values.get(a))).toArray();
+        final int[] statistics = vc.getAlleles().stream().filter(this::includeAllele).mapToInt(a -> aggregate(values.getOrDefault(a, Collections.emptyList()))).toArray();
         return ImmutableMap.of(getVcfKey(), statistics);
     }
 

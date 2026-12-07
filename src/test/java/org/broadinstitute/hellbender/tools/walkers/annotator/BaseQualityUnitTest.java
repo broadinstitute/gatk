@@ -71,4 +71,25 @@ public class BaseQualityUnitTest {
 
         Assert.assertEquals(medianAltQuals[1], 25);
     }
+
+    @Test
+    public void testVariantAlleleMissingFromLikelihoods() {
+        final SAMFileHeader SAM_HEADER = ArtificialReadUtils.createArtificialSamHeader(10, 0, 1000);
+        final Allele refAllele = Allele.create((byte) 'A', true);
+        final Allele altAllele = Allele.create((byte) 'C', false);
+        final Allele altAlleleWithoutLikelihoods = Allele.create((byte) 'G', false);
+
+        // the variant has an alt allele that the likelihoods do not
+        final VariantContext vc = new VariantContextBuilder("source", "5", 20, 20, Arrays.asList(refAllele, altAllele, altAlleleWithoutLikelihoods)).make();
+        final AlleleList<Allele> alleleList = new IndexedAlleleList<>(Arrays.asList(refAllele, altAllele));
+
+        final GATKRead read = ArtificialReadUtils.createArtificialRead(SAM_HEADER, "read", 5, 19, "ACG".getBytes(), new byte[]{4, 30, 55}, "3M");
+        read.setMappingQuality(60);
+        final Map<String, List<GATKRead>> readMap = Collections.singletonMap(SAMPLE, Collections.singletonList(read));
+        final AlleleLikelihoods<GATKRead, Allele> likelihoods = new AlleleLikelihoods<>(new IndexedSampleList(SAMPLE), alleleList, readMap);
+        likelihoods.sampleMatrix(0).set(1, 0, 10);
+
+        final int[] medianQuals = (int[]) new BaseQuality().annotate(null, vc, likelihoods).get(GATKVCFConstants.MEDIAN_BASE_QUALITY_KEY);
+        Assert.assertEquals(medianQuals, new int[]{0, 30, 0});
+    }
 }
