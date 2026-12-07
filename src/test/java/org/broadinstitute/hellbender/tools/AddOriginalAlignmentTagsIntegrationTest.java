@@ -7,6 +7,8 @@ import org.broadinstitute.hellbender.CommandLineProgramTest;
 import org.testng.annotations.Test;
 
 import java.io.File;
+import java.io.IOException;
+import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Iterator;
@@ -79,5 +81,21 @@ public final class AddOriginalAlignmentTagsIntegrationTest extends CommandLinePr
         assertEquals(readsInBam, 6);
     }
 
+    @Test()
+    public void testReadWithoutNM() throws IOException {
+        // the SAM spec allows the NM field of OA to be empty, but not the literal "null"
+        final File sam = createTempFile("noNM", ".sam");
+        Files.write(sam.toPath(), Arrays.asList(
+                "@HD\tVN:1.6\tSO:coordinate",
+                "@SQ\tSN:chrM\tLN:16569",
+                "@RG\tID:rg1\tSM:sample1",
+                "read1\t97\tchrM\t5\t60\t4M\t=\t100\t99\tACGT\tIIII\tRG:Z:rg1"));
+        final File oaAddedBam = createTempFile("oaAdded", ".bam");
 
+        runCommandLine(Arrays.asList("-I", sam.getPath(), "-O", oaAddedBam.getPath()));
+
+        final SamReader out = SamReaderFactory.makeDefault().open(oaAddedBam);
+        final SAMRecord r = out.iterator().next();
+        assertEquals(r.getAttribute(AddOriginalAlignmentTags.OA_TAG_NAME), "chrM,5,+,4M,60,;");
+    }
 }
