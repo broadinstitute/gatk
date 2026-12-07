@@ -108,6 +108,50 @@ public class CalculateContaminationIntegrationTest extends CommandLineProgramTes
     }
 
 
+    // half the sites have depth 107 with 7 contaminant reads, the other half depth 214 and no contamination.
+    // A high-coverage ratio threshold of 1.2 (relative to the mean depth of 160.5) must leave only the contaminated half.
+    @Test
+    public void testCoverageRatioThresholds() {
+        final RandomGenerator randomGenerator = RandomGeneratorFactory.createRandomGenerator(new Random(111));
+        final UniformRealDistribution alleleFrequencyDistribution = new UniformRealDistribution(randomGenerator, 0.05, 0.3);
+        final int contaminantDepth = 7;
+        final int sampleDepth = 100;
+
+        final List<PileupSummary> ps = new ArrayList<>();
+        for (int n = 0; n < 4000; n++) {
+            final boolean contaminatedSite = n % 2 == 0;
+            final int siteSampleDepth = contaminatedSite ? sampleDepth : 2 * (sampleDepth + contaminantDepth);
+            final int siteContaminantDepth = contaminatedSite ? contaminantDepth : 0;
+            final double alleleFrequency = alleleFrequencyDistribution.sample();
+            int altCount = siteContaminantDepth == 0 ? 0 : new BinomialDistribution(randomGenerator, siteContaminantDepth, alleleFrequency).sample();
+            if (randomGenerator.nextDouble() < 2 * alleleFrequency * (1 - alleleFrequency)) {
+                altCount += new BinomialDistribution(randomGenerator, siteSampleDepth, 0.5).sample();
+            }
+            ps.add(new PileupSummary("chr1", n * 100000, siteSampleDepth + siteContaminantDepth - altCount, altCount, 0, alleleFrequency));
+        }
+
+        final File psTable = createTempFile("pileups", ".table");
+        PileupSummary.writeToFile("SAMPLE", ps, psTable);
+        final File contaminationTable = createTempFile("contamination", ".table");
+
+        final ArgumentsBuilder args = new ArgumentsBuilder()
+                .addInput(psTable)
+                .addOutput(contaminationTable)
+                .add(CalculateContamination.HIGH_COVERAGE_RATIO_THRESHOLD_NAME, 1.2);
+        runCommandLine(args);
+
+        final double calculatedContamination = ContaminationRecord.readFromFile(contaminationTable).get(0).getContamination();
+        Assert.assertEquals(calculatedContamination, (double) contaminantDepth / (sampleDepth + contaminantDepth), 0.01);
+
+        // conversely, a low-coverage ratio threshold of 0.9 (relative to the median) leaves only the uncontaminated half
+        final ArgumentsBuilder lowArgs = new ArgumentsBuilder()
+                .addInput(psTable)
+                .addOutput(contaminationTable)
+                .add(CalculateContamination.LOW_COVERAGE_RATIO_THRESHOLD_NAME, 0.9);
+        runCommandLine(lowArgs);
+        Assert.assertEquals(ContaminationRecord.readFromFile(contaminationTable).get(0).getContamination(), 0.0, 0.01);
+    }
+
     // spike-in where even at 0% spikein the bam file still had some baseline contamination
     @Test(dataProvider = "spikeInData")
     public void testSpikeIn(final File pileupSummary, final double spikeIn, final double baselineContamination) {
