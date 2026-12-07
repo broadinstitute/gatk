@@ -1,12 +1,20 @@
 package org.broadinstitute.hellbender.tools.walkers.validation;
 
+import htsjdk.samtools.SAMFileHeader;
+import htsjdk.variant.variantcontext.writer.Options;
+import htsjdk.variant.variantcontext.writer.VariantContextWriter;
+import htsjdk.variant.variantcontext.writer.VariantContextWriterBuilder;
+import htsjdk.variant.vcf.VCFHeader;
 import org.broadinstitute.hellbender.CommandLineProgramTest;
 import org.broadinstitute.hellbender.cmdline.StandardArgumentDefinitions;
-import org.broadinstitute.hellbender.tools.walkers.validation.MixingFraction;
+import org.broadinstitute.hellbender.testutils.ArgumentsBuilder;
+import org.broadinstitute.hellbender.tools.walkers.mutect.M2TestingUtils;
 import org.testng.Assert;
 import org.testng.annotations.Test;
 
 import java.io.File;
+import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -46,5 +54,28 @@ public class CalculateMixingFractionsIntegrationTest extends CommandLineProgramT
         final Map<String, Double> result = mixing.stream().collect(Collectors.toMap(MixingFraction::getSample, MixingFraction::getMixingFraction));
         Assert.assertEquals(result.get("SAMPLE1"), 0.31, 0.02);
         Assert.assertEquals(result.get("SAMPLE2"), 0.69, 0.02);
+    }
+
+    // rows should follow the sample order of the input VCF header, not hash order
+    @Test
+    public void testOutputFollowsHeaderSampleOrder() {
+        final List<String> samples = Arrays.asList("zebra", "alpha", "mike");
+        final SAMFileHeader samHeader = M2TestingUtils.createSamHeader("sample");
+        final File bam = createTempFile("reads", ".bam");
+        M2TestingUtils.getBareBonesSamWriter(bam, samHeader).close();
+
+        final File vcf = createTempFile("variants", ".vcf");
+        final VCFHeader vcfHeader = new VCFHeader(Collections.emptySet(), samples);
+        vcfHeader.setSequenceDictionary(samHeader.getSequenceDictionary());
+        try (final VariantContextWriter writer = new VariantContextWriterBuilder().setOutputFile(vcf).unsetOption(Options.INDEX_ON_THE_FLY).build()) {
+            writer.writeHeader(vcfHeader);
+        }
+
+        final File outputTable = createTempFile("mixing", ".table");
+        runCommandLine(new ArgumentsBuilder().addVCF(vcf).addInput(bam).addOutput(outputTable));
+
+        final List<String> outputSamples = MixingFraction.readMixingFractions(outputTable).stream()
+                .map(MixingFraction::getSample).collect(Collectors.toList());
+        Assert.assertEquals(outputSamples, samples);
     }
 }
