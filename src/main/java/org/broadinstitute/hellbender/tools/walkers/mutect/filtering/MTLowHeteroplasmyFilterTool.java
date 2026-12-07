@@ -47,7 +47,7 @@ public class MTLowHeteroplasmyFilterTool extends TwoPassVariantWalker {
     @Argument(fullName = LOW_HET_THRESHOLD_LONG_NAME,
             doc = "Threshold for determining a low heteroplasmy site. Default is 0.1",
             optional=true)
-    private final double lowHetThreshold = 0.1;
+    private double lowHetThreshold = 0.1;
 
     private boolean failedLowHet = false;
     private int unfilteredLowHetSites = 0;
