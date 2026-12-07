@@ -182,4 +182,31 @@ public final class HopscotchCollectionTest extends GATKBaseTest {
         Assert.assertEquals(hopscotchCollection.stream().mapToInt(i->i).min().orElse(-1), 0);
         Assert.assertEquals(hopscotchCollection.stream().mapToInt(i->i).max().orElse(-1), N_ENTRIES-1);
     }
+
+    @Test
+    void addAfterFailedHopscotchTest() {
+        // Occupy a run of more than Byte.MAX_VALUE consecutive buckets with single-entry chains, so that
+        // adding one more entry whose home bucket is the start of the run cannot hopscotch and forces a resize.
+        final HopscotchCollection<Integer> hopscotchCollection = new HopscotchCollection<>(1000);
+        final int capacity = hopscotchCollection.capacity();
+        final int runLength = Byte.MAX_VALUE + 10;
+        final Integer[] valueForBucket = new Integer[runLength];
+        Integer extraValue = null;
+        for ( int value = 0; extraValue == null; ++value ) {
+            final int bucket = hopscotchCollection.hashToIndex(value);
+            if ( bucket < runLength ) {
+                if ( valueForBucket[bucket] == null ) valueForBucket[bucket] = value;
+                else if ( bucket == 0 && Arrays.stream(valueForBucket).allMatch(Objects::nonNull) ) extraValue = value;
+            }
+        }
+        final List<Integer> values = new ArrayList<>(Arrays.asList(valueForBucket));
+        values.add(extraValue);
+
+        values.forEach(hopscotchCollection::add);
+        Assert.assertTrue(hopscotchCollection.capacity() > capacity, "test did not force a resize");
+        Assert.assertEquals(hopscotchCollection.size(), values.size());
+        for ( final Integer value : values ) {
+            Assert.assertTrue(hopscotchCollection.contains(value), "missing " + value);
+        }
+    }
 }
