@@ -60,6 +60,11 @@ public final class SplitReadsIntegrationTest extends CommandLineProgramTest {
         byUnknown.put(".whatever", 2);
         byUnknown.put("."  + SplitReads.UNKNOWN_OUT_PREFIX, 17);
 
+        // test that "unknown" is also used when splitting by several attributes
+        final Map<String, Integer> bySampleAndRGAndUnknownLibrary = new TreeMap<>();
+        bySampleAndRGAndUnknownLibrary.put(".Momma.0." + SplitReads.UNKNOWN_OUT_PREFIX, 17);
+        bySampleAndRGAndUnknownLibrary.put(".Poppa.1.whatever", 2);
+
         final Function<SamReader.Type, Stream<Object[]>> argTests = t -> Stream.of(
                 new Object[]{t, TEST_DATA_GOOD_READS_PREFIX, Collections.<String>emptyList(), byNone},
                 new Object[]{t, TEST_DATA_GOOD_READS_PREFIX, Collections.singletonList(SplitReads.SAMPLE_SHORT_NAME), bySample},
@@ -72,7 +77,13 @@ public final class SplitReadsIntegrationTest extends CommandLineProgramTest {
                         SplitReads.LIBRARY_NAME_SHORT_NAME),
                         bySampleAndRGAndLibrary
                 },
-                new Object[]{t, TEST_DATA_MISSING_LIB__PREFIX, Collections.singletonList(SplitReads.LIBRARY_NAME_SHORT_NAME), byUnknown}
+                new Object[]{t, TEST_DATA_MISSING_LIB__PREFIX, Collections.singletonList(SplitReads.LIBRARY_NAME_SHORT_NAME), byUnknown},
+                new Object[]{t, TEST_DATA_MISSING_LIB__PREFIX, Arrays.asList(
+                        SplitReads.SAMPLE_SHORT_NAME,
+                        SplitReads.READ_GROUP_SHORT_NAME,
+                        SplitReads.LIBRARY_NAME_SHORT_NAME),
+                        bySampleAndRGAndUnknownLibrary
+                }
         );
 
         return getSamReaderTypes()
@@ -117,6 +128,10 @@ public final class SplitReadsIntegrationTest extends CommandLineProgramTest {
                     getReadCounts(outputDir, baseName, outputFileName),
                     (int)splitCount.getValue(),
                     "unexpected read count for " + outputFileName);
+        }
+        try (final Stream<Path> outputs = Files.list(outputDir)) {
+            Assert.assertFalse(outputs.anyMatch(p -> p.getFileName().toString().contains(".null.")),
+                    "a missing attribute should be written as " + SplitReads.UNKNOWN_OUT_PREFIX);
         }
     }
 
