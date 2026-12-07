@@ -138,7 +138,8 @@ public class CondenseDepthEvidence extends FeatureWalker<DepthEvidence> {
             return;
         }
         final int intervalLength = accumulator.getLengthOnReference();
-        if ( !isAdjacent(accumulator, feature) || intervalLength >= maxIntervalLength ) {
+        if ( !isAdjacent(accumulator, feature) ||
+                intervalLength + feature.getLengthOnReference() > maxIntervalLength ) {
             if ( intervalLength >= minIntervalLength ) {
                 outputSink.write(accumulator);
             }
