@@ -1861,8 +1861,10 @@ public final class AnalyzeSaturationMutagenesis extends GATKTool {
     private static ReadReport rejectRead( final GATKRead read, final ReportType reportType ) {
         readCounts.bumpCount(reportType);
         if ( rejectedReadsBAMWriter != null ) {
-            read.setAttribute(ReportType.REPORT_TYPE_ATTRIBUTE_KEY, reportType.attributeValue);
-            rejectedReadsBAMWriter.addRead(read);
+            // write a copy: the read is tagged again later (in processReport), possibly before an asynchronous writer encodes it
+            final GATKRead rejectedRead = read.copy();
+            rejectedRead.setAttribute(ReportType.REPORT_TYPE_ATTRIBUTE_KEY, reportType.attributeValue);
+            rejectedReadsBAMWriter.addRead(rejectedRead);
         }
         return ReadReport.NULL_REPORT;
     }
@@ -1976,9 +1978,9 @@ public final class AnalyzeSaturationMutagenesis extends GATKTool {
     }
 
 
-    private static void processReport( final GATKRead read,
-                                       final ReadReport readReport,
-                                       final ReportTypeCounts counts ) {
+    @VisibleForTesting static void processReport( final GATKRead read,
+                                                  final ReadReport readReport,
+                                                  final ReportTypeCounts counts ) {
         final ReportType reportType = readReport.updateCounts(codonTracker, variationCounts, reference);
         counts.bumpCount(reportType);
         if ( reportType.attributeValue != null && rejectedReadsBAMWriter != null ) {
