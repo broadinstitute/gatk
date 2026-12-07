@@ -4,6 +4,7 @@ import org.apache.commons.io.FileUtils;
 import org.broadinstitute.hellbender.CommandLineProgramTest;
 import org.broadinstitute.hellbender.cmdline.StandardArgumentDefinitions;
 import org.broadinstitute.hellbender.exceptions.GATKException;
+import org.broadinstitute.hellbender.exceptions.UserException;
 import org.broadinstitute.hellbender.testutils.ArgumentsBuilder;
 import org.broadinstitute.hellbender.utils.io.IOUtils;
 import org.testng.Assert;
@@ -14,6 +15,7 @@ import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Collections;
 
 /**
  * Class to test the {@link FuncotatorDataSourceDownloader}.
@@ -213,5 +215,23 @@ public class FuncotatorDataSourceDownloaderIntegrationTest extends CommandLinePr
         verifyDataSourcesExistThenDeleteThem(outputDataSourcesPath, doExtract);
     }
 
+    @Test
+    void testCorruptDownloadIsRemoved() throws IOException {
+        final File tmpDir = createTempDir("FuncotatorDataSourceDownloaderIntegrationTest_testCorruptDownloadIsRemoved");
+        final Path dataSources = tmpDir.toPath().resolve("dataSources.tar.gz");
+        Files.write(dataSources, "not the expected data sources".getBytes());
+        final Path sha256 = tmpDir.toPath().resolve("dataSources.tar.gz.sha256");
+        Files.write(sha256, Collections.singletonList(
+                "0000000000000000000000000000000000000000000000000000000000000000  dataSources.tar.gz"));
+        final Path outputDataSourcesPath = tmpDir.toPath().resolve("downloaded.tar.gz");
 
+        final ArgumentsBuilder arguments = new ArgumentsBuilder();
+        arguments.add(FuncotatorDataSourceDownloader.TESTING_OVERRIDE_PATH_FOR_DATA_SOURCES_ARG, dataSources.toString());
+        arguments.add(FuncotatorDataSourceDownloader.TESTING_OVERRIDE_PATH_FOR_DATA_SOURCES_SHA256_ARG, sha256.toString());
+        arguments.add(StandardArgumentDefinitions.OUTPUT_SHORT_NAME, outputDataSourcesPath.toString());
+        arguments.add(FuncotatorDataSourceDownloader.VALIDATE_INTEGRITY_ARG_LONG_NAME, true);
+
+        Assert.assertThrows(UserException.class, () -> runCommandLine(arguments));
+        Assert.assertFalse(Files.exists(outputDataSourcesPath), "a download that fails its integrity check should be removed");
+    }
 }
