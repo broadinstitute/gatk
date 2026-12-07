@@ -613,7 +613,7 @@ public class JunctionTreeLinkedDeBruijnGraph extends AbstractReadThreadingGraph 
 
         private ThreadingNode(MultiSampleEdge edge) {
             prevEdge = edge;
-            childrenNodes = new HashMap<>(2);
+            childrenNodes = new LinkedHashMap<>(2); // insertion order: edges hash by identity, so HashMap order would vary between runs
         }
 
         /**
