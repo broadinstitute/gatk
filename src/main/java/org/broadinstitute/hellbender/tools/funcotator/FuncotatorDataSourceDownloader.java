@@ -308,6 +308,13 @@ public class FuncotatorDataSourceDownloader extends CommandLineProgram {
 
         // verify the hashes are the same:
         if ( !results.isDestFileValid() ) {
+            // Do not leave a corrupt file where it could be mistaken for valid data sources:
+            try {
+                Files.deleteIfExists(results.getDestination());
+            }
+            catch ( final IOException ex ) {
+                logger.warn("Could not delete corrupt data sources file: " + results.getDestination().toUri(), ex);
+            }
             throw new UserException("ERROR: downloaded data sources are corrupt!  Unexpected checksum: " + results.getChecksum() + " != " + results.getExpectedChecksum());
         }
         else {
