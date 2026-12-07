@@ -544,10 +544,13 @@ public final class GATKReportTable {
      }
 
     private void writeRow(final PrintStream out, final Object[] row) {
+        // Build the whole line first: formatting a padded value straight into the PrintStream
+        // pushes every pad character through its encoder (and to the file if it is unbuffered) one at a time.
+        final StringBuilder line = new StringBuilder();
         boolean needsPadding = false;
         for ( int i = 0; i < row.length; i++ ) {
             if ( needsPadding )
-                out.printf("  ");
+                line.append("  ");
             needsPadding = true;
 
             final Object obj = row[i];
@@ -567,10 +570,10 @@ public final class GATKReportTable {
                 }
             }
 
-            out.printf(info.getColumnFormat().getValueFormat(), value);
+            line.append(String.format(info.getColumnFormat().getValueFormat(), value));
         }
 
-        out.println();
+        out.println(line);
     }
 
     /**
