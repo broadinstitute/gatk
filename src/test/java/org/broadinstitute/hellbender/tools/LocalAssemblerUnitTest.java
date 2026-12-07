@@ -469,6 +469,43 @@ public class LocalAssemblerUnitTest {
         Assert.assertTrue(containsSeqOrRC(phaseRev2, scaffoldSeqs));
     }
 
+    // traversal and scaffold order (and orientation) must not depend on object identity hashes
+    @Test
+    public void testScaffoldOrderIsReproducible() {
+        final List<String> firstRun = assembleDogboneScaffolds();
+        for ( int run = 0; run < 10; ++run ) {
+            Assert.assertEquals(assembleDogboneScaffolds(), firstRun);
+        }
+    }
+
+    private static List<String> assembleDogboneScaffolds() {
+        final SAMFileHeader header =
+                ArtificialReadUtils.createArtificialSamHeader(1, 1, 100000000);
+        final List<GATKRead> reads = new ArrayList<>(4);
+        for ( final String seq : SEQS_FOR_DOGBONE_GRAPH ) {
+            final byte[] quals = new byte[seq.length() - 1];
+            Arrays.fill(quals, QMIN);
+            reads.add(ArtificialReadUtils.createArtificialRead(header,
+                    "read" + reads.size(), 0, 1, seq.substring(1).getBytes(), quals));
+            reads.add(ArtificialReadUtils.createArtificialRead(header,
+                    "read" + reads.size(), 0, 1, seq.substring(0, seq.length() - 1).getBytes(), quals));
+        }
+        final KmerSet<KmerAdjacency> kmers = new KmerSet<>(KMER_SET_CAPACITY);
+        LocalAssembler.kmerizeReads(reads, QMIN, kmers);
+        final List<ContigImpl> contigs = LocalAssembler.buildContigs(kmers);
+        LocalAssembler.connectContigs(contigs);
+        final List<Path> readPaths = LocalAssembler.pathReads(kmers, reads);
+        final Map<Contig,List<TransitPairCount>> contigTransitsMap =
+                LocalAssembler.collectTransitPairCounts(contigs, readPaths);
+        final List<Traversal> allTraversals = new ArrayList<>(
+                LocalAssembler.traverseAllPaths(contigs, readPaths, TOO_MANY_TRAVERSALS, contigTransitsMap));
+        final List<String> result =
+                allTraversals.stream().map(Traversal::getSequence).collect(Collectors.toList());
+        LocalAssembler.createScaffolds(allTraversals, TOO_MANY_SCAFFOLDS, MIN_SV_SIZE)
+                .forEach(scaffold -> result.add(scaffold.getSequence()));
+        return result;
+    }
+
     public boolean containsSeqOrRC( final String seq, final List<String> scaffoldSeqs ) {
         return scaffoldSeqs.contains(seq) ||
                 scaffoldSeqs.contains(SequenceUtil.reverseComplement(seq));
