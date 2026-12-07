@@ -94,6 +94,24 @@ public final class RecalDatumUnitTest extends GATKBaseTest {
         assertBasicFeaturesOfRecalDatum(copy, combinedCfg);
     }
 
+    @Test
+    public void testCombineDatumsWithTheSameReportedQuality() {
+        // Gathering scattered recalibration tables combines datums that share a reported quality. The result must be
+        // the same as a single datum holding the summed counts, whatever the counts.
+        for (final byte reportedQual : new byte[] {8, 17}) {
+            for (int n1 = 1; n1 <= 30; n1++) {
+                for (int n2 = 1; n2 <= 30; n2++) {
+                    final RecalDatum combined = new RecalDatum(n1, 1, reportedQual);
+                    combined.combine(new RecalDatum(n2, 1, reportedQual));
+                    final RecalDatum single = new RecalDatum(n1 + n2, 2, reportedQual);
+                    final String counts = "Q" + reportedQual + " n1=" + n1 + " n2=" + n2;
+                    Assert.assertEquals(combined.getReportedQuality(), (double) reportedQual, counts);
+                    Assert.assertEquals(combined.getEmpiricalQuality(), single.getEmpiricalQuality(), counts);
+                }
+            }
+        }
+    }
+
     @Test(dataProvider = "RecalDatumTestProvider")
     public void testRecalDatumModification(RecalDatumTestProvider cfg) {
         RecalDatum datum = cfg.makeRecalDatum();
