@@ -216,7 +216,7 @@ public class ValidateBasicSomaticShortMutations extends VariantWalker {
             results.add(basicValidationResult);
         }
 
-        final boolean normalArtifact = basicValidationResult.getNumAltSupportingReadsInNormal() > maxValidationNormalCount;
+        final boolean normalArtifact = basicValidationResult != null && basicValidationResult.getNumAltSupportingReadsInNormal() > maxValidationNormalCount;
         final boolean validated = !normalArtifact && basicValidationResult != null && basicValidationResult.isOutOfNoiseFloor();
         final boolean powered = normalArtifact || (basicValidationResult != null && basicValidationResult.getPower() > minPower);
 

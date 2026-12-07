@@ -11,6 +11,8 @@ import org.testng.Assert;
 import org.testng.annotations.Test;
 
 import java.io.File;
+import java.io.IOException;
+import java.nio.file.Files;
 import java.util.*;
 
 public class ValidateBasicSomaticShortMutationsIntegrationTest extends CommandLineProgramTest {
@@ -183,5 +185,32 @@ public class ValidateBasicSomaticShortMutationsIntegrationTest extends CommandLi
                         discoveryAltCoverage, discoveryAltCoverage + discoveryRefCoverage,
                         minCount));
         Assert.assertEquals(numSupportingAltReadsInValidationNormal, gtNumAltReadsInValidationNormal, "Discordance in alt count in validation normal at " + firstBaseInVariant);
+    }
+
+    @Test
+    public void testDiscoveryGenotypeWithZeroDepth() throws IOException {
+        // A discovery genotype with AD=0,0 cannot be validated; the tool should skip it rather than fail.
+        final File discoveryVcf = IOUtils.createTempFile("zeroDepth", ".vcf");
+        final String vcfText = new String(Files.readAllBytes(new File(TEST_DREAM_VCF).toPath()));
+        Files.write(discoveryVcf.toPath(), vcfText.replace("\t0/1:19,11:", "\t0/1:0,0:").getBytes());
+        final File outputFile = IOUtils.createTempFile("zeroDepth", ".seg");
+        final File summaryFile = IOUtils.createTempFile("zeroDepthSummary", ".txt");
+        final File annotatedVcf = IOUtils.createTempFile("zeroDepthAnnotated", ".vcf");
+        final List<String> arguments = Arrays.asList(
+                "--" + ValidateBasicSomaticShortMutations.SAMPLE_NAME_DISCOVERY_VCF_LONG_NAME, "synthetic.challenge.set1.tumor",
+                "-" + ValidateBasicSomaticShortMutations.SAMPLE_NAME_VALIDATION_CASE, "synthetic.challenge.set1.tumor",
+                "-" + ValidateBasicSomaticShortMutations.SAMPLE_NAME_VALIDATION_CONTROL, "synthetic.challenge.set1.normal",
+                "-" + StandardArgumentDefinitions.VARIANT_SHORT_NAME, discoveryVcf.getAbsolutePath(),
+                "-" + StandardArgumentDefinitions.INPUT_SHORT_NAME, TEST_DREAM_TUMOR_BAM,
+                "-" + StandardArgumentDefinitions.INPUT_SHORT_NAME, TEST_DREAM_NORMAL_BAM,
+                "-" + StandardArgumentDefinitions.REFERENCE_SHORT_NAME, REFERENCE,
+                "-" + StandardArgumentDefinitions.OUTPUT_SHORT_NAME, outputFile.getAbsolutePath(),
+                "-" + Concordance.SUMMARY_LONG_NAME, summaryFile.getAbsolutePath(),
+                "--" + ValidateBasicSomaticShortMutations.ANNOTATED_VCF_LONG_NAME, annotatedVcf.getAbsolutePath());
+        runCommandLine(arguments);
+
+        final List<BasicValidationResult> variantValidationResults = BasicValidationResult.read(new GATKPath(outputFile.getAbsolutePath()));
+        Assert.assertEquals(variantValidationResults.size(), 1);
+        Assert.assertEquals(variantValidationResults.get(0).getInterval(), new SimpleInterval("20", 10080550, 10080550));
     }
 }
