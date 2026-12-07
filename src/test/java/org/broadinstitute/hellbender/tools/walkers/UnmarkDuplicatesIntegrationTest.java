@@ -1,6 +1,7 @@
 package org.broadinstitute.hellbender.tools.walkers;
 
 
+import htsjdk.samtools.util.IOUtil;
 import htsjdk.samtools.SAMRecord;
 import htsjdk.samtools.SamReader;
 import htsjdk.samtools.SamReaderFactory;
@@ -51,9 +52,9 @@ public class UnmarkDuplicatesIntegrationTest extends CommandLineProgramTest {
         int duplicateCount = 0;
         final SamReaderFactory factory = SamReaderFactory.makeDefault();
         if(referenceFile != null) {
-            factory.referenceSequence(referenceFile);
+            factory.referenceSequence(IOUtil.toPath(referenceFile));
         }
-        try ( final SamReader reader = factory.open(bam) ) {
+        try ( final SamReader reader = factory.open(bam.toPath()) ) {
             for ( SAMRecord read : reader ) {
                 if ( read.getDuplicateReadFlag() ) {
                     ++duplicateCount;

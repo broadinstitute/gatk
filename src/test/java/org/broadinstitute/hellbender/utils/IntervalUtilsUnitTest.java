@@ -569,7 +569,7 @@ public final class IntervalUtilsUnitTest extends GATKBaseTest {
         SAMSequenceDictionary sd;
 
         final File testFile = new File ("src/test/resources/org/broadinstitute/hellbender/engine/Homo_sapiens_assembly38.headerOnly.vcf.gz");
-        try (VCFFileReader vcfReader = new VCFFileReader(testFile, false)) {
+        try (VCFFileReader vcfReader = new VCFFileReader(testFile.toPath(), false)) {
             sd = vcfReader.getFileHeader().getSequenceDictionary();
         }
 
@@ -1192,7 +1192,7 @@ public final class IntervalUtilsUnitTest extends GATKBaseTest {
         picardIntervals.add(new Interval(contig, intervalStart, intervalEnd, true, "dummyname"));
 
         File picardIntervalFile = createTempFile("testLoadIntervalsInvalidPicardIntervalHandling", ".intervals");
-        picardIntervals.write(picardIntervalFile);
+        picardIntervals.write(picardIntervalFile.toPath());
 
         List<String> intervalArgs = new ArrayList<>(1);
         intervalArgs.add(picardIntervalFile.getAbsolutePath());
@@ -1214,7 +1214,7 @@ public final class IntervalUtilsUnitTest extends GATKBaseTest {
         picardIntervals.add(new Interval(contig, intervalStart, intervalEnd, true, "dummyname"));
 
         final File picardIntervalFile = createTempFile("testIntervalFileToListInvalidPicardIntervalHandling", ".interval_list");
-        picardIntervals.write(picardIntervalFile);
+        picardIntervals.write(picardIntervalFile.toPath());
 
         // loadIntervals() will validate all intervals against the sequence dictionary in our genomeLocParser,
         // and should throw for all intervals in our invalidIntervalTestData set
@@ -1224,7 +1224,7 @@ public final class IntervalUtilsUnitTest extends GATKBaseTest {
     @DataProvider(name="invalidIntervalTestData")
     public Object[][] invalidIntervalDataProvider() throws Exception {
         File fastaFile = new File(publicTestDir + "exampleFASTA.fasta");
-        GenomeLocParser genomeLocParser = new GenomeLocParser(new IndexedFastaSequenceFile(fastaFile));
+        GenomeLocParser genomeLocParser = new GenomeLocParser(new IndexedFastaSequenceFile(fastaFile.toPath()));
 
         return new Object[][] {
                 new Object[] {genomeLocParser, "1", 10000000, 20000000},
@@ -1237,7 +1237,7 @@ public final class IntervalUtilsUnitTest extends GATKBaseTest {
     @DataProvider(name="negativeOneLengthIntervalTestData")
     public Object[][] negativeOneLengthIntervalDataProvider() throws Exception {
         File fastaFile = new File(publicTestDir + "exampleFASTA.fasta");
-        GenomeLocParser genomeLocParser = new GenomeLocParser(new IndexedFastaSequenceFile(fastaFile));
+        GenomeLocParser genomeLocParser = new GenomeLocParser(new IndexedFastaSequenceFile(fastaFile.toPath()));
 
         return new Object[][] {
                 new Object[] {genomeLocParser, "1", 2, 1},

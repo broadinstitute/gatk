@@ -114,7 +114,7 @@ public final class CreateHadoopBamSplittingIndex extends CommandLineProgram {
 
     private static void createOnlySplittingIndex(final File inputBam, final File index, final long granularity) {
         assertIsBam(inputBam);
-        try(SeekableStream in = new SeekableFileStream(inputBam);
+        try(SeekableStream in = new SeekableFileStream(inputBam.toPath());
             BufferedOutputStream out = new BufferedOutputStream(new FileOutputStream(index))) {
                 BAMSBIIndexer.createIndex(in, out, granularity);
         } catch (final IOException e) {
@@ -127,13 +127,13 @@ public final class CreateHadoopBamSplittingIndex extends CommandLineProgram {
         try(SamReader reader = SamReaderFactory.makeDefault()
                 .validationStringency(readValidationStringency)
                 .setOption(SamReaderFactory.Option.INCLUDE_SOURCE_IN_RECORDS, true)
-                .open(inputBam);
+                .open(inputBam.toPath());
             BufferedOutputStream out = new BufferedOutputStream(new FileOutputStream(index))) {
                 final SAMFileHeader header = reader.getFileHeader();
                 assertBamIsCoordinateSorted(header);
                 final SBIIndexWriter indexer = new SBIIndexWriter(out, granularity);
 
-                final BAMIndexer bamIndexer = new BAMIndexer(IOUtils.replaceExtension(index, FileExtensions.BAI_INDEX), header);
+                final BAMIndexer bamIndexer = new BAMIndexer(IOUtils.replaceExtension(index, FileExtensions.BAI_INDEX).toPath(), header);
                 BAMFileSpan lastFilePointer = null;
                 for(final SAMRecord read : reader){
                     BAMFileSpan filePointer = (BAMFileSpan) read.getFileSource().getFilePointer();
@@ -164,7 +164,7 @@ public final class CreateHadoopBamSplittingIndex extends CommandLineProgram {
 
 
     private static void assertIsBam(final File inputBam) {
-        if(!BamFileIoUtils.isBamFile(inputBam)) {
+        if(!BamFileIoUtils.isBamFile(inputBam.toPath())) {
             throw new UserException.BadInput("A splitting index is only relevant for a bam file, but a "
                     + "file with extension "+ Files.getFileExtension(inputBam.getName()) + " was specified.");
         }

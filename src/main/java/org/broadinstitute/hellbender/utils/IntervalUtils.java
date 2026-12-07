@@ -707,7 +707,7 @@ public final class IntervalUtils {
                 if(nextLoc == null || !nextLoc.getContig().equals(loc.getContig())) {
 
                     // Write out this part:
-                    outList.write(scatterParts.get(partIdx));
+                    outList.write(scatterParts.get(partIdx).toPath());
 
                     // Reset. If this part ran long, leave the excess in thisPartBases
                     // and the next will be a little shorter to compensate.
@@ -769,7 +769,7 @@ public final class IntervalUtils {
             for (final GenomeLoc loc : split) {
                 intervalList.add(toInterval(loc, locIndex++));
             }
-            intervalList.write(scatterParts.get(fileIndex++));
+            intervalList.write(scatterParts.get(fileIndex++).toPath());
         }
     }
 

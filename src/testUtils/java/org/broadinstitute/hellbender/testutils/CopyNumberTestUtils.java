@@ -29,7 +29,7 @@ public final class CopyNumberTestUtils {
     public static void assertFilesEqualUpToAllowedDeltaForDoubleValues(final File f1, final File f2, final double delta,
                                                                        final Logger logger) {
         try {
-            IOUtil.assertFilesEqual(f1, f2);
+            IOUtil.assertFilesEqual(f1.toPath(), f2.toPath());
         } catch (final SAMException e) {
             logger.warn(String.format("Files %s and %s failed exact-match test, attempting comparison of doubles at the %6.3e level...%n",
                     f1, f2, delta));

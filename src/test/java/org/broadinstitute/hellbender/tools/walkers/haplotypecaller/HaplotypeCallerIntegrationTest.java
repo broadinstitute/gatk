@@ -913,9 +913,9 @@ public class HaplotypeCallerIntegrationTest extends CommandLineProgramTest {
 
         // validate bamout companion files
         if (createBamoutIndex) {
-            Assert.assertNotNull(SamFiles.findIndex(bamOutput));
+            Assert.assertNotNull(SamFiles.findIndex(bamOutput.toPath()));
         } else {
-            Assert.assertNull(SamFiles.findIndex(bamOutput));
+            Assert.assertNull(SamFiles.findIndex(bamOutput.toPath()));
         }
 
         final File expectedBamoutMD5File = new File(bamOutput.getAbsolutePath() + ".md5");

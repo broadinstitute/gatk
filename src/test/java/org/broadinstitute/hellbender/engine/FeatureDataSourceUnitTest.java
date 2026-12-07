@@ -260,7 +260,7 @@ public final class FeatureDataSourceUnitTest extends GATKBaseTest {
         SAMSequenceDictionary sd;
         final File testFile = new File (FEATURE_DATA_SOURCE_TEST_DIRECTORY, "Homo_sapiens_assembly38.headerOnly.vcf.gz");
 
-        try (VCFFileReader vcfReader = new VCFFileReader(testFile, false)) {
+        try (VCFFileReader vcfReader = new VCFFileReader(testFile.toPath(), false)) {
             sd = vcfReader.getFileHeader().getSequenceDictionary();
         }
 

@@ -173,7 +173,7 @@ public class UpdateVCFSequenceDictionaryIntegrationTest extends CommandLineProgr
 
         // Don't require an index, since the framework doesn't create one if no input sequence
         // dictionary is available via getBestAvailableSequenceDictionary.
-        try (VCFFileReader vcfReader = new VCFFileReader(outFile, false)) {
+        try (VCFFileReader vcfReader = new VCFFileReader(outFile.toPath(), false)) {
             return vcfReader.getFileHeader().getSequenceDictionary();
         }
     }

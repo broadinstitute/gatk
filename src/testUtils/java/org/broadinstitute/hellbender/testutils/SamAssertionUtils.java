@@ -2,6 +2,7 @@ package org.broadinstitute.hellbender.testutils;
 
 import com.google.common.collect.Sets;
 import htsjdk.samtools.*;
+import htsjdk.samtools.util.IOUtil;
 import org.apache.commons.io.FilenameUtils;
 import org.broadinstitute.hellbender.engine.GATKPath;
 import org.broadinstitute.hellbender.utils.Utils;
@@ -22,7 +23,7 @@ import java.util.*;
 public final class SamAssertionUtils {
 
     private static SamReader getReader(final File sam, final ValidationStringency validationStringency, final File reference) {
-        return SamReaderFactory.makeDefault().validationStringency(validationStringency).referenceSequence(reference).open(sam);
+        return SamReaderFactory.makeDefault().validationStringency(validationStringency).referenceSequence(IOUtil.toPath(reference)).open(sam.toPath());
     }
     private static SamReader getReader(final Path sam, final ValidationStringency validationStringency, final Path reference) {
         return SamReaderFactory.makeDefault().validationStringency(validationStringency).referenceSequence(reference).open(sam);
@@ -465,7 +466,7 @@ public final class SamAssertionUtils {
      * @throws IOException if it cannot close the BAM file
      */
     private static List<SAMProgramRecord> getProgramRecords(final File bamFile) throws IOException {
-        try(final SamReader bamInReader = SamReaderFactory.makeDefault().validationStringency(ValidationStringency.SILENT).open(bamFile)) {
+        try(final SamReader bamInReader = SamReaderFactory.makeDefault().validationStringency(ValidationStringency.SILENT).open(bamFile.toPath())) {
             return bamInReader.getFileHeader().getProgramRecords();
         }
     }

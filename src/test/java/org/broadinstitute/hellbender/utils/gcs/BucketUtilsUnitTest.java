@@ -161,7 +161,7 @@ public final class BucketUtilsUnitTest extends GATKBaseTest {
         File dest = createTempFile("copy-empty",".vcf");
 
         BucketUtils.copyFile(src, dest.getPath());
-        IOUtil.assertFilesEqual(new File(src), dest);
+        IOUtil.assertFilesEqual(new File(src).toPath(), dest.toPath());
     }
 
     @Test
@@ -182,7 +182,7 @@ public final class BucketUtilsUnitTest extends GATKBaseTest {
         Assert.assertTrue(BucketUtils.isGcsUrl(intermediate), "!BucketUtils.isCloudStorageUrl(intermediate)");
         BucketUtils.copyFile(src, intermediate);
         BucketUtils.copyFile(intermediate, dest.getPath());
-        IOUtil.assertFilesEqual(new File(src), dest);
+        IOUtil.assertFilesEqual(new File(src).toPath(), dest.toPath());
         Assert.assertTrue(BucketUtils.fileExists(intermediate));
         BucketUtils.deleteFile(intermediate);
         Assert.assertFalse(BucketUtils.fileExists(intermediate));
@@ -211,7 +211,7 @@ public final class BucketUtilsUnitTest extends GATKBaseTest {
 
             BucketUtils.copyFile(src, intermediate);
             BucketUtils.copyFile(intermediate, dest.getPath());
-            IOUtil.assertFilesEqual(new File(src), dest);
+            IOUtil.assertFilesEqual(new File(src).toPath(), dest.toPath());
             Assert.assertTrue(BucketUtils.fileExists(intermediate));
             BucketUtils.deleteFile(intermediate);
             Assert.assertFalse(BucketUtils.fileExists(intermediate));

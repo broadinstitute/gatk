@@ -173,7 +173,7 @@ public final class InsertSizeMetricsCollector
         final String R_SCRIPT = "insertSizeHistogram.R";
 
         File histFile = new File(inputArgs.histogramPlotFile);
-        IOUtil.assertFileIsWritable(histFile);
+        IOUtil.assertFileIsWritable(histFile.toPath());
 
         final RScriptExecutor executor = new RScriptExecutor();
         executor.addScript(new Resource(R_SCRIPT, InsertSizeMetricsCollector.class));

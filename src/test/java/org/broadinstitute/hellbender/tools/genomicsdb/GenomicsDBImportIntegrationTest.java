@@ -1561,8 +1561,8 @@ public final class GenomicsDBImportIntegrationTest extends CommandLineProgramTes
 
         runCommandLine(args);
 
-        final IntervalList generatedInterval = IntervalList.fromFile(new File(outputIntervalList));
-        final IntervalList expectedInterval = IntervalList.fromFile(new File(expectedOutput));
+        final IntervalList generatedInterval = IntervalList.fromPath(new File(outputIntervalList).toPath());
+        final IntervalList expectedInterval = IntervalList.fromPath(new File(expectedOutput).toPath());
         Assert.assertTrue(generatedInterval.sorted().equals(expectedInterval.sorted()));
     }
 

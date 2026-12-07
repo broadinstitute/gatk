@@ -638,7 +638,7 @@ public abstract class AbstractMarkDuplicatesCommandLineProgramTest extends Comma
         tester.getSamRecordSetBuilder().setReadLength(68);
 
         final File input = new File(TEST_DATA_DIR, "markDuplicatesWithMateCigar.pairSet.swap.sam");
-        final SamReader reader = SamReaderFactory.makeDefault().open(input);
+        final SamReader reader = SamReaderFactory.makeDefault().open(input.toPath());
         tester.setHeader(reader.getFileHeader());
         for (final SAMRecord record : reader) {
             tester.addRecord(record);

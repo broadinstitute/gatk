@@ -67,7 +67,7 @@ public final class ArtificialBAMBuilderUnitTest extends GATKBaseTest {
         }
 
         final File bam = bamBuilder.makeTemporaryBAMFile();
-        final SamReader reader = SamReaderFactory.makeDefault().open(bam);
+        final SamReader reader = SamReaderFactory.makeDefault().open(bam.toPath());
         Assert.assertTrue(reader.hasIndex());
         final Iterator<SAMRecord> bamIt = reader.iterator();
         int nReadsFromBam = 0;

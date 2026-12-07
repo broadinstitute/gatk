@@ -59,7 +59,7 @@ public final class DbSnpBitSetUtil {
                                 final SAMSequenceDictionary sequenceDictionary,
                                 final Map<DbSnpBitSetUtil, Set<DbSnpVariantType>> bitSetsToVariantTypes) {
 
-        final VCFFileReader variantReader = new VCFFileReader(dbSnpFile);
+        final VCFFileReader variantReader = new VCFFileReader(dbSnpFile.toPath());
         final CloseableIterator<VariantContext> variantIterator = variantReader.iterator();
 
         while (variantIterator.hasNext()) {

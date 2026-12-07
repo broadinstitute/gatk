@@ -1,5 +1,6 @@
 package org.broadinstitute.hellbender.tools.spark.pipelines;
 
+import htsjdk.samtools.util.IOUtil;
 import htsjdk.samtools.SAMFileHeader;
 import htsjdk.samtools.SAMRecord;
 import htsjdk.samtools.SamReaderFactory;
@@ -75,7 +76,7 @@ public final class SortSamSparkIntegrationTest extends CommandLineProgramTest {
         args.addOutput(actualOutputFile);
         if (null != referenceFile) {
             args.addReference(referenceFile);
-            factory.referenceSequence(referenceFile);
+            factory.referenceSequence(IOUtil.toPath(referenceFile));
         }
         args.add(StandardArgumentDefinitions.SORT_ORDER_LONG_NAME, sortOrder.name());
 

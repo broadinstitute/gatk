@@ -164,7 +164,7 @@ public final class MultiLevelCollectorTest {
 
     @Test(dataProvider = "variedAccumulationLevels")
     public void multilevelCollectorTest(final Set<MetricAccumulationLevel> accumulationLevels) {
-        final SamReader in = SamReaderFactory.makeDefault().open(TESTFILE);
+        final SamReader in = SamReaderFactory.makeDefault().open(TESTFILE.toPath());
         final RecordCountMultiLevelCollector collector = new RecordCountMultiLevelCollector(accumulationLevels, in.getFileHeader().getReadGroups());
 
         for (final SAMRecord rec : in) {

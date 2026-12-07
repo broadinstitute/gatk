@@ -617,7 +617,7 @@ public final class GenomicsDBImport extends GATKTool {
             try {
                 File tempHeader = IOUtils.createTempFile("tempheader", ".vcf");
                 Files.writeString(tempHeader.toPath(), header);
-                mergedHeaderSequenceDictionary = VCFFileReader.getSequenceDictionary(tempHeader);
+                mergedHeaderSequenceDictionary = VCFFileReader.getSequenceDictionary(tempHeader.toPath());
             } catch (final IOException e) {
                 throw new UserException("Unable to create temporary header file to get sequence dictionary", e);
             }

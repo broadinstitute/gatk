@@ -1,5 +1,6 @@
 package org.broadinstitute.hellbender.tools.spark;
 
+import htsjdk.samtools.util.IOUtil;
 import htsjdk.samtools.*;
 import org.broadinstitute.hellbender.CommandLineProgramTest;
 import org.broadinstitute.hellbender.exceptions.UserException;
@@ -185,7 +186,7 @@ public class RevertSamSparkIntegrationTest extends CommandLineProgramTest {
             final String sample,
             final String library) throws IOException {
 
-        try (SamReader reader = SamReaderFactory.makeDefault().referenceSequence(referenceFasta).open(outputFile)) {
+        try (SamReader reader = SamReaderFactory.makeDefault().referenceSequence(IOUtil.toPath(referenceFasta)).open(outputFile.toPath())) {
             final SAMFileHeader header = reader.getFileHeader();
             Assert.assertEquals(header.getSortOrder(), SAMFileHeader.SortOrder.queryname);
             Assert.assertEquals(header.getProgramRecords().size(), removeAlignmentInfo ? 0 : 1);
@@ -255,8 +256,8 @@ public class RevertSamSparkIntegrationTest extends CommandLineProgramTest {
 
         // Create a SAM file that has duplicate records
         int numDuplicated;
-        try (final SamReader reader = SamReaderFactory.makeDefault().open(basicSamToRevert);
-             final SAMFileWriter writer = new SAMFileWriterFactory().makeWriter(reader.getFileHeader(), false, input, referenceFasta)) {
+        try (final SamReader reader = SamReaderFactory.makeDefault().open(basicSamToRevert.toPath());
+             final SAMFileWriter writer = new SAMFileWriterFactory().makeWriter(reader.getFileHeader(), false, input.toPath(), IOUtil.toPath(referenceFasta))) {
 
             numDuplicated = 0;
             for (final SAMRecord rec : reader) {
