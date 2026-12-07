@@ -8,6 +8,8 @@ import org.testng.Assert;
 import org.testng.annotations.Test;
 
 import java.io.File;
+import java.io.IOException;
+import java.nio.file.Files;
 import java.util.Arrays;
 import java.util.List;
 import java.util.stream.Collectors;
@@ -63,6 +65,34 @@ public class AnnotateVcfWithExpectedAlleleFractionIntegrationTest extends Comman
         Assert.assertEquals((double) alleleFractions.get(18), 0.8);  // het + hom var
         Assert.assertEquals((double) alleleFractions.get(26), 0.0);  //both hom ref
 
+    }
+
+    // sample columns that are not in sorted order must still be matched to their own mixing fractions
+    @Test
+    public void testUnsortedSampleColumns() throws IOException {
+        final File table = createTempFile("mixing", ".table");
+        final File inputVcf = createTempFile("unsorted", ".vcf");
+        final File outputVcf = createTempFile("output", ".vcf");
+
+        MixingFraction.writeMixingFractions(Arrays.asList(new MixingFraction("zebra", 0.3),
+                new MixingFraction("alpha", 0.2), new MixingFraction("mike", 0.5)), table);
+        Files.write(inputVcf.toPath(), Arrays.asList(
+                "##fileformat=VCFv4.2",
+                "##FORMAT=<ID=GT,Number=1,Type=String,Description=\"Genotype\">",
+                "##contig=<ID=1,length=1000>",
+                "#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\tFORMAT\tzebra\talpha\tmike",
+                "1\t100\t.\tA\tC\t.\t.\t.\tGT\t0/1\t0/0\t0/0"));
+
+        runCommandLine(new String[] {
+                "-" + StandardArgumentDefinitions.VARIANT_SHORT_NAME, inputVcf.getAbsolutePath(),
+                "-" + AnnotateVcfWithExpectedAlleleFraction.MIXING_FRACTIONS_TABLE_NAME, table.getAbsolutePath(),
+                "-" + StandardArgumentDefinitions.OUTPUT_SHORT_NAME, outputVcf.getAbsolutePath()
+        });
+
+        final List<VariantContext> output = VariantContextTestUtils.streamVcf(outputVcf).collect(Collectors.toList());
+        Assert.assertEquals(output.size(), 1);
+        // only zebra is het: 0.5 * 0.3
+        Assert.assertEquals(output.get(0).getAttributeAsDouble(AnnotateVcfWithExpectedAlleleFraction.EXPECTED_ALLELE_FRACTION_NAME, -1), 0.15, 1.0e-10);
     }
 
     private static String keyForVariant( final VariantContext variant ) {
