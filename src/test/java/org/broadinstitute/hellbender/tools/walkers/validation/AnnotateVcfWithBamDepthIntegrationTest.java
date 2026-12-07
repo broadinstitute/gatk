@@ -1,9 +1,20 @@
 package org.broadinstitute.hellbender.tools.walkers.validation;
 
+import htsjdk.samtools.SAMFileHeader;
+import htsjdk.variant.variantcontext.Allele;
 import htsjdk.variant.variantcontext.VariantContext;
+import htsjdk.variant.variantcontext.VariantContextBuilder;
+import htsjdk.variant.variantcontext.writer.Options;
+import htsjdk.variant.variantcontext.writer.VariantContextWriter;
+import htsjdk.variant.variantcontext.writer.VariantContextWriterBuilder;
+import htsjdk.variant.vcf.VCFHeader;
 import org.broadinstitute.hellbender.CommandLineProgramTest;
 import org.broadinstitute.hellbender.cmdline.StandardArgumentDefinitions;
+import org.broadinstitute.hellbender.testutils.ArgumentsBuilder;
 import org.broadinstitute.hellbender.testutils.VariantContextTestUtils;
+import org.broadinstitute.hellbender.tools.walkers.mutect.M2TestingUtils;
+import org.broadinstitute.hellbender.utils.read.ArtificialReadUtils;
+import org.broadinstitute.hellbender.utils.read.SAMFileGATKReadWriter;
 import org.testng.Assert;
 import org.testng.annotations.Test;
 
@@ -53,6 +64,33 @@ public class AnnotateVcfWithBamDepthIntegrationTest extends CommandLineProgramTe
         final List<Integer> firstSeveralDepthsFromIGV = Arrays.asList(33, 39, 19, 35, 25, 27);
 
         Assert.assertEquals(bamDepths.subList(0, firstSeveralDepthsFromIGV.size()), firstSeveralDepthsFromIGV);
+    }
+
+    // a read with a single aligned base on the variant covers it
+    @Test
+    public void testSingleBaseReadIsCounted() {
+        final SAMFileHeader samHeader = M2TestingUtils.createSamHeader("sample");
+        final File bam = createTempFile("reads", ".bam");
+        try (final SAMFileGATKReadWriter writer = M2TestingUtils.getBareBonesSamWriter(bam, samHeader)) {
+            writer.addRead(ArtificialReadUtils.createArtificialRead(samHeader, "tenBases", 0, 95, "AAAAAAAAAA".getBytes(), new byte[]{30, 30, 30, 30, 30, 30, 30, 30, 30, 30}, "10M"));
+            writer.addRead(ArtificialReadUtils.createArtificialRead(samHeader, "oneBase", 0, 100, "A".getBytes(), new byte[]{30}, "1M"));
+        }
+
+        final File vcf = createTempFile("variants", ".vcf");
+        final VCFHeader vcfHeader = new VCFHeader();
+        vcfHeader.setSequenceDictionary(samHeader.getSequenceDictionary());
+        try (final VariantContextWriter writer = new VariantContextWriterBuilder().setOutputFile(vcf).unsetOption(Options.INDEX_ON_THE_FLY).build()) {
+            writer.writeHeader(vcfHeader);
+            writer.add(new VariantContextBuilder("test", samHeader.getSequence(0).getSequenceName(), 100, 100,
+                    Arrays.asList(Allele.create("A", true), Allele.create("C"))).make());
+        }
+
+        final File outputVcf = createTempFile("annotated", ".vcf");
+        runCommandLine(new ArgumentsBuilder().addVCF(vcf).addInput(bam).addOutput(outputVcf));
+
+        final List<VariantContext> output = VariantContextTestUtils.streamVcf(outputVcf).collect(Collectors.toList());
+        Assert.assertEquals(output.size(), 1);
+        Assert.assertEquals(output.get(0).getAttributeAsInt(AnnotateVcfWithBamDepth.POOLED_BAM_DEPTH_ANNOTATION_NAME, -1), 2);
     }
 
     private static String keyForVariant( final VariantContext variant ) {
