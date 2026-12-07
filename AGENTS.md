@@ -197,6 +197,28 @@ Five consequences worth knowing before writing anything that joins across these:
    `SPLIT(alt, ',')[OFFSET(allele_pos - 1)]`, so anything copied from such an
    array into `alt_allele` must use the same offset (VS-2058, VS-2061).
 
+### Removing samples from a VDS does not shorten `alleles[0]`
+
+`hl.vds.filter_samples(..., remove_dead_alleles=True)`, which
+`filter_samples_and_remove_monomorphic_rows` in `hail_gvs_util.py` calls, drops
+the ALTs that no remaining sample carries but keeps `alleles[0]` as it was. It
+does not re-minimize it (Hail 0.2.134, `hail/vds/methods.py`, where the new
+`alleles` are the kept indices of the old ones). So a sample removed from a VDS
+still determines how long `alleles[0]` is at every site it touched. Only a
+sample that never entered the VDS, such as a control, or a sample withdrawn
+before its own extract, can leave a deletion in `filter_set_info` that is longer
+than `alleles[0]`.
+
+That is the VS-1945 mechanism. Before the fix (a101c896b), the `as_vets`
+construction in `import_gvs.py` and `merge_and_rescore_vdses.py` turned such a
+record into the key `record.alt`, the first base of `alleles[0]`. That collides
+with the site's longest deletion, and `hl.dict` keeps whichever colliding entry
+comes first, in no controlled order. So when estimating which sites such a bug
+reaches, work out which samples were never in the VDS, not which were
+withdrawn. Withdrawn samples removed after the merge cannot cause it. In the
+Foxtrot prevalence scan for VS-1945, every exposed site came from
+control-only deletions.
+
 ### The GVS reference is not the RefSeq sequence
 
 GVS's hg38 FASTA is the GRCh38 analysis set, which replaces some sequence with
@@ -445,6 +467,47 @@ INSERT INTO `<project>.<dataset>.t` SELECT * FROM deduped;
 Run all three as one multi-statement query, since the temporary table lasts
 only for that script. In VS-2058 this is the documented recovery for duplicate
 `vrs_allele` rows.
+
+### Scanning every `vet_%` table, and what it costs
+
+Three approaches fail or mislead before one works.
+
+1. **A `vet_*` wildcard fails.** AoU datasets hold non-partitioned tables
+   beside the `vet_NNN` tables, such as `vet_001_weight_10k`, and BigQuery
+   rejects a wildcard that covers both: "Wildcard table over non partitioning
+   tables and field based partitioning tables is not yet supported".
+2. **A `UNION ALL` of every table runs out of memory.** On Foxtrot's 134
+   tables it failed with "Resources exceeded ... table/storage metadata: 99%",
+   before reading any data, from holding every table's partition metadata at
+   once.
+3. **A loop works.** Select the tables from `INFORMATION_SCHEMA.TABLES` with
+   `REGEXP_CONTAINS(table_name, r'^vet_[0-9]{3}$')`, `FOR` over them, and run one
+   `EXECUTE IMMEDIATE FORMAT(...)` per table that `INSERT`s into a temporary
+   table. The rest of the script then works from that table.
+
+The console's dry run cannot see inside `EXECUTE IMMEDIATE`, so it does not
+estimate such a script. Scaling a one-table dry run is no better. In VS-1945, a
+chr20 dry run on `vet_001` was 22 GB, which predicted about 3 TB over 134
+tables. The real scan billed 8.03 TiB, about 66 GB per table. Nor does cost
+track the location range. chr21, 63% of chr20's length, billed 84% as much
+(6.74 TiB), so the location clustering prunes these tables much less finely
+than the range would suggest. So budget a full-chromosome scan of Foxtrot
+`vet` at about 7 to 8 TiB, and to confirm a run actually read and found what it
+should, sum its child jobs afterwards:
+
+```sql
+SELECT parent_job_id, COUNTIF(statement_type = 'INSERT') AS n_inserts,
+       SUM(total_bytes_billed) / POW(2, 40) AS tib_billed,
+       SUM(dml_statistics.inserted_row_count) AS rows_inserted
+FROM `region-us`.INFORMATION_SCHEMA.JOBS_BY_USER
+WHERE creation_time > TIMESTAMP '<date>' AND parent_job_id IS NOT NULL
+GROUP BY parent_job_id;
+```
+
+Sampling `vet` tables to save cost is unsound whenever the answer depends on
+every sample at a site, such as the longest deletion that sets `alleles[0]`. A
+skipped sample's alleles go missing and bias the result, and the bias cannot be
+scaled out. Sample genome windows instead, which keep every sample.
 
 ## Key Workflows
 
