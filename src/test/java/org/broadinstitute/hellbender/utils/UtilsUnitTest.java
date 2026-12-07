@@ -17,7 +17,13 @@ import org.testng.annotations.DataProvider;
 import org.testng.annotations.Test;
 
 import java.io.File;
+import java.io.IOException;
+import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
+import java.time.ZoneId;
+import java.time.ZonedDateTime;
+import java.time.format.DateTimeFormatter;
+import java.time.format.FormatStyle;
 import java.util.*;
 import java.util.function.IntFunction;
 import java.util.stream.Collectors;
@@ -45,6 +51,49 @@ public final class UtilsUnitTest extends GATKBaseTest {
         final Locale l = Locale.getDefault();
 
         Assert.assertEquals(l, Locale.US);
+    }
+
+    @Test
+    public void testGetDateTimeForDisplayIsUSEnglishWhenUtilsIsLoadedUnderAnotherLocale() throws Exception {
+        final ZonedDateTime dateTime = ZonedDateTime.of(2021, 2, 5, 10, 42, 27, 0, ZoneId.of("Europe/Paris"));
+        final String expected = dateTime.format(DateTimeFormatter.ofLocalizedDateTime(FormatStyle.LONG).withLocale(Locale.US));
+        final Locale originalLocale = Locale.getDefault();
+        try {
+            // Main loads Utils (to call forceJVMLocaleToUSEnglish) while the JVM still has the user's locale,
+            // so load a fresh copy of Utils under a non-US default locale to reproduce that
+            Locale.setDefault(Locale.FRANCE);
+            final Class<?> freshUtils = new FreshUtilsClassLoader().loadClass(Utils.class.getName());
+            final String actual = (String) freshUtils.getMethod("getDateTimeForDisplay", ZonedDateTime.class).invoke(null, dateTime);
+            Assert.assertEquals(actual, expected);
+        } finally {
+            Locale.setDefault(originalLocale);
+        }
+    }
+
+    /** Defines Utils and its nested classes anew so that their static initializers run again; delegates everything else. */
+    private static final class FreshUtilsClassLoader extends ClassLoader {
+        FreshUtilsClassLoader() {
+            super(Utils.class.getClassLoader());
+        }
+
+        @Override
+        protected Class<?> loadClass(final String name, final boolean resolve) throws ClassNotFoundException {
+            if (!name.equals(Utils.class.getName()) && !name.startsWith(Utils.class.getName() + "$")) {
+                return super.loadClass(name, resolve);
+            }
+            synchronized (getClassLoadingLock(name)) {
+                final Class<?> loaded = findLoadedClass(name);
+                if (loaded != null) {
+                    return loaded;
+                }
+                try (final InputStream in = getParent().getResourceAsStream(name.replace('.', '/') + ".class")) {
+                    final byte[] bytes = in.readAllBytes();
+                    return defineClass(name, bytes, 0, bytes.length);
+                } catch (final IOException e) {
+                    throw new ClassNotFoundException(name, e);
+                }
+            }
+        }
     }
 
     @Test
