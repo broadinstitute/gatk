@@ -32,7 +32,7 @@ public abstract class PicardCommandLineProgram extends CommandLineProgram {
 
     @Argument(fullName =  StandardArgumentDefinitions.REFERENCE_LONG_NAME,
             shortName = StandardArgumentDefinitions.REFERENCE_SHORT_NAME, doc = "Reference sequence file.", common = true, optional = true)
-    public File REFERENCE_SEQUENCE = Defaults.REFERENCE_FASTA;
+    public File REFERENCE_SEQUENCE = Defaults.REFERENCE_FASTA == null ? null : Defaults.REFERENCE_FASTA.toFile();
 
     @Override
     public Object instanceMain(final String[] argv) {
