@@ -1853,6 +1853,9 @@ public class LocalAssembler extends PairWalker {
             return id;
         }
 
+        // hash on the id rather than the identity hash, so that iteration order of hashed collections is reproducible
+        @Override public int hashCode() { return id; }
+
         @Override
         public String toRef() { return toString() + "+"; }
 
@@ -1974,6 +1977,7 @@ public class LocalAssembler extends PairWalker {
         @Override public boolean isCanonical() { return false; }
         @Override public ContigImpl canonical() { return rc; }
         @Override public String toString() { return rc.toString() + "RC"; }
+        @Override public int hashCode() { return getId(); }
     }
 
     /** A CharSequence that is a view of the reverse-complement of another sequence. */
