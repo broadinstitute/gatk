@@ -1111,6 +1111,26 @@ delete or on a retry (VS-2053). List what remains with `gcloud storage objects
 list --format='value(name)'`: it exits 0 with empty output when nothing matches,
 while `gcloud storage ls` exits 1, the same as for a real error.
 
+## Out of memory in a scattered task: raise the literal, keep the call cache
+
+Terra's "Retry with more memory" submission option did not retry a task that
+the kernel killed for running out of memory. In `GvsOppositeHaplotypePLP`, one
+`ScanShard` shard of several hundred ran a Python step past its 16 GiB. The
+failure message said stderr "contained one of the `memory-retry-error-keys`",
+which reads as though a retry is coming, but the run showed a single attempt
+and stopped. Terra documents the option as covering Java tools that exit with
+`java.lang.OutOfMemoryError`, so do not count on it for Python, bcftools or
+other native tools.
+
+What worked was editing the `memory:` literal in the task's `runtime` block
+(16 to 32 GiB) and resubmitting with call caching on. Cromwell leaves memory out
+of the call-cache hash, so every shard that had already succeeded was a cache
+hit and only the failed one ran again. Set the literal back afterwards.
+
+That is a reason to keep a widely scattered task's memory a literal rather than
+a task input. An input's value is part of the cache hash, so changing it to get
+one shard through reruns every shard.
+
 ## The `Reference` struct holds Strings, so pass its paths as `File` inputs
 
 Every field of `Reference` (`structs/Reference.wdl`, filled in by
