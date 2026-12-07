@@ -1,5 +1,6 @@
 package org.broadinstitute.hellbender.utils.read;
 
+import htsjdk.samtools.util.IOUtil;
 import com.google.common.jimfs.Configuration;
 import com.google.common.jimfs.Jimfs;
 import htsjdk.samtools.*;
@@ -495,7 +496,7 @@ public final class ReadUtilsUnitTest extends GATKBaseTest {
             final boolean expectIndex) throws Exception {
         final File outputFile = createTempFile("samWriterTest",  outputExtension);
 
-        try (final SamReader samReader = SamReaderFactory.makeDefault().referenceSequence(referenceFile).open(bamFile)) {
+        try (final SamReader samReader = SamReaderFactory.makeDefault().referenceSequence(IOUtil.toPath(referenceFile)).open(bamFile.toPath())) {
              final SAMFileHeader header = samReader.getFileHeader();
             if (expectIndex) { // ensure test condition
                 Assert.assertEquals(expectIndex, header.getSortOrder() == SAMFileHeader.SortOrder.coordinate);
@@ -514,14 +515,14 @@ public final class ReadUtilsUnitTest extends GATKBaseTest {
         if (md5File.exists()) {
             md5File.deleteOnExit();
         }
-        Assert.assertEquals(expectIndex, null != SamFiles.findIndex(outputFile));
+        Assert.assertEquals(expectIndex, null != SamFiles.findIndex(outputFile.toPath()));
         Assert.assertEquals(createMD5, md5File.exists());
 
         // Check the written reads round-trip back to the original SAM. htsjdk 5.0.0 (htslib-compatible)
         // regenerates NM/MD and recomputes TLEN when reading CRAM, so those derived fields are
         // normalized before comparison; everything else must survive the round-trip unchanged.
-        try (final SamReader samReader = SamReaderFactory.makeDefault().referenceSequence(referenceFile).open(bamFile);
-            final SamReader outputReader = SamReaderFactory.makeDefault().referenceSequence(referenceFile).open(outputFile)) {
+        try (final SamReader samReader = SamReaderFactory.makeDefault().referenceSequence(IOUtil.toPath(referenceFile)).open(bamFile.toPath());
+            final SamReader outputReader = SamReaderFactory.makeDefault().referenceSequence(IOUtil.toPath(referenceFile)).open(outputFile.toPath())) {
             assertSameReadsIgnoringCramDerivedFields(samReader, outputReader);
         }
     }
@@ -549,7 +550,7 @@ public final class ReadUtilsUnitTest extends GATKBaseTest {
                 Files.copy(fastaIndexLocal, jimfs.getPath(fastaIndexLocal.getFileName().toString()));
             }
 
-            try (final SamReader samReader = SamReaderFactory.makeDefault().referenceSequence(referencePath).open(bamFile)) {
+            try (final SamReader samReader = SamReaderFactory.makeDefault().referenceSequence(referencePath).open(bamFile.toPath())) {
 
                 final SAMFileHeader header = samReader.getFileHeader();
                 if (expectIndex) { // ensure test condition
@@ -571,8 +572,8 @@ public final class ReadUtilsUnitTest extends GATKBaseTest {
             // Check the written reads round-trip back to the original SAM. htsjdk 5.0.0
             // (htslib-compatible) regenerates NM/MD and recomputes TLEN when reading CRAM, so those
             // derived fields are normalized before comparison; everything else must round-trip unchanged.
-            try (final SamReader samReader = SamReaderFactory.makeDefault().referenceSequence(referenceFile).open(bamFile);
-                final SamReader outputReader = SamReaderFactory.makeDefault().referenceSequence(referenceFile).open(outputPath)) {
+            try (final SamReader samReader = SamReaderFactory.makeDefault().referenceSequence(IOUtil.toPath(referenceFile)).open(bamFile.toPath());
+                final SamReader outputReader = SamReaderFactory.makeDefault().referenceSequence(IOUtil.toPath(referenceFile)).open(outputPath)) {
                 assertSameReadsIgnoringCramDerivedFields(samReader, outputReader);
             }
         }
@@ -597,7 +598,7 @@ public final class ReadUtilsUnitTest extends GATKBaseTest {
         final File sam = getTestFile("print_reads.sam");
         final File ref = getTestFile("print_reads.fasta");
         final File out = createTempFile("cramVersion", ".cram");
-        try (final SamReader reader = SamReaderFactory.makeDefault().referenceSequence(ref).open(sam);
+        try (final SamReader reader = SamReaderFactory.makeDefault().referenceSequence(IOUtil.toPath(ref)).open(sam.toPath());
              final SAMFileWriter writer = ReadUtils.createCommonSAMWriter(
                      out.toPath(), ref.toPath(), reader.getFileHeader(), false, false, false, requested)) {
             for (final SAMRecord rec : reader) {
@@ -640,8 +641,8 @@ public final class ReadUtilsUnitTest extends GATKBaseTest {
         // Read the input and set canonical NM/MD from the reference on every mapped record.
         final List<SAMRecord> canonicalRecords = new ArrayList<>();
         final SAMFileHeader header;
-        try (final ReferenceSequenceFile ref = ReferenceSequenceFileFactory.getReferenceSequenceFile(referenceFile);
-             final SamReader samReader = SamReaderFactory.makeDefault().referenceSequence(referenceFile).open(bamFile)) {
+        try (final ReferenceSequenceFile ref = ReferenceSequenceFileFactory.getReferenceSequenceFile(referenceFile.toPath());
+             final SamReader samReader = SamReaderFactory.makeDefault().referenceSequence(IOUtil.toPath(referenceFile)).open(bamFile.toPath())) {
             header = samReader.getFileHeader();
             final Map<String, byte[]> refBasesByContig = new HashMap<>();
             for (final SAMRecord rec : samReader) {
@@ -662,7 +663,7 @@ public final class ReadUtilsUnitTest extends GATKBaseTest {
         }
 
         // Full equality, including NM/MD: the canonical tags must survive the CRAM round-trip.
-        try (final SamReader outputReader = SamReaderFactory.makeDefault().referenceSequence(referenceFile).open(outputFile)) {
+        try (final SamReader outputReader = SamReaderFactory.makeDefault().referenceSequence(IOUtil.toPath(referenceFile)).open(outputFile.toPath())) {
             final Iterator<SAMRecord> actualIt = outputReader.iterator();
             for (final SAMRecord expected : canonicalRecords) {
                 Assert.assertTrue(actualIt.hasNext(), "too few records round-tripped through CRAM");

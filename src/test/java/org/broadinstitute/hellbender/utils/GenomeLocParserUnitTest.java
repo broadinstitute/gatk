@@ -517,7 +517,7 @@ public final class GenomeLocParserUnitTest extends GATKBaseTest {
         SAMSequenceDictionary sd;
         final File testFile = new File (publicTestDir, "org/broadinstitute/hellbender/engine/Homo_sapiens_assembly38.headerOnly.vcf.gz");
 
-        try (VCFFileReader vcfReader = new VCFFileReader(testFile, false)) {
+        try (VCFFileReader vcfReader = new VCFFileReader(testFile.toPath(), false)) {
             sd = vcfReader.getFileHeader().getSequenceDictionary();
         }
 

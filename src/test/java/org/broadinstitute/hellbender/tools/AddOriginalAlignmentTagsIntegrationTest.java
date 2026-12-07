@@ -44,7 +44,7 @@ public final class AddOriginalAlignmentTagsIntegrationTest extends CommandLinePr
                 "-O", oaAddedBam.getPath());
         runCommandLine(args);
 
-        SamReader out = SamReaderFactory.makeDefault().open(oaAddedBam);
+        SamReader out = SamReaderFactory.makeDefault().open(oaAddedBam.toPath());
         Iterator<String> expectedOAIter = expectedOATags.iterator();
         Iterator<String> expectedXMIter = expectedXMTags.iterator();
         int readsInBam = 0;
@@ -66,7 +66,7 @@ public final class AddOriginalAlignmentTagsIntegrationTest extends CommandLinePr
                 "-L", "chrM");
         runCommandLine(args);
 
-        SamReader out = SamReaderFactory.makeDefault().open(oaAddedBam);
+        SamReader out = SamReaderFactory.makeDefault().open(oaAddedBam.toPath());
         Iterator<String> expectedOAIter = expectedOATags.iterator();
         Iterator<String> expectedXMIter = expectedXMTags.iterator();
         int readsInBam = 0;

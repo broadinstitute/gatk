@@ -295,7 +295,7 @@ public class LearnReadOrientationModel extends CommandLineProgram {
 
     public static MetricsFile<?, Integer> readMetricsFile(File file){
         final MetricsFile<?, Integer> metricsFile = new MetricsFile<>();
-        final Reader reader = IOUtil.openFileForBufferedReading(file);
+        final Reader reader = IOUtil.openFileForBufferedReading(file.toPath());
         metricsFile.read(reader);
         CloserUtil.close(reader);
         return metricsFile;

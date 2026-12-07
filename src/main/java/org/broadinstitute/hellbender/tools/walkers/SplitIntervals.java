@@ -160,7 +160,7 @@ public class SplitIntervals extends GATKTool {
 
         final int maxNumberOfPlaces = Math.max((int)Math.floor(Math.log10(scatterCount-1))+1, numDigits);
         final String formatString = "%0" + maxNumberOfPlaces + "d";
-        IntStream.range(0, scatteredFinal.size()).forEach(n -> scatteredFinal.get(n).write(new File(outputDir, prefix + String.format(formatString, n) + extension)));
+        IntStream.range(0, scatteredFinal.size()).forEach(n -> scatteredFinal.get(n).write(new File(outputDir, prefix + String.format(formatString, n) + extension).toPath()));
     }
 
     @Override

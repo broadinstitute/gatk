@@ -510,7 +510,7 @@ public final class ModelSegments extends CommandLineProgram {
             logger.info(String.format("Writing segments as Picard interval list to %s...", segmentsIntervalListFile.getAbsolutePath()));
             final IntervalList segmentsIntervalList = new IntervalList(segments.getMetadata().getSequenceDictionary());
             segments.getIntervals().forEach(i -> segmentsIntervalList.add(new Interval(i)));
-            segmentsIntervalList.write(segmentsIntervalListFile);
+            segmentsIntervalList.write(segmentsIntervalListFile.toPath());
         } else {
             //single-sample mode
 
@@ -553,7 +553,7 @@ public final class ModelSegments extends CommandLineProgram {
                                 segmentationArguments.numChangepointsPenaltyFactor);
                 logHeapUsage("segmentation");
             } else {
-                final IntervalList segmentsIntervalList = IntervalList.fromFile(inputSegmentsFile);
+                final IntervalList segmentsIntervalList = IntervalList.fromPath(inputSegmentsFile.toPath());
                 ParamUtils.isPositive(segmentsIntervalList.size(),
                         "Segments file must contain at least one segment.");
                 logger.info(String.format("Using input segmentation from %s containing %d segments...",
@@ -684,7 +684,7 @@ public final class ModelSegments extends CommandLineProgram {
 
             normalAllelicCounts = readOptionalFileOrNull(inputNormalAllelicCountsFile, AllelicCountCollection::new);
 
-            final IntervalList segmentsIntervalList = readOptionalFileOrNull(inputSegmentsFile, IntervalList::fromFile);
+            final IntervalList segmentsIntervalList = readOptionalFileOrNull(inputSegmentsFile, f -> IntervalList.fromPath(f.toPath()));
             segments = segmentsIntervalList == null
                     ? null
                     : new SimpleIntervalCollection(

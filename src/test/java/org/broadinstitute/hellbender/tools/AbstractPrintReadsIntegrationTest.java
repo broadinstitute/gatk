@@ -1,5 +1,6 @@
 package org.broadinstitute.hellbender.tools;
 
+import htsjdk.samtools.util.IOUtil;
 import htsjdk.samtools.SAMFileHeader;
 import htsjdk.samtools.SAMRecord;
 import htsjdk.samtools.SamReader;
@@ -283,10 +284,10 @@ public abstract class AbstractPrintReadsIntegrationTest extends CommandLineProgr
 
         SamReaderFactory factory = SamReaderFactory.makeDefault();
         if (reference != null) {
-            factory = factory.referenceSequence(new File(TEST_DATA_DIR, reference));
+            factory = factory.referenceSequence(IOUtil.toPath(new File(TEST_DATA_DIR, reference)));
         }
         int count = 0;
-        try (final SamReader reader = factory.open(outFile)) {
+        try (final SamReader reader = factory.open(outFile.toPath())) {
             Iterator<SAMRecord> it = reader.iterator();
             while (it.hasNext()) {
                 SAMRecord rec = it.next();

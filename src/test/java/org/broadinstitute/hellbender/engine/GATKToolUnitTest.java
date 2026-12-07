@@ -365,7 +365,7 @@ public final class GATKToolUnitTest extends GATKBaseTest {
 
         final SamReaderFactory factory = SamReaderFactory.makeDefault()    //read the file directly and compare headers
                 .validationStringency(ValidationStringency.SILENT);
-        try(SamReader samReader = factory.open(bamFile)) {
+        try(SamReader samReader = factory.open(bamFile.toPath())) {
             final SAMFileHeader samFileHeader = samReader.getFileHeader();
             Assert.assertEquals(headerForReads, samFileHeader);
         }
@@ -389,7 +389,7 @@ public final class GATKToolUnitTest extends GATKBaseTest {
 
         final SamReaderFactory factory = SamReaderFactory.makeDefault()    //read the file directly and compare headers
                 .validationStringency(ValidationStringency.SILENT);
-        try(SamReader samReader = factory.open(bamFile)) {
+        try(SamReader samReader = factory.open(bamFile.toPath())) {
             final SAMFileHeader samFileHeader = samReader.getFileHeader();
             Assert.assertEquals(headerForReads, samFileHeader);
         }
@@ -414,7 +414,7 @@ public final class GATKToolUnitTest extends GATKBaseTest {
         Assert.assertTrue(headerForFeatures instanceof VCFHeader);
         final VCFHeader  vcfheaderForFeatures = (VCFHeader) headerForFeatures;
 
-        try(final VCFFileReader vcfReader = new VCFFileReader(vcfFile, false)){  //read the file directly and compare headers
+        try(final VCFFileReader vcfReader = new VCFFileReader(vcfFile.toPath(), false)){  //read the file directly and compare headers
             final VCFHeader vcfFileHeader= vcfReader.getFileHeader();
             Assert.assertEquals(vcfheaderForFeatures.getGenotypeSamples(), vcfFileHeader.getGenotypeSamples());
             Assert.assertEquals(vcfheaderForFeatures.getInfoHeaderLines(), vcfFileHeader.getInfoHeaderLines());
@@ -518,7 +518,7 @@ public final class GATKToolUnitTest extends GATKBaseTest {
         tool.onStartup();
         //read the dict back in and compare to bam dict
         final SAMSequenceDictionary toolDict = tool.getBestAvailableSequenceDictionary();
-        try(final SamReader open = SamReaderFactory.makeDefault().open(bamFile)) {
+        try(final SamReader open = SamReaderFactory.makeDefault().open(bamFile.toPath())) {
             final SAMSequenceDictionary bamDict = open.getFileHeader().getSequenceDictionary();
             toolDict.assertSameDictionary(bamDict);
             bamDict.assertSameDictionary(toolDict);
@@ -538,7 +538,7 @@ public final class GATKToolUnitTest extends GATKBaseTest {
         tool.onStartup();
         //read the dict back in and compare to reference dict
         final SAMSequenceDictionary toolDict = tool.getBestAvailableSequenceDictionary();
-        final SAMSequenceDictionary fastaDict = new IndexedFastaSequenceFile(new File(fastaFile)).getSequenceDictionary();
+        final SAMSequenceDictionary fastaDict = new IndexedFastaSequenceFile(new File(fastaFile).toPath()).getSequenceDictionary();
         toolDict.assertSameDictionary(fastaDict);
         fastaDict.assertSameDictionary(toolDict);
 
@@ -555,7 +555,7 @@ public final class GATKToolUnitTest extends GATKBaseTest {
         tool.onStartup();
         //read the dict back in and compare to vcf dict
         final SAMSequenceDictionary toolDict = tool.getBestAvailableSequenceDictionary();
-        try(final VCFFileReader reader = new VCFFileReader(vcfFile)) {
+        try(final VCFFileReader reader = new VCFFileReader(vcfFile.toPath())) {
             final SAMSequenceDictionary vcfDict = reader.getFileHeader().getSequenceDictionary();
             toolDict.assertSameDictionary(vcfDict);
             vcfDict.assertSameDictionary(toolDict);

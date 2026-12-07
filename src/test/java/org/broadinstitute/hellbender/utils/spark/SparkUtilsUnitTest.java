@@ -55,7 +55,7 @@ public class SparkUtilsUnitTest extends GATKBaseTest {
         Assert.assertTrue(shardIsNotValidBam, "Input shard should not be a valid BAM");
 
         SAMFileHeader header = null;
-        try ( final SamReader headerReader = SamReaderFactory.makeDefault().validationStringency(ValidationStringency.SILENT).open(headerSource) ) {
+        try ( final SamReader headerReader = SamReaderFactory.makeDefault().validationStringency(ValidationStringency.SILENT).open(headerSource.toPath()) ) {
             header = headerReader.getFileHeader();
         }
         catch ( IOException e ) {

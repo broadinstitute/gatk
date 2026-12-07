@@ -210,7 +210,7 @@ public class SplitIntervalsIntegrationTest extends CommandLineProgramTest {
     }
 
     private static List<SimpleInterval> readIntervals(final File intervalsFile) {
-        return Utils.stream(IntervalList.fromFile(intervalsFile)).map(SimpleInterval::new).collect(Collectors.toList());
+        return Utils.stream(IntervalList.fromPath(intervalsFile.toPath())).map(SimpleInterval::new).collect(Collectors.toList());
     }
 
     private static void checkIntervalSizes(final int scatterCount, final File outputDir, final long expectedTotalLength, final int numDigits, String prefix, String extension) {

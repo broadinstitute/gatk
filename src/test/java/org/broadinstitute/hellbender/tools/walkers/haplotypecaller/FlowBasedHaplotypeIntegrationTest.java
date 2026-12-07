@@ -42,7 +42,7 @@ public class FlowBasedHaplotypeIntegrationTest extends GATKBaseTest {
             return;
 
         // read reads
-        final SamReader reader = SamReaderFactory.makeDefault().open(new File(readsFile));
+        final SamReader reader = SamReaderFactory.makeDefault().open(new File(readsFile).toPath());
         final ArrayList<GATKRead> reads = new ArrayList<>();
         final ArrayList<Haplotype> haplotypes = new ArrayList<>();
         int count_reads = 0;

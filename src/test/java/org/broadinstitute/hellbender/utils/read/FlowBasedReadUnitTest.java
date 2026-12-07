@@ -30,7 +30,7 @@ public class FlowBasedReadUnitTest extends GATKBaseTest {
         final String outputDir = testResourceDir + "/outputs/";
 
         final Path inputFile = FileSystems.getDefault().getPath(inputDir, "sample.bam");
-        final SamReader reader = SamReaderFactory.makeDefault().open(new File(inputFile.toString()));
+        final SamReader reader = SamReaderFactory.makeDefault().open(new File(inputFile.toString()).toPath());
         final String flowOrder = "GTAC";
         final FlowBasedArgumentCollection fbargs = new FlowBasedArgumentCollection();
 
@@ -77,7 +77,7 @@ public class FlowBasedReadUnitTest extends GATKBaseTest {
         final String outputDir = testResourceDir + "/outputs/";
 
         final Path inputFile = FileSystems.getDefault().getPath(inputDir, "sample.t0.bam");
-        final SamReader reader = SamReaderFactory.makeDefault().open(new File(inputFile.toString()));
+        final SamReader reader = SamReaderFactory.makeDefault().open(new File(inputFile.toString()).toPath());
         final String flowOrder = "TGCA";
         final FlowBasedArgumentCollection fbargs = new FlowBasedArgumentCollection();
         fbargs.useT0Tag = true;

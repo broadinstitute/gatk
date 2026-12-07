@@ -363,9 +363,9 @@ public final class ApplyBQSRIntegrationTest extends CommandLineProgramTest {
         SamAssertionUtils.assertSamsEqual(outFile, inFile);
 
         //input has no GATK ApplyBQSR in headers
-        Assert.assertNull(SamReaderFactory.makeDefault().open(inFile).getFileHeader().getProgramRecord("GATK ApplyBQSR"));
+        Assert.assertNull(SamReaderFactory.makeDefault().open(inFile.toPath()).getFileHeader().getProgramRecord("GATK ApplyBQSR"));
 
         //output has a GATK ApplyBQSR in headers
-        Assert.assertNotNull(SamReaderFactory.makeDefault().open(outFile).getFileHeader().getProgramRecord("GATK ApplyBQSR"));
+        Assert.assertNotNull(SamReaderFactory.makeDefault().open(outFile.toPath()).getFileHeader().getProgramRecord("GATK ApplyBQSR"));
     }
 }

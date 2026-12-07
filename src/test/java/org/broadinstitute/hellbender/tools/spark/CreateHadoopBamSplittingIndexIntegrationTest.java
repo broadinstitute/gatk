@@ -45,7 +45,7 @@ public class CreateHadoopBamSplittingIndexIntegrationTest extends CommandLinePro
         // ./gatk CreateHadoopBamSplittingIndex --input <filename> --splitting-index-granularity 1
         final File expectedSplittingIndex = new File(bam.toPath() + FileExtensions.SBI);
 
-        IOUtil.assertFilesEqual(splittingIndex, expectedSplittingIndex);
+        IOUtil.assertFilesEqual(splittingIndex.toPath(), expectedSplittingIndex.toPath());
     }
 
     private static void assertIndexIsNotEmpty(final File splittingIndex) throws IOException {
@@ -102,7 +102,7 @@ public class CreateHadoopBamSplittingIndexIntegrationTest extends CommandLinePro
         this.runCommandLine(splittingAndBaiArgs);
         assertIndexIsNotEmpty(splittingIndexWithBai);
 
-        IOUtil.assertFilesEqual(splittingIndexOnly, splittingIndexWithBai);
+        IOUtil.assertFilesEqual(splittingIndexOnly.toPath(), splittingIndexWithBai.toPath());
     }
 
     public ArgumentsBuilder getInputAndOutputArgs(final File inputFile, final File splittingIndexWithBai) {
