@@ -94,7 +94,8 @@ public final class ArgumentsBuilder {
         Utils.nonNull(argumentValue);
         Utils.nonNull(argumentName);
         addRaw("--" + argumentName);
-        addRaw(argumentValue);
+        // not addRaw(String): a value such as a file path may contain spaces and must stay a single argument
+        args.add(argumentValue);
         return this;
     }
 
