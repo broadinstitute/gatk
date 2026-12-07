@@ -845,4 +845,20 @@ public final class AlleleLikelihoodsUnitTest {
             samples.add("SAMPLE_" + i);
         return new IndexedSampleList(samples);
     }
+
+    // grouped evidence keeps the order in which each group was first seen, independent of the keys' hash codes
+    @Test
+    public void testGroupEvidenceKeepsFirstSeenOrder() {
+        final SAMFileHeader header = ArtificialReadUtils.createArtificialSamHeader();
+        final List<String> readNames = Arrays.asList("zebra", "alpha", "mike", "zebra", "alpha");
+        final List<GATKRead> reads = readNames.stream()
+                .map(name -> ArtificialReadUtils.createArtificialRead(header, name, 0, 1, 10))
+                .collect(Collectors.toList());
+        final AlleleLikelihoods<GATKRead, Allele> likelihoods = new AlleleLikelihoods<>(new IndexedSampleList("sample"),
+                new IndexedAlleleList<>(Allele.create("A", true), Allele.create("C")), Collections.singletonMap("sample", reads));
+
+        final AlleleLikelihoods<GATKRead, Allele> grouped = likelihoods.groupEvidence(GATKRead::getName, group -> group.get(0));
+        final List<String> groupedNames = grouped.sampleEvidence(0).stream().map(GATKRead::getName).collect(Collectors.toList());
+        Assert.assertEquals(groupedNames, Arrays.asList("zebra", "alpha", "mike"));
+    }
 }
