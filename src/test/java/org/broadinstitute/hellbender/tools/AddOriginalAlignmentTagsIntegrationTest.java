@@ -7,6 +7,8 @@ import org.broadinstitute.hellbender.CommandLineProgramTest;
 import org.testng.annotations.Test;
 
 import java.io.File;
+import java.io.IOException;
+import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Iterator;
@@ -79,5 +81,25 @@ public final class AddOriginalAlignmentTagsIntegrationTest extends CommandLinePr
         assertEquals(readsInBam, 6);
     }
 
+
+    @Test()
+    public void testUnpairedRead() throws IOException {
+        final File inputSam = createTempFile("unpaired", ".sam");
+        Files.write(inputSam.toPath(), Arrays.asList(
+                "@HD\tVN:1.6\tSO:coordinate",
+                "@SQ\tSN:chrM\tLN:16569",
+                "@RG\tID:rg1\tSM:sample",
+                "read1\t0\tchrM\t10\t60\t4M\t*\t0\t0\tACGT\tIIII\tNM:i:0\tRG:Z:rg1"));
+        final File oaAddedBam = createTempFile("oaAdded", ".bam");
+
+        runCommandLine(Arrays.asList("-I", inputSam.getPath(), "-O", oaAddedBam.getPath()));
+
+        final SamReader out = SamReaderFactory.makeDefault().open(oaAddedBam);
+        final Iterator<SAMRecord> reads = out.iterator();
+        final SAMRecord r = reads.next();
+        assertEquals(r.getAttribute(AddOriginalAlignmentTags.OA_TAG_NAME), "chrM,10,+,4M,60,0;");
+        assertEquals(r.getAttribute(AddOriginalAlignmentTags.MATE_CONTIG_TAG_NAME), "*");
+        assertFalse(reads.hasNext());
+    }
 
 }
