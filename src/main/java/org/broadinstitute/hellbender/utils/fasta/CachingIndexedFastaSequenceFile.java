@@ -370,10 +370,6 @@ public final class CachingIndexedFastaSequenceFile implements ReferenceSequenceF
      */
     @Override
     public void close() {
-        try {
-            this.sequenceFile.close();
-        } catch (IOException e){
-            throw new GATKException("Error closing file: " + sequenceFile.toString(), e);
-        }
+        this.sequenceFile.close();
     }
 }

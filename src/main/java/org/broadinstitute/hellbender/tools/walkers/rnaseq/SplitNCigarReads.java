@@ -191,10 +191,7 @@ public final class SplitNCigarReads extends MultiplePassReadWalker {
     public void closeTool() {
         if (overhangManager != null) { overhangManager.flush(); }
         if (outputWriter != null ) { outputWriter.close(); }
-        try {if (referenceReader != null) { referenceReader.close(); } }
-        catch (IOException ex) {
-            throw new UserException.MissingReference("Could not find reference file.", true);
-        }
+        if (referenceReader != null) { referenceReader.close(); }
     }
 
     /**

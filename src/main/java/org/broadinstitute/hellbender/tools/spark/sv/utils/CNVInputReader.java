@@ -10,7 +10,7 @@ import org.broadinstitute.hellbender.utils.SVIntervalTree;
 import org.broadinstitute.hellbender.utils.Utils;
 import scala.Tuple2;
 
-import java.util.ArrayList;
+import java.util.List;
 
 public class CNVInputReader {
 
@@ -40,7 +40,7 @@ public class CNVInputReader {
                                                   final String sampleId,
                                                   final FeatureDataSource<VariantContext> dataSource) {
         final VCFHeader cnvCallHeader = (VCFHeader) dataSource.getHeader();
-        final ArrayList<String> sampleNamesInOrder = cnvCallHeader.getSampleNamesInOrder();
+        final List<String> sampleNamesInOrder = cnvCallHeader.getSampleNamesInOrder();
         Utils.validate(sampleNamesInOrder.size() == 1, "CNV call VCF should be single sample");
         Utils.validate(sampleNamesInOrder.contains(sampleId), ("CNV call VCF does not contain calls for sample " + sampleId));
         Utils.validate(cnvCallHeader.getSequenceDictionary() != null,

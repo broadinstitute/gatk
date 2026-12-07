@@ -130,7 +130,7 @@ public class FastaAlternateReferenceMaker extends FastaReferenceMaker {
 
         if ( iupacSample != null ) {
             final VCFHeader variantHeader = (VCFHeader) getHeaderForFeatures(variants);
-            final ArrayList<String> samples = variantHeader.getSampleNamesInOrder();
+            final List<String> samples = variantHeader.getSampleNamesInOrder();
             if( samples == null || !samples.contains(iupacSample)) {
                 throw new UserException.BadInput("the IUPAC sample specified is not present in the provided VCF file");
             }
