@@ -504,6 +504,21 @@ WHERE creation_time > TIMESTAMP '<date>' AND parent_job_id IS NOT NULL
 GROUP BY parent_job_id;
 ```
 
+`--maximum_bytes_billed` on a multi-statement script caps the whole script, not
+each statement. Each child job gets whatever budget the earlier ones left, so a
+script that reaches the cap fails partway and still bills for every statement
+before it. In VS-2064, a 14-statement chr20 script over the `foxtrot` dataset,
+capped at 3 TiB, stopped after 10 statements, at a cost of about $18. Set the
+cap from an estimate for the whole script, or run the statements as separate
+queries with a cap each.
+
+To count distinct split alleles, read `filter_set_info` instead of scanning
+`vet`. It holds about one row per distinct `(location, ref, alt)` per filter
+set, 1,752,390,668 for the `foxtrot` filter set in the `foxtrot` dataset, at a
+small fraction of the cost of a `vet` scan. It is a close stand-in rather than
+an exact count, since it may write a multi-allelic site's alleles differently
+from `vet`.
+
 Sampling `vet` tables to save cost is unsound whenever the answer depends on
 every sample at a site, such as the longest deletion that sets `alleles[0]`. A
 skipped sample's alleles go missing and bias the result, and the bias cannot be
