@@ -19,6 +19,7 @@ import org.broadinstitute.hellbender.tools.walkers.haplotypecaller.AssemblyResul
 import org.broadinstitute.hellbender.tools.walkers.haplotypecaller.AssemblyResultSet;
 import org.broadinstitute.hellbender.tools.walkers.haplotypecaller.LongHomopolymerHaplotypeCollapsingEngine;
 import org.broadinstitute.hellbender.tools.walkers.haplotypecaller.ReadErrorCorrector;
+import org.broadinstitute.hellbender.tools.walkers.haplotypecaller.ReadThreadingAssemblerArgumentCollection;
 import org.broadinstitute.hellbender.tools.walkers.haplotypecaller.graphs.*;
 import org.broadinstitute.hellbender.utils.Histogram;
 import org.broadinstitute.hellbender.utils.IntervalUtils;
@@ -870,8 +871,8 @@ public final class ReadThreadingAssembler {
 
     public void setArtificialHaplotypeRecoveryMode(boolean disableUncoveredJunctionTreeHaplotypeRecovery) {
         if (disableUncoveredJunctionTreeHaplotypeRecovery) {
-            if (!generateSeqGraph) {
-                throw new UserException("Argument '--experimental-dangling-branch-recover' requires '--linked-de-bruijn-graph' to be set");
+            if (generateSeqGraph) {
+                throw new UserException("Argument '--" + ReadThreadingAssemblerArgumentCollection.DISABLE_ARTIFICIAL_HAPLOTYPE_RECOVERY_LONG_NAME + "' requires '--linked-de-bruijn-graph' to be set");
             }
             recoverHaplotypesFromEdgesNotCoveredInJunctionTrees = false;
         }
