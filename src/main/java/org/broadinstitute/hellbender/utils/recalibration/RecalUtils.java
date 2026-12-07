@@ -548,7 +548,8 @@ public final class RecalUtils {
         for (final NestedIntegerArray.Leaf<RecalDatum> row : table2.getAllLeaves()) {
             final RecalDatum myDatum = table1.get(row.keys);
             if (myDatum == null) {
-                table1.put(row.value, row.keys);
+                // copy, so that later combines into table1 do not modify table2
+                table1.put(new RecalDatum(row.value), row.keys);
             } else {
                 myDatum.combine(row.value);
             }
