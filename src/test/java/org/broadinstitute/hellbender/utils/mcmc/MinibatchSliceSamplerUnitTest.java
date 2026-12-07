@@ -10,8 +10,10 @@ import org.apache.commons.math3.random.RandomGeneratorFactory;
 import org.apache.commons.math3.stat.descriptive.moment.Mean;
 import org.apache.commons.math3.stat.descriptive.moment.StandardDeviation;
 import org.testng.Assert;
+import org.testng.annotations.DataProvider;
 import org.testng.annotations.Test;
 
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Random;
@@ -136,5 +138,40 @@ public final class MinibatchSliceSamplerUnitTest {
         final double sampleStandardDeviation = new StandardDeviation().evaluate(samples);
         Assert.assertEquals(relativeError(sampleMean, mean), 0., 0.01);
         Assert.assertEquals(relativeError(sampleStandardDeviation, standardDeviation), 0., 0.05);
+    }
+
+    @DataProvider(name = "dataForFixedSamples")
+    public Object[][] dataForFixedSamples() {
+        return new Object[][]{
+                //more than one minibatch: data points are visited in lazily shuffled order
+                {1000, new double[]{7.354712075039891, 6.428064533604378, 3.627918352371382, 4.121871655982064, 4.591768015653153,
+                        5.339519006774374, 4.849776159301613, 4.983070940070784, 5.015018975955822, 4.986418767988634}},
+                //a single minibatch: data points are visited in order
+                {150, new double[]{1.082902420796815, 3.7062428114779866, 6.095721310296835, 5.789996216267419, 4.2719622436591775,
+                        4.403111703069694, 4.733290901138538, 4.977916608801851, 4.827750394862559, 4.882752215599213}}};
+    }
+
+    /**
+     * Pins the exact samples drawn for a fixed seed, so that changes to how the sampler caches likelihoods or
+     * iterates over minibatches cannot change its output.  Every data point appears twice, so that equal data
+     * points at different indices are covered.
+     */
+    @Test(dataProvider = "dataForFixedSamples")
+    public void testFixedSamples(final int numDataPoints,
+                                 final double[] expectedSamples) {
+        rng.setSeed(RANDOM_SEED);
+
+        final double[] values = new NormalDistribution(rng, 5., 0.75).sample(numDataPoints / 2);
+        final List<Double> data = new ArrayList<>(numDataPoints);
+        for (int repeat = 0; repeat < 2; repeat++) {
+            data.addAll(Doubles.asList(values));
+        }
+        final BiFunction<Double, Double, Double> normalLogLikelihood =
+                (d, x) -> new NormalDistribution(null, x, 0.75).logDensity(d);
+        final MinibatchSliceSampler<Double> sampler = new MinibatchSliceSampler<>(
+                rng, data, UNIFORM_LOG_PRIOR, normalLogLikelihood,
+                Double.NEGATIVE_INFINITY, Double.POSITIVE_INFINITY, 0.5, MINIBATCH_SIZE, APPROX_THRESHOLD);
+        final double[] samples = Doubles.toArray(sampler.sample(1., expectedSamples.length));
+        Assert.assertEquals(samples, expectedSamples);
     }
 }
