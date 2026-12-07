@@ -12,6 +12,7 @@ import org.broadinstitute.hellbender.engine.GATKPath;
 import org.broadinstitute.hellbender.engine.ReferenceDataSource;
 import org.broadinstitute.hellbender.exceptions.UserException;
 import org.broadinstitute.hellbender.tools.gvs.common.*;
+import org.broadinstitute.hellbender.tools.gvs.extract.parquet.ParquetExtractManifest;
 import org.broadinstitute.hellbender.utils.SimpleInterval;
 import org.broadinstitute.hellbender.utils.variant.GATKVCFConstants;
 import org.broadinstitute.hellbender.utils.variant.GATKVCFHeaderLines;
@@ -85,6 +86,16 @@ public abstract class ExtractCohort extends ExtractTool {
             optional = true
     )
     private String fqRangesExtractRefTable = null;
+
+    @Argument(
+            fullName = "parquet-manifest",
+            doc = "Manifest (from CreateParquetExtractManifest) of a sorted Parquet cohort export, as written by " +
+                    "GvsPrepareRangesCallset with parquet_extract = true. Reads the vet and ref_ranges data from those " +
+                    "files instead of the extract tables; --sample-table is still used for the sample list.",
+            optional = true,
+            mutex = {"vet-ranges-extract-fq-table", "ref-ranges-extract-fq-table", "vet-avro-file-name", "ref-ranges-avro-file-name"}
+    )
+    private String parquetManifest = null;
 
     @Argument(
             fullName = "vet-avro-file-name",
@@ -517,6 +528,10 @@ public abstract class ExtractCohort extends ExtractTool {
                         inferredReferenceState,
                         presortedAvroFiles,
                         this::apply);
+
+        if (parquetManifest != null) {
+            engine.setParquetManifest(ParquetExtractManifest.read(parquetManifest));
+        }
     }
 
     @Override

@@ -15,6 +15,9 @@ import org.broadinstitute.hellbender.engine.ReferenceDataSource;
 import org.broadinstitute.hellbender.exceptions.GATKException;
 import org.broadinstitute.hellbender.exceptions.UserException;
 import org.broadinstitute.hellbender.tools.gvs.common.*;
+import org.broadinstitute.hellbender.tools.gvs.extract.parquet.MergingSortedRecordIterator;
+import org.broadinstitute.hellbender.tools.gvs.extract.parquet.ParquetExtractManifest;
+import org.broadinstitute.hellbender.tools.gvs.extract.parquet.SortedParquetTableIterator;
 import org.broadinstitute.hellbender.tools.walkers.ReferenceConfidenceVariantContextMerger;
 import org.broadinstitute.hellbender.tools.walkers.annotator.VariantAnnotatorEngine;
 import org.broadinstitute.hellbender.utils.SimpleInterval;
@@ -85,6 +88,10 @@ public class ExtractCohortEngine {
 
     private final Consumer<VariantContext> variantContextConsumer;
 
+    // Set (via setParquetManifest) to read the cohort from a sorted Parquet export instead of BigQuery or Avro.
+    private ParquetExtractManifest parquetManifest = null;
+    private final List<SortedParquetTableIterator> openParquetStreams = new ArrayList<>();
+
     private static class VariantIterables {
         public Iterable<GenericRecord> vets;
         public Iterable<GenericRecord> refRanges;
@@ -92,6 +99,10 @@ public class ExtractCohortEngine {
             this.vets = vets;
             this.refRanges = refRanges;
         }
+    }
+
+    public void setParquetManifest(final ParquetExtractManifest parquetManifest) {
+        this.parquetManifest = parquetManifest;
     }
 
     List<String> getFilterSetInfoTableFields() {
@@ -290,7 +301,14 @@ public class ExtractCohortEngine {
         // WINDOWING
         // These `createVariantIterables...` methods would need to be modified to accept `effectiveMinLocation` and
         // `effectiveMaxLocation` rather than using the member data `minLocation` and `maxLocation`.
-        if (fqRangesExtractVetTable != null) {
+        // The VariantBitSet is filled as the vet sorting collection is built, and the filter loads below drop every
+        // row whose site is not in it. The Parquet streams are lazy: nothing has been read when the filters load, so
+        // the bitset is still empty and pruning by it would silently drop every filter row. Load the shard's range
+        // unpruned instead.
+        final boolean pruneFiltersByVariantBitSet = parquetManifest == null;
+        if (parquetManifest != null) {
+            variantIterables = createVariantIterablesFromSortedParquet();
+        } else if (fqRangesExtractVetTable != null) {
             variantIterables = createVariantIterablesFromUnsortedExtractTableBigQueryRanges(fqRangesExtractVetTable, fqRangesExtractRefTable, vbs);
         } else if (vetRangesFQDataSet != null) {
             variantIterables = createVariantIterablesFromUnsortedBigQueryRanges(vetRangesFQDataSet, sampleIdsToExtract, vbs);
@@ -333,7 +351,7 @@ public class ExtractCohortEngine {
                     final Allele ref = Allele.create(filterRow.getRefAllele(), true);
                     final Allele alt = Allele.create(filterRow.getAltAllele(), false);
 
-                    if (!vbs.containsVariant(location, location + Math.max(ref.length(), alt.length()))) {
+                    if (pruneFiltersByVariantBitSet && !vbs.containsVariant(location, location + Math.max(ref.length(), alt.length()))) {
                         ++filterRecordsDropped;
                         continue;
                     }
@@ -366,7 +384,7 @@ public class ExtractCohortEngine {
                         logger.info("Processed " + filterRecordsProcessed + " filter set sites records, dropped " + filterRecordsDropped + ".");
                     }
                     long location = Long.parseLong(queryRow.get(SchemaUtils.LOCATION_FIELD_NAME).toString());
-                    if (!vbs.containsVariant(location, location + 1)) {
+                    if (pruneFiltersByVariantBitSet && !vbs.containsVariant(location, location + 1)) {
                         ++filterRecordsDropped;
                         continue;
                     }
@@ -380,7 +398,17 @@ public class ExtractCohortEngine {
         // WINDOWING
         // This function indirectly calls into VCF and PGEN writers. We'll need to make sure we can reenter this function
         // with multiple windows' worth of data and still get correct results.
-        createVariantsFromSortedRanges(sampleIdsToExtract, variantIterables, fullScoreMap, fullVQScoreMap, fullYngMap, samplePloidyMap, siteFilterMap, noVQScoreFilteringRequested);
+        final long variantsStart = System.currentTimeMillis();
+        try {
+            createVariantsFromSortedRanges(sampleIdsToExtract, variantIterables, fullScoreMap, fullVQScoreMap, fullYngMap, samplePloidyMap, siteFilterMap, noVQScoreFilteringRequested);
+        } finally {
+            if (parquetManifest != null) {
+                logger.info("Parquet: read and processed the cohort in " + (System.currentTimeMillis() - variantsStart) + " ms; rows read per table stream: " +
+                        openParquetStreams.stream().map(s -> Long.toString(s.getRowsRead())).collect(Collectors.joining(",")));
+            }
+            openParquetStreams.forEach(SortedParquetTableIterator::close);
+            openParquetStreams.clear();
+        }
 
         logger.info("Processed " + totalRangeRecords + " range records and rejected " + totalIrrelevantRangeRecords + " irrelevant ones ");
     }
@@ -404,12 +432,11 @@ public class ExtractCohortEngine {
         return SortingCollection.newInstance(GenericRecord.class, sortingCollectionCodec, sortingCollectionComparator, localSortMaxRecordsInRam);
     }
 
-    private void addToVetSortingCollection(final SortingCollection<GenericRecord> sortingCollection,
-                                           final Iterable<GenericRecord> avroReader,
-                                           final VariantBitSet vbs) {
-        int recordsProcessed = 0;
-        long startTime = System.currentTimeMillis();
-
+    /**
+     * The traversal intervals plus the MAX_DELETION_SIZE look-back before minLocation, for keeping vet rows: a
+     * deletion that starts before the shard can still span into it.
+     */
+    private OverlapDetector<SimpleInterval> createVetIntervalsOverlapDetector() {
         // NOTE: if OverlapDetector takes too long, try using RegionChecker from tws_sv_local_assembler
         // need to manually add the upstream padding to the set of intervals
         List<SimpleInterval> overlapIntervals = new ArrayList<>(traversalIntervals);
@@ -421,14 +448,70 @@ public class ExtractCohortEngine {
         overlapIntervals.add(new SimpleInterval(SchemaUtils.decodeContig(minLocation),
                 adjustedStartingLocation,
                 SchemaUtils.decodePosition(minLocation)));
-        final OverlapDetector<SimpleInterval> intervalsOverlapDetector = OverlapDetector.create(overlapIntervals);
+        return OverlapDetector.create(overlapIntervals);
+    }
+
+    private static boolean isVetLocationInIntervals(final OverlapDetector<SimpleInterval> intervalsOverlapDetector, final long location) {
+        int position = SchemaUtils.decodePosition(location);
+        return intervalsOverlapDetector.overlapsAny(new SimpleInterval(SchemaUtils.decodeContig(location), position, position));
+    }
+
+    /** The lowest location a shard reads: minLocation less the look-back, floored at the start of its chromosome. */
+    private long getLookBackStartingLocation() {
+        long adjustedStartingLocation = (minLocation - IngestConstants.MAX_DELETION_SIZE + 1);
+        long startOfChromosome = (minLocation / SchemaUtils.chromAdjustment) * SchemaUtils.chromAdjustment;
+        return Math.max(startOfChromosome, adjustedStartingLocation);
+    }
+
+    /**
+     * Builds the vet and ref streams from a sorted Parquet export. Each table's files are already in
+     * (location, sample_id) order and the tables hold disjoint samples, so a k-way merge replaces the sorting
+     * collections. The vet stream keeps only rows in the traversal intervals (plus look-back), as
+     * addToVetSortingCollection does. The ref stream is not pruned to variant sites: that pruning only shrank the
+     * sort, and processReferenceData already skips blocks that end before the current site.
+     */
+    private VariantIterables createVariantIterablesFromSortedParquet() {
+        final long startingLocation = getLookBackStartingLocation();
+
+        final Iterator<GenericRecord> vets = mergeParquetTables(ParquetExtractManifest.VET_STREAM, startingLocation, maxLocation);
+        final Iterator<GenericRecord> refs = mergeParquetTables(ParquetExtractManifest.REF_STREAM, startingLocation, maxLocation);
+
+        final OverlapDetector<SimpleInterval> intervalsOverlapDetector = createVetIntervalsOverlapDetector();
+        final Iterator<GenericRecord> vetsInIntervals = com.google.common.collect.Iterators.filter(vets,
+                r -> isVetLocationInIntervals(intervalsOverlapDetector, (Long) r.get(SchemaUtils.LOCATION_FIELD_NAME)));
+
+        // Each Iterable is iterated exactly once, by createVariantsFromSortedRanges.
+        return new VariantIterables(() -> vetsInIntervals, () -> refs);
+    }
+
+    private Iterator<GenericRecord> mergeParquetTables(final String stream, final long fromLocation, final long toLocation) {
+        final SortedMap<Integer, List<String>> filesByTable = parquetManifest.filesFor(stream, fromLocation, toLocation);
+        final List<SortedParquetTableIterator> tableStreams = new ArrayList<>();
+        int fileCount = 0;
+        for (final Map.Entry<Integer, List<String>> table : filesByTable.entrySet()) {
+            final SortedParquetTableIterator it = new SortedParquetTableIterator(
+                    String.format("%s_%03d", stream, table.getKey()), table.getValue(), fromLocation, toLocation);
+            tableStreams.add(it);
+            openParquetStreams.add(it);
+            fileCount += table.getValue().size();
+        }
+        logger.info("Parquet: " + stream + " range [" + fromLocation + ", " + toLocation + "] reads " + fileCount +
+                " files from " + filesByTable.size() + " tables");
+        return new MergingSortedRecordIterator(tableStreams);
+    }
+
+    private void addToVetSortingCollection(final SortingCollection<GenericRecord> sortingCollection,
+                                           final Iterable<GenericRecord> avroReader,
+                                           final VariantBitSet vbs) {
+        int recordsProcessed = 0;
+        long startTime = System.currentTimeMillis();
+
+        final OverlapDetector<SimpleInterval> intervalsOverlapDetector = createVetIntervalsOverlapDetector();
 
         for (final GenericRecord queryRow : avroReader) {
             long location = (Long) queryRow.get(SchemaUtils.LOCATION_FIELD_NAME);
-            int position = SchemaUtils.decodePosition(location);
-            SimpleInterval simpleInterval = new SimpleInterval(SchemaUtils.decodeContig(location), position, position);
 
-            if (intervalsOverlapDetector.overlapsAny(simpleInterval)) {
+            if (isVetLocationInIntervals(intervalsOverlapDetector, location)) {
                 vbs.setVariant(location);
                 sortingCollection.add(queryRow);
                 if (++recordsProcessed % 1000000 == 0) {

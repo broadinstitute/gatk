@@ -334,19 +334,26 @@ def populate_final_extract_table_with_vet(fq_ranges_dataset, fq_destination_tabl
     return
 
 
-def parquet_export_uri(gcs_prefix, table_prefix, table_index):
-    """URI pattern for one source table's Parquet files: <prefix>/<vet|ref_ranges>/<table>/<table>_*.parquet.
+# The cross-table Parquet export is written as table 0 of each stream, <prefix>/vet/vet_000/ and
+# <prefix>/ref_ranges/ref_ranges_000/, so CreateParquetExtractManifest and the extract read it as a single table.
+CROSS_TABLE_PARQUET_INDEX = 0
+
+
+def parquet_export_uri(gcs_prefix, table_prefix, table_index=CROSS_TABLE_PARQUET_INDEX):
+    """URI pattern for an export's Parquet files: <prefix>/<vet|ref_ranges>/<stream>_NNN/<stream>_NNN_*.parquet.
     BigQuery replaces the single '*' with a zero-padded file number, so file name order is write order."""
     table_name = f"{table_prefix}{table_index:03}"
     stream = table_prefix.rstrip("_")
     return f"{gcs_prefix.rstrip('/')}/{stream}/{table_name}/{table_name}_*.parquet"
 
 
-def build_parquet_export_sql(uri, select_sql, location_string):
-    """EXPORT DATA statement writing the rows of `select_sql`, filtered by `location_string` (an interval-list
-    WHERE clause or ""), to Parquet sorted by (location, sample_id), the order ExtractCohortEngine sorts into.
-    With ORDER BY, BigQuery writes the files as one stream in key order, so a reader can consume them in file
-    name order without sorting."""
+def build_parquet_export_sql(uri, select_sqls, location_string):
+    """EXPORT DATA statement writing the UNION ALL of `select_sqls` (one per source table), filtered by
+    `location_string` (an interval-list WHERE clause or ""), to Parquet sorted by (location, sample_id), the order
+    ExtractCohortEngine sorts into. With ORDER BY, BigQuery writes the files as one stream in key order, so the
+    extract reads them in file name order with no sort and, because the sort spans every table, no merge either:
+    one open reader per stream per shard, however many tables the cohort touches."""
+    union = "\n  UNION ALL\n".join(select_sqls)
     return f"""
 EXPORT DATA OPTIONS (
   uri = '{uri}',
@@ -355,61 +362,77 @@ EXPORT DATA OPTIONS (
   overwrite = true)
 AS
 SELECT * FROM (
-{select_sql}
+{union}
 ) {location_string}
 ORDER BY location, sample_id
 """
 
 
-def build_vet_parquet_export_sql(fq_vet_table, samples, uri, vet_ranges_extract_table_version, location_string):
+def build_vet_select_sql(fq_vet_table, samples, vet_ranges_extract_table_version):
     additional_columns = ", call_PGT, call_PID, call_PS" if vet_ranges_extract_table_version == "V2" else ""
     sample_stanza = ','.join([str(s) for s in samples])
-    select_sql = f"  SELECT location, sample_id, ref, alt, call_GT, call_GQ, call_AD, AS_QUALapprox, QUALapprox, " \
-                 f"call_PL{additional_columns}\n" \
-                 f"  FROM `{fq_vet_table}` WHERE sample_id IN ({sample_stanza})"
-    return build_parquet_export_sql(uri, select_sql, location_string)
+    return f"  SELECT location, sample_id, ref, alt, call_GT, call_GQ, call_AD, AS_QUALapprox, QUALapprox, " \
+           f"call_PL{additional_columns}\n" \
+           f"  FROM `{fq_vet_table}` WHERE sample_id IN ({sample_stanza})"
 
 
-def build_ref_parquet_export_sql(fq_ref_table, samples, uri, use_compressed_references, location_string):
+def build_ref_select_sql(fq_ref_table, samples, use_compressed_references):
     sample_stanza = ','.join([str(s) for s in samples])
     if use_compressed_references:
-        select_sql = f"  SELECT UnpackRefRangeInfo(packed_ref_data).location AS location, sample_id, " \
-                     f"UnpackRefRangeInfo(packed_ref_data).len AS length, UnpackRefRangeInfo(packed_ref_data).state AS state\n" \
-                     f"  FROM `{fq_ref_table}` WHERE sample_id IN ({sample_stanza})"
-        return COMPRESSED_REFS_HELPER_FUNCTION_DEFS + build_parquet_export_sql(uri, select_sql, location_string)
-    select_sql = f"  SELECT location, sample_id, length, state\n" \
-                 f"  FROM `{fq_ref_table}` WHERE sample_id IN ({sample_stanza})"
-    return build_parquet_export_sql(uri, select_sql, location_string)
+        return f"  SELECT UnpackRefRangeInfo(packed_ref_data).location AS location, sample_id, " \
+               f"UnpackRefRangeInfo(packed_ref_data).len AS length, UnpackRefRangeInfo(packed_ref_data).state AS state\n" \
+               f"  FROM `{fq_ref_table}` WHERE sample_id IN ({sample_stanza})"
+    return f"  SELECT location, sample_id, length, state\n" \
+           f"  FROM `{fq_ref_table}` WHERE sample_id IN ({sample_stanza})"
+
+
+def build_vet_parquet_export_sql(fq_ranges_dataset, samples_by_table, uri, vet_ranges_extract_table_version, location_string):
+    """samples_by_table: {table index: [sample ids]} for every vet table the cohort touches."""
+    selects = [build_vet_select_sql(f"{fq_ranges_dataset}.{VET_TABLE_PREFIX}{i:03}", samples, vet_ranges_extract_table_version)
+               for i, samples in sorted(samples_by_table.items())]
+    return build_parquet_export_sql(uri, selects, location_string)
+
+
+def build_ref_parquet_export_sql(fq_ranges_dataset, samples_by_table, uri, use_compressed_references, location_string):
+    """samples_by_table: {table index: [sample ids]} for every ref_ranges table the cohort touches."""
+    selects = [build_ref_select_sql(f"{fq_ranges_dataset}.{REF_TABLE_PREFIX}{i:03}", samples, use_compressed_references)
+               for i, samples in sorted(samples_by_table.items())]
+    sql = build_parquet_export_sql(uri, selects, location_string)
+    return COMPRESSED_REFS_HELPER_FUNCTION_DEFS + sql if use_compressed_references else sql
 
 
 def export_to_parquet(fq_ranges_dataset, gcs_prefix, sample_ids, only_output_vet_tables, use_compressed_references,
                       vet_ranges_extract_table_version, interval_list):
-    """Alternative to populating __REF_DATA / __VET_DATA: one sorted EXPORT DATA per touched ref_ranges / vet table."""
+    """Alternative to populating __REF_DATA / __VET_DATA: one sorted EXPORT DATA per stream (ref_ranges, vet), each a
+    UNION ALL over every table the cohort touches. Each table's subquery keeps its literal sample_id IN list, so
+    partition pruning still applies to every table."""
     location_string = ""
     if interval_list:
         location_string = get_location_filters_from_interval_list(interval_list)
 
+    samples_by_table = {}
     for i in range(1, REF_VET_TABLE_COUNT + 1):
         partition_samples = get_samples_for_partition(sample_ids, i)
-        if len(partition_samples) == 0:
-            continue
+        if len(partition_samples) > 0:
+            samples_by_table[i] = partition_samples
+    print(f"Exporting {len(sample_ids)} samples from {len(samples_by_table)} tables to {gcs_prefix}")
 
-        if not only_output_vet_tables:
-            fq_ref_table = f"{fq_ranges_dataset}.{REF_TABLE_PREFIX}{i:03}"
-            sql = build_ref_parquet_export_sql(fq_ref_table, partition_samples,
-                                               parquet_export_uri(gcs_prefix, REF_TABLE_PREFIX, i),
-                                               use_compressed_references, location_string)
-            print(sql)
-            query_return = utils.execute_with_retry(client, "export reference data to parquet", sql)
-            JOBS.append({'job': query_return['job'], 'label': query_return['label']})
-
-        fq_vet_table = f"{fq_ranges_dataset}.{VET_TABLE_PREFIX}{i:03}"
-        sql = build_vet_parquet_export_sql(fq_vet_table, partition_samples,
-                                           parquet_export_uri(gcs_prefix, VET_TABLE_PREFIX, i),
-                                           vet_ranges_extract_table_version, location_string)
+    if not only_output_vet_tables:
+        sql = build_ref_parquet_export_sql(fq_ranges_dataset, samples_by_table,
+                                           parquet_export_uri(gcs_prefix, REF_TABLE_PREFIX),
+                                           use_compressed_references, location_string)
         print(sql)
-        query_return = utils.execute_with_retry(client, "export variant data to parquet", sql)
+        print(f"ref_ranges export query is {utils.utf8len(sql) / (1024 * 1024)} MB in length")
+        query_return = utils.execute_with_retry(client, "export reference data to parquet", sql)
         JOBS.append({'job': query_return['job'], 'label': query_return['label']})
+
+    sql = build_vet_parquet_export_sql(fq_ranges_dataset, samples_by_table,
+                                       parquet_export_uri(gcs_prefix, VET_TABLE_PREFIX),
+                                       vet_ranges_extract_table_version, location_string)
+    print(sql)
+    print(f"vet export query is {utils.utf8len(sql) / (1024 * 1024)} MB in length")
+    query_return = utils.execute_with_retry(client, "export variant data to parquet", sql)
+    JOBS.append({'job': query_return['job'], 'label': query_return['label']})
 
 
 def make_extract_table(call_set_identifier,
@@ -555,8 +578,8 @@ if __name__ == '__main__':
                         help='interval list or BAM file to limit the locations', required=False)
     parser.add_argument('--parquet_extract_gcs_prefix', type=str, required=False,
                         help='If set, export the cohort\'s ref_ranges and vet rows to Parquet under this gs:// prefix, '
-                             'sorted by (location, sample_id), instead of populating the __REF_DATA and __VET_DATA tables. '
-                             'The __SAMPLES table is still created.')
+                             'one export per stream across all tables, sorted by (location, sample_id), instead of '
+                             'populating the __REF_DATA and __VET_DATA tables. The __SAMPLES table is still created.')
 
     sample_args = parser.add_mutually_exclusive_group(required=True)
     sample_args.add_argument('--sample_names_to_extract', type=str,

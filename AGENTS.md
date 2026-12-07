@@ -1185,7 +1185,8 @@ conflicts on one. It covers:
   out of it, rather than inferring it from dates or the CI check;
 - a merge in which both sides bumped `variants_docker`, which needs a new
   image built on the merged tree, because picking either tag ships a stale
-  script;
+  script, and whose conflict must be resolved by editing the markers, because
+  `git checkout --ours` silently discards the other side's whole file;
 - the Docker refresh check, which always exits 0 and has to be read, and
   running it on an uncommitted tag bump;
 - checking a GATK lite/heavy image pair's shape without pulling it.

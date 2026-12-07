@@ -2,7 +2,6 @@ package org.broadinstitute.hellbender.tools.gvs.extract;
 
 import htsjdk.samtools.util.Locatable;
 import org.apache.avro.generic.GenericRecord;
-import org.apache.avro.util.Utf8;
 import org.apache.commons.lang3.builder.ReflectionToStringBuilder;
 import org.broadinstitute.hellbender.tools.gvs.common.GQStateEnum;
 import org.broadinstitute.hellbender.tools.gvs.common.SchemaUtils;
@@ -28,7 +27,8 @@ public class ReferenceRecord implements Locatable, Comparable<ReferenceRecord> {
         this.sampleId = Math.toIntExact((Long) genericRecord.get(SchemaUtils.SAMPLE_ID_FIELD_NAME));
 
         this.length = (short) Math.toIntExact((Long) genericRecord.get("length"));
-        String stringState = ((Utf8) genericRecord.get(SchemaUtils.STATE_FIELD_NAME)).toString();
+        // Utf8 from BigQuery Storage and Avro files; Parquet readers may return String instead.
+        String stringState = genericRecord.get(SchemaUtils.STATE_FIELD_NAME).toString();
         this.stateOrdinal = (short) GQStateEnum.fromValue(stringState).ordinal();
     }
 

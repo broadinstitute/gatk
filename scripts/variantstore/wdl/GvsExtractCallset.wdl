@@ -65,6 +65,12 @@ workflow GvsExtractCallset {
     Boolean convert_filtered_genotypes_to_nocalls = false
     Boolean write_cost_to_db = true
     Int maximum_alternate_alleles = 100
+
+    # Read the cohort from the sorted Parquet export written by GvsPrepareRangesCallset with parquet_extract = true,
+    # rather than from the __VET_DATA and __REF_DATA tables. Set parquet_extract_directory to the same directory given
+    # to Prepare. The __SAMPLES table is still read for the sample list.
+    Boolean parquet_extract = false
+    String? parquet_extract_directory
   }
 
   String fq_gvs_dataset = "~{project_id}.~{dataset_name}"
@@ -211,13 +217,23 @@ workflow GvsExtractCallset {
       cloud_sdk_docker = effective_cloud_sdk_docker,
   }
 
+  # In Parquet mode there is no __VET_DATA table; the export carries vet_001's columns, so ask vet_001 instead.
   call Utils.GetExtractVetTableVersion {
     input:
       query_project = query_project,
       data_project = project_id,
       dataset_name = dataset_name,
-      table_name = fq_ranges_cohort_vet_extract_table_name,
+      table_name = if (parquet_extract) then "vet_001" else fq_ranges_cohort_vet_extract_table_name,
       cloud_sdk_docker = effective_cloud_sdk_docker,
+  }
+
+  if (parquet_extract) {
+    call CreateParquetExtractManifest {
+      input:
+        parquet_extract_directory = parquet_extract_directory,
+        gatk_docker = effective_gatk_docker,
+        gatk_override = gatk_override,
+    }
   }
 
   call Utils.DoesTableExist as DoesSampleChromosomePloidyMappingTableExist {
@@ -251,6 +267,7 @@ workflow GvsExtractCallset {
         intervals                             = SplitIntervals.interval_files[i],
         fq_ranges_cohort_ref_extract_table    = fq_ranges_cohort_ref_extract_table,
         fq_ranges_cohort_vet_extract_table    = fq_ranges_cohort_vet_extract_table,
+        parquet_manifest                      = CreateParquetExtractManifest.manifest,
         vet_extract_table_version             = GetExtractVetTableVersion.version,
         read_project_id                       = query_project,
         do_not_filter_override                = do_not_filter_override,
@@ -363,6 +380,53 @@ workflow GvsExtractCallset {
   }
 }
 
+task CreateParquetExtractManifest {
+  input {
+    String? parquet_extract_directory
+    String gatk_docker
+    File? gatk_override
+    Int threads = 16
+  }
+  meta {
+    # The directory's contents can change between runs under the same name; always re-read the footers.
+    volatile: true
+  }
+
+  String directory = select_first([parquet_extract_directory, ""])
+
+  command <<<
+    # Prepend date, time and pwd to xtrace log entries.
+    PS4='\D{+%F %T} \w $ '
+    set -o errexit -o nounset -o pipefail -o xtrace
+
+    if [[ -z "~{directory}" ]]; then
+      echo "parquet_extract is true but parquet_extract_directory was not set" >&2
+      exit 1
+    fi
+
+    export GATK_LOCAL_JAR="~{default="/root/gatk.jar" gatk_override}"
+
+    gatk --java-options "-Xmx6g" \
+      CreateParquetExtractManifest \
+        --parquet-directory ~{directory} \
+        --threads ~{threads} \
+        -O parquet_extract_manifest.tsv
+  >>>
+  runtime {
+    docker: gatk_docker
+    memory: "8 GB"
+    disks: "local-disk 10 HDD"
+    bootDiskSizeGb: 15
+    preemptible: 2
+    maxRetries: 3
+    cpu: 4
+    noAddress: true
+  }
+  output {
+    File manifest = "parquet_extract_manifest.tsv"
+  }
+}
+
 task ExtractTask {
   input {
     # Intentionally unused: this input exists solely to enforce task ordering - the upstream task's `done` output
@@ -385,6 +449,8 @@ task ExtractTask {
 
     String fq_ranges_cohort_ref_extract_table
     String fq_ranges_cohort_vet_extract_table
+    # When set, the vet and ref data are read from the Parquet files it lists instead of the two tables above.
+    File? parquet_manifest
     String? fq_ploidy_mapping_table
     String? vet_extract_table_version
     String read_project_id
@@ -476,11 +542,16 @@ task ExtractTask {
         exit 1
     fi
 
+    if [[ -n "~{parquet_manifest}" ]]; then
+      COHORT_DATA_ARGS="--parquet-manifest ~{parquet_manifest}"
+    else
+      COHORT_DATA_ARGS="--vet-ranges-extract-fq-table ~{fq_ranges_cohort_vet_extract_table} --ref-ranges-extract-fq-table ~{fq_ranges_cohort_ref_extract_table}"
+    fi
+
     gatk --java-options "-Xmx${memory_mb}m" \
       ExtractCohortToVcf \
-        --vet-ranges-extract-fq-table ~{fq_ranges_cohort_vet_extract_table} \
+        ${COHORT_DATA_ARGS} \
         ~{"--vet-ranges-extract-table-version " + vet_extract_table_version} \
-        --ref-ranges-extract-fq-table ~{fq_ranges_cohort_ref_extract_table} \
         --ref-version 38 \
         -R ~{reference} \
         -O ~{output_file} \

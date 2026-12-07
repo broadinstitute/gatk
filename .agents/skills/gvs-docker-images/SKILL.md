@@ -46,6 +46,22 @@ covers what the Dockerfile copies into `/app/`, the top-level `*.py` and
       git show ":${f}" | cmp -s - "./img/$(basename "${f}")" || echo "stale: ${f}"
     done
 
+Resolve the tag conflict by editing the conflict markers in `GvsUtils.wdl`,
+never with `git checkout --ours` or `--theirs`. Those take one side's whole
+file, not just the conflicting hunk, so every non-conflicting change the other
+side made to the file is silently discarded. Nothing marks the loss: git
+records the file as resolved, and the diff against your own side shows only
+the tag. In VS-1826, `--ours` dropped all 120 lines that `ah_var_store` had
+added to `GvsUtils.wdl`, including the `ResolveEnableVrsIds` task, and reverted
+its `gatk_docker` bump. `GvsJointVariantCalling` then failed `womtool validate`,
+and that went unnoticed for days, because only the workflows the branch touched
+had been validated. After resolving, check that the merged file differs from
+the other side only where you meant it to, and validate every WDL, not just
+your own:
+
+    git diff MERGE_HEAD -- scripts/variantstore/wdl/GvsUtils.wdl   # expect only the tag lines
+    for w in scripts/variantstore/wdl/*.wdl; do womtool validate "$w" | head -1; done
+
 ## Run the Docker refresh check locally, and read its output, not its exit status
 
 The "Detect missing Docker image tag updates" CI check is a wrapper around

@@ -36,9 +36,11 @@ workflow GvsPrepareCallset {
     File? interval_list
     Int interval_list_padding = 1000
 
-    # When true, export the cohort's ref_ranges and vet rows to Parquet under `parquet_extract_directory`, sorted by
-    # (location, sample_id), instead of populating the __REF_DATA and __VET_DATA tables. The __SAMPLES table is
-    # still created. `parquet_extract_directory` is required in that case and must be empty or not yet exist.
+    # When true, export the cohort's ref_ranges and vet rows to Parquet under `parquet_extract_directory`, instead of
+    # populating the __REF_DATA and __VET_DATA tables. Each stream is one export across every table the cohort
+    # touches, sorted by (location, sample_id), written to ref_ranges/ref_ranges_000/ and vet/vet_000/. The
+    # __SAMPLES table is still created. `parquet_extract_directory` is required in that case and must be empty or not
+    # yet exist.
     Boolean parquet_extract = false
     String? parquet_extract_directory
   }
