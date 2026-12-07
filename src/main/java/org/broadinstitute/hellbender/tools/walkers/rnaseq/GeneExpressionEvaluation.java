@@ -466,7 +466,7 @@ public final class GeneExpressionEvaluation extends ReadWalker {
 
     static boolean inGoodPair(final GATKRead read, int minimumMappingQuality, final ReadStrands readStrands) {
 
-        boolean ret = !read.mateIsUnmapped() && read.isProperlyPaired() && read.getContig().equals(read.getMateContig());
+        boolean ret = read.isPaired() && !read.mateIsUnmapped() && read.isProperlyPaired() && read.getContig().equals(read.getMateContig());
         if (ret) {
             final boolean readsOnSameStrand = read.isReverseStrand() == read.mateIsReverseStrand();
             ret = readStrands.expectReadsOnSameStrand == readsOnSameStrand;
