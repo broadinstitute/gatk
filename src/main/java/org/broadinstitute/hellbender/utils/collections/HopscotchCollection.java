@@ -75,7 +75,7 @@ public class HopscotchCollection<T> extends AbstractCollection<T> {
             return insert(entry, bucketIndex, collision);
         } catch ( final IllegalStateException ise ) {
             resize();
-            return insert(entry, bucketIndex, collision);
+            return insert(entry, hashToIndex(toKey().apply(entry)), collision);
         }
     }
 
