@@ -17,6 +17,7 @@ import org.broadinstitute.hellbender.exceptions.GATKException;
 import org.broadinstitute.hellbender.tools.FlowBasedArgumentCollection;
 import org.broadinstitute.hellbender.tools.walkers.haplotypecaller.*;
 import org.broadinstitute.hellbender.utils.SimpleInterval;
+import org.broadinstitute.hellbender.utils.Utils;
 import org.broadinstitute.hellbender.utils.haplotype.Haplotype;
 import org.broadinstitute.hellbender.utils.read.CigarBuilder;
 import org.broadinstitute.hellbender.utils.read.FlowBasedReadUtils;
@@ -188,7 +189,7 @@ public final class GroundTruthReadsBuilder extends PartialReadWalker {
     public FlowBasedArgumentCollection fbargs = new FlowBasedArgumentCollection();
 
     // locals
-    private final Random                        random = new Random();
+    private final Random                        random = Utils.getRandomGenerator();
     private int                                 outputReadsCount = 0;
     private ReferenceDataSource                 maternalReference;
     private ReferenceDataSource                 paternalReference;
@@ -219,6 +220,9 @@ public final class GroundTruthReadsBuilder extends PartialReadWalker {
     @Override
     public void onTraversalStart() {
         super.onTraversalStart();
+
+        // make subsampling reproducible
+        Utils.resetRandomGenerator();
 
         // initialize references
         maternalReference = ReferenceDataSource.of(maternalRefPath.toPath());
