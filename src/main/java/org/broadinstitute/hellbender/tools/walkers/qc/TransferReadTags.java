@@ -140,6 +140,10 @@ public class TransferReadTags extends GATKTool {
                                 "aligned read = " + currentTargetRead.getName() + ", unmapped read = " + currentUnmappedRead.getName() + "");
                     }
                 }
+                if (diff > 0) {
+                    throw new IllegalStateException("A read found in the aligned bam is not found in the unmapped bam: reached the end of the unmapped bam " +
+                            "before finding aligned read = " + currentTargetRead.getName());
+                }
             } else {
                 throw new IllegalStateException("A read found in the aligned bam is not found in the unmapped bam. This tool assumes " +
                         "reads in both input files are query-name sorted lexicographically (i.e. by Picard SortSam but not by samtools sort): " +
