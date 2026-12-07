@@ -25,6 +25,16 @@ public class GeneExpressionEvaluationUnitTest extends GATKBaseTest {
     private static final double DEFAULT_LENIENCE = 0.00001;
 
     @Test
+    public void testUnpairedReadIsNotInGoodPair() {
+        final SAMFileHeader header = ArtificialReadUtils.createArtificialSamHeader(2, 1, 10000);
+        final GATKRead read = ArtificialReadUtils.createArtificialRead(header, "theRead", 1, 200, 100);
+        read.setIsPaired(false);
+        Assert.assertFalse(GeneExpressionEvaluation.inGoodPair(read, 0, GeneExpressionEvaluation.ReadStrands.FORWARD_REVERSE));
+        Assert.assertEquals(GeneExpressionEvaluation.getAlignmentIntervals(read, true, 0, GeneExpressionEvaluation.ReadStrands.FORWARD_REVERSE),
+                Collections.singletonList(new Interval(read.getContig(), 200, 299)));
+    }
+
+    @Test
     public void testInGoodPair() {
         final SAMFileHeader header = ArtificialReadUtils.createArtificialSamHeader(2, 1, 10000);
         final GATKRead read1 = ArtificialReadUtils.createArtificialRead(header,"theRead", 1, 200, 100);
