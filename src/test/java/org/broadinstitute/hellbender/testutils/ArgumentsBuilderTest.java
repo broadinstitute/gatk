@@ -59,6 +59,21 @@ public final class ArgumentsBuilderTest{
         Assert.assertEquals(args.getArgsArray(), new String[]{"--foo", file.getAbsolutePath()});
     }
 
+    @Test
+    public void testAddArgumentValuesContainingSpaces() {
+        final ArgumentsBuilder args = new ArgumentsBuilder();
+        final File file = new File("path with spaces/to/somewhere");
+        args.add("foo", file);
+        args.add("bar", file.toPath());
+        args.add("baz", "a value");
+        args.addInput(file);
+        Assert.assertEquals(args.getArgsArray(), new String[]{
+                "--foo", file.getAbsolutePath(),
+                "--bar", file.toPath().toString(),
+                "--baz", "a value",
+                "--" + StandardArgumentDefinitions.INPUT_LONG_NAME, file.getAbsolutePath()});
+    }
+
     private enum AnEnum { OPTION1, OPTION2}
 
     @Test
