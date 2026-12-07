@@ -9,6 +9,7 @@ import org.broadinstitute.hellbender.tools.spark.sv.utils.GATKSVVCFConstants;
 import org.broadinstitute.hellbender.tools.sv.SVCallRecord;
 import org.broadinstitute.hellbender.tools.sv.SVTestUtils;
 import org.broadinstitute.hellbender.utils.SimpleInterval;
+import org.broadinstitute.hellbender.utils.tsv.TableColumnCollection;
 import org.testng.Assert;
 import org.testng.annotations.DataProvider;
 import org.testng.annotations.Test;
@@ -43,6 +44,18 @@ public class SVStratificationEngineUnitTest extends GATKBaseTest {
         final SVStratificationEngine engine = makeDefaultEngine();
         engine.addTrack(CONTEXT_1_NAME, CONTEXT_1_INTERVALS);
         engine.addTrack(CONTEXT_1_NAME, CONTEXT_2_INTERVALS);
+    }
+
+    @Test
+    public void testTableParserExtraColumnMessage() {
+        final List<String> columns = new ArrayList<>(SVStratificationEngine.COLUMN_NAMES);
+        columns.add("EXTRA");
+        try {
+            makeDefaultEngine().tableParser(new TableColumnCollection(columns), IllegalArgumentException::new);
+            Assert.fail("Expected an exception for the extra column");
+        } catch (final IllegalArgumentException e) {
+            Assert.assertEquals(e.getMessage(), "Expected " + SVStratificationEngine.COLUMN_NAMES.size() + " columns but found " + columns.size());
+        }
     }
 
     @Test
