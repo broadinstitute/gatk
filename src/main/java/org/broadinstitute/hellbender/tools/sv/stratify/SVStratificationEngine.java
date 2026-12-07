@@ -138,7 +138,7 @@ public class SVStratificationEngine {
         }
         // Check there are no extra columns
         if (columns.columnCount() != COLUMN_NAMES.size()) {
-            throw exceptionFactory.apply("Expected " + columns.columnCount() + " columns but found " + columns.columnCount());
+            throw exceptionFactory.apply("Expected " + COLUMN_NAMES.size() + " columns but found " + columns.columnCount());
         }
         return this::parseTableLine;
     }
