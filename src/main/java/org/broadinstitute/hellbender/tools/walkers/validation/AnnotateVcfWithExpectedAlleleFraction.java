@@ -92,7 +92,8 @@ public class AnnotateVcfWithExpectedAlleleFraction extends VariantWalker {
         final List<MixingFraction> mixingFractionsList = MixingFraction.readMixingFractions(inputMixingFractions);
         final Map<String, Double> mixingfractionsMap = mixingFractionsList.stream()
                 .collect(Collectors.toMap(MixingFraction::getSample, MixingFraction::getMixingFraction));
-        mixingFractionsInSampleOrder = inputHeader.getSampleNamesInOrder().stream()
+        // genotypes are in VCF column order, which getSampleNamesInOrder() does not preserve (it is sorted)
+        mixingFractionsInSampleOrder = inputHeader.getGenotypeSamples().stream()
                 .mapToDouble(mixingfractionsMap::get).toArray();
     }
 
