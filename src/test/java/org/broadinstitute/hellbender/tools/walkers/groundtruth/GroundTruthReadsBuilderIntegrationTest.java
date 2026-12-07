@@ -65,6 +65,24 @@ public class GroundTruthReadsBuilderIntegrationTest extends CommandLineProgramTe
         }
     }
 
+    @Test
+    public void testSubsamplingIsReproducible() throws IOException {
+
+        final File outputDir = createTempDir("testGroundTruthTest");
+        final File outputFile1 = new File(outputDir + "/ground_truth_output_subsampled1.csv");
+        final File outputFile2 = new File(outputDir + "/ground_truth_output_subsampled2.csv");
+
+        for ( final File outputFile : Arrays.asList(outputFile1, outputFile2) ) {
+            final List<String> args = new LinkedList<>(Arrays.asList(buildCommonArgs(outputFile)));
+            args.set(args.indexOf("--subsampling-ratio") + 1, "0.5");
+            args.set(args.indexOf("--intervals") + 1, "chr6:31172223-31272223");
+            runCommandLine(args);
+        }
+
+        // two runs with the same arguments should select the same reads
+        IntegrationTestSpec.assertEqualTextFiles(outputFile1, outputFile2);
+    }
+
     private String[] buildCommonArgs(final File outputFile) {
 
         return new String[] {
