@@ -298,6 +298,14 @@ baked into the image (a script, an added tool, or a Python package):
    tag. Workflows resolve the image through `GetToolVersions`, so this step is what makes the rebuilt
    image actually take effect.
 
+Only what the Dockerfile copies counts as baked in: the top-level `*.py` and `*.sql` files in that
+directory, plus the few files it names (`requirements*.txt`, a patch, the VAT schema JSON). WDLs and
+`test/` are not copied. So a change
+to only those needs no rebuild, and a rebuild after one produces the same image ID as the current tag,
+differing only in the date. Leave `variants_docker` alone in that case: a new tag for an identical
+image is a diff that changes nothing. Compare the 12-character ID in the new tag with the current one
+before bumping.
+
 To run these scripts' unit tests locally before building, use a virtualenv
 built from `requirements.txt`, which holds everything the tests import and is
 what CI installs. Then run the CI script from the scripts directory:
