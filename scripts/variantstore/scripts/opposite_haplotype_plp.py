@@ -682,7 +682,8 @@ def scan_shard(start_vids_path, plp_vids_path, plp_haps_path, sites, calls, spli
     # since only those can repeat, and the output would be unchanged. It also keeps only the first of two calls that
     # normalize to the same (vid, gene_id, sample), so with conflicting haplotypes the answer depends on record order;
     # duplicate_calls_after_normalization counts every such call, and it was 0 on every Foxtrot shard. Both are kept
-    # as they were when the Foxtrot results were produced.
+    # as they were when the Foxtrot results were produced, and gather-summary fails if the count is ever nonzero, so
+    # an order-dependent answer cannot pass unnoticed.
     seen = set()
     with gzip.open(os.path.join(out_dir, "pairs.tsv.gz"), "wt") as pairs, \
             gzip.open(os.path.join(out_dir, "undetermined.tsv.gz"), "wt") as undetermined:
@@ -765,6 +766,26 @@ def gather_summary(prepare, plp, shard_stats):
         "start_indel_match_rate": rate(scanned["start_indels"] - scanned["start_indels_unmatched"],
                                        scanned["start_indels"]),
     }
+
+
+def duplicate_call_error(shard_stats_by_path):
+    """An error message naming every shard with duplicate calls after normalization, or None when there are none.
+
+    scan_shard keeps the first of two calls that normalize to the same (vid, gene_id, sample), so where they disagree on
+    haplotype the answer depends on record order. That never happened on Foxtrot; if it ever does, the run should stop
+    rather than report results that might have come out differently."""
+    offenders = [(path, stats["duplicate_calls_after_normalization"])
+                 for path, stats in shard_stats_by_path
+                 if stats.get("duplicate_calls_after_normalization", 0) > 0]
+    if not offenders:
+        return None
+    total = sum(count for _, count in offenders)
+    lines = [f"{total} start call(s) normalized to the same (vid, gene_id, sample) as an earlier call, in "
+             f"{len(offenders)} shard(s). ScanShard keeps only the first such call, so where they disagree on "
+             "haplotype the result depends on VCF record order. See the note on `seen` in scan_shard in "
+             "opposite_haplotype_plp.py."]
+    lines += [f"  {path}: {count}" for path, count in offenders]
+    return "\n".join(lines)
 
 
 def merge_summaries(contigs, summaries):
@@ -871,10 +892,14 @@ def main(argv=None):
                    alt_call_records(args.bcf) if have_bcf else None,
                    args.split_log, args.realign_log, args.indel_padding)
     elif args.command == "gather-summary":
-        summary = gather_summary(read_json(args.prepare_stats), read_json(args.plp_stats),
-                                 [read_json(path) for path in args.shard_stats])
+        shard_stats = [read_json(path) for path in args.shard_stats]
+        summary = gather_summary(read_json(args.prepare_stats), read_json(args.plp_stats), shard_stats)
         with open(args.output, "w") as f:
             json.dump(summary, f, indent=2)
+        # Checked after summary.json is written, so the counts are there to inspect when this fails.
+        error = duplicate_call_error(zip(args.shard_stats, shard_stats))
+        if error:
+            sys.exit(error)
     elif args.command == "merge-summaries":
         contigs = [line.rstrip("\n") for line in open(args.contigs_file)]
         with open(args.output, "w") as f:

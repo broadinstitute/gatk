@@ -266,7 +266,8 @@ class TestScanShard(TempDirTestCase):
 
     def test_duplicate_calls_keep_the_first_and_are_counted(self):
         # Documents current behavior: the second call for the same (vid, gene, sample) is dropped, so with
-        # conflicting haplotypes the result depends on record order.
+        # conflicting haplotypes the result depends on record order. gather-summary fails on the count, so such a
+        # run stops there (see TestSummaries).
         calls = [("chr20", "200", "C", "T", "S1", "1|0"), ("chr20", "200", "C", "T", "S1", "0|1")]
         stats = self.scan(calls)
         self.assertEqual(self.pairs(), ["20-200-C-T\tG1\tS1\tphased\t20-800-G-A"])
@@ -343,6 +344,44 @@ class TestSummaries(unittest.TestCase):
         self.assertIsNone(summary["start_vid_match_rate"])
         self.assertIsNone(summary["start_snv_match_rate"])
         self.assertIsNone(summary["start_indel_match_rate"])
+
+    def test_duplicate_call_error_is_none_when_count_is_absent_or_zero(self):
+        self.assertIsNone(ohp.duplicate_call_error([("a.json", {"start_calls": 5}),
+                                                    ("b.json", {"duplicate_calls_after_normalization": 0})]))
+
+    def test_duplicate_call_error_names_each_offending_shard(self):
+        error = ohp.duplicate_call_error([("a.json", {"duplicate_calls_after_normalization": 2}),
+                                          ("b.json", {}),
+                                          ("c.json", {"duplicate_calls_after_normalization": 1})])
+        self.assertIn("3 start call(s)", error)
+        self.assertIn("2 shard(s)", error)
+        self.assertIn("  a.json: 2", error)
+        self.assertIn("  c.json: 1", error)
+        self.assertNotIn("b.json", error)
+
+    def test_gather_summary_command_fails_on_duplicates_after_writing_the_summary(self):
+        with tempfile.TemporaryDirectory() as d:
+            def write(name, obj):
+                path = os.path.join(d, name)
+                with open(path, "w") as f:
+                    json.dump(obj, f)
+                return path
+            prepare = write("prepare.json", self.PREPARE)
+            plp = write("plp.json", {})
+            clean = write("clean.json", {"start_vids": 1, "scanned": True})
+            dup = write("dup.json", {"start_vids": 1, "scanned": True, "duplicate_calls_after_normalization": 1})
+            out = os.path.join(d, "summary.json")
+
+            ohp.main(["gather-summary", "--prepare-stats", prepare, "--plp-stats", plp, "--output", out, clean])
+            self.assertTrue(os.path.exists(out))
+            os.remove(out)
+
+            with self.assertRaises(SystemExit) as cm:
+                ohp.main(["gather-summary", "--prepare-stats", prepare, "--plp-stats", plp, "--output", out,
+                          clean, dup])
+            self.assertIn(f"{dup}: 1", str(cm.exception.code))
+            with open(out) as f:
+                self.assertEqual(json.load(f)["shards"]["duplicate_calls_after_normalization"], 1)
 
     def test_merge_summaries_keys_by_contig_in_order(self):
         merged = ohp.merge_summaries(["chr2", "chr1"], [{"a": 1}, {"b": 2}])
@@ -488,11 +527,8 @@ class TestNormalizationWithBcftools(TempDirTestCase):
         seq[199] = "G"
         with open(self.path("ref.fa"), "w") as f:
             f.write(">chr20\n" + "".join(seq) + "\n")
-        subprocess.run(["bcftools", "faidx", self.path("ref.fa")], check=False,
-                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        if not os.path.exists(self.path("ref.fa.fai")):
-            with open(self.path("ref.fa.fai"), "w") as f:
-                f.write("chr20\t300\t7\t300\t301\n")
+        with open(self.path("ref.fa.fai"), "w") as f:
+            f.write("chr20\t300\t7\t300\t301\n")
         header = ["##fileformat=VCFv4.2", "##contig=<ID=chr20,length=300>",
                   '##INFO=<ID=AC,Number=A,Type=Integer,Description="AC">',
                   '##FORMAT=<ID=GT,Number=1,Type=String,Description="GT">',

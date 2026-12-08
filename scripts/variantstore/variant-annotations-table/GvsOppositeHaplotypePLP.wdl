@@ -474,6 +474,14 @@ task ScanShard {
 
         tar xf ~{shard}
 
+        # As in PhasePLPSites: an out-of-memory kill prints nothing, so on failure report peak memory as well as disk.
+        # The scan-shard step below is the one that ran out of memory on Foxtrot.
+        report_resources() {
+            df -h .
+            cat /sys/fs/cgroup/memory.peak /sys/fs/cgroup/memory/memory.max_usage_in_bytes 2> /dev/null \
+                | awk '{ printf "peak memory: %.2f GiB\n", $1 / 2^30 }' || true
+        }
+
         # Carriers: samples with a P/LP call in any gene this shard touches. Only they can produce an answer here.
         cut -f 2 start_vids.tsv | sort -u > shard_genes.txt
         awk -F '\t' 'NR == FNR { genes[$1]; next } ($2 in genes) { print $1 }' shard_genes.txt ~{plp_vids} \
@@ -491,7 +499,7 @@ task ScanShard {
                 | bcftools norm --multiallelics -any --output-type u 2> split.log \
                 | bcftools norm --fasta-ref ~{reference_fasta} --check-ref w \
                     --output-type b --output start.bcf 2> realign.log \
-                || { rc=$?; cat split.log realign.log >&2; df -h . >&2; exit ${rc}; }
+                || { rc=$?; cat split.log realign.log >&2; report_resources >&2; exit ${rc}; }
             cat split.log realign.log
         else
             # Nothing to pair against, so skip the VCF entirely. GatherResults leaves this shard out of the match rates.
@@ -505,7 +513,8 @@ task ScanShard {
             --bcf start.bcf \
             --split-log split.log \
             --realign-log realign.log \
-            --indel-padding ~{indel_padding_bp}
+            --indel-padding ~{indel_padding_bp} \
+            || { rc=$?; report_resources >&2; exit ${rc}; }
 
         cat shard_stats.json
     >>>
@@ -557,6 +566,8 @@ task GatherResults {
         { printf 'vid\ttype\tcategory\tnormalized_records_at_position_or_nearby_indel_positions\n'
           cat ~{sep=' ' classified_unmatched}; } | gzip > classified_unmatched.tsv.gz
 
+        # Fails, after writing summary.json, if any shard counted duplicate calls after normalization: ScanShard's
+        # answer for those would depend on VCF record order. It never happened on Foxtrot.
         python3 /app/opposite_haplotype_plp.py gather-summary \
             --prepare-stats ~{prepare_stats} \
             --plp-stats ~{plp_stats} \
