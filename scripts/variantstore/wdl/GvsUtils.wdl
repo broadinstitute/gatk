@@ -400,6 +400,7 @@ task SplitIntervalsTarred {
     memory: "~{memory_size} GB"
     disks: "local-disk ~{disk_size} HDD"
     preemptible: 3
+    maxRetries: 3
     cpu: 1
   }
 
