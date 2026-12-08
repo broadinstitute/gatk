@@ -771,8 +771,13 @@ public class SAMRecordToGATKReadAdapter implements GATKRead, Serializable {
     @Override
     public void hardClipAttributes(final int newStart, final int newLength, final int originalLength)
     {
-        // this is currently applicable only for flow based read groups
-        if ( samRecord.getReadGroup() == null || samRecord.getReadGroup().getFlowOrder() == null ) {
+        // this is currently applicable only for flow based reads. Headerless reads (as in Spark)
+        // cannot resolve their read group, so fall back on the presence of flow tags
+        if ( samRecord.getHeader() == null ) {
+            if ( !FlowBasedReadUtils.hasFlowTags(samRecord) ) {
+                return;
+            }
+        } else if ( samRecord.getReadGroup() == null || samRecord.getReadGroup().getFlowOrder() == null ) {
             return;
         }
 
