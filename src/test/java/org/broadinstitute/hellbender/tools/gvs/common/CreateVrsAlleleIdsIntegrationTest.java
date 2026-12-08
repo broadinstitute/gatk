@@ -6,6 +6,7 @@ import org.apache.parquet.example.data.Group;
 import org.apache.parquet.hadoop.ParquetReader;
 import org.apache.parquet.hadoop.example.GroupReadSupport;
 import org.broadinstitute.hellbender.CommandLineProgramTest;
+import org.broadinstitute.hellbender.engine.ReferenceDataSource;
 import org.broadinstitute.hellbender.exceptions.UserException;
 import org.broadinstitute.hellbender.testutils.ArgumentsBuilder;
 import org.testng.Assert;
@@ -247,26 +248,65 @@ public class CreateVrsAlleleIdsIntegrationTest extends CommandLineProgramTest {
 
     @Test
     public void testAllowRefMismatches() throws IOException {
-        // The IDs come from the reference, as at ingest, so a mismatched ref gets the ID of the reference's allele.
-        final File mismatched = createTempFile("vrs_mismatch", ".tsv");
-        Files.writeString(mismatched.toPath(), "location\tref\talt\n" + CHR20_1000000 + "\tA\tT\n");
-        final File matched = createTempFile("vrs_match", ".tsv");
-        Files.writeString(matched.toPath(), "location\tref\talt\n" + CHR20_1000000 + "\tC\tT\n");
+        // The IDs come from the reference, as at ingest: the given ref contributes only its length. So a 2-base
+        // ref that disagrees with the reference gets the ID of the reference's own 2 bases, not that of the
+        // 1-base C at the same position.
+        final String referenceBases;
+        try (ReferenceDataSource reference = ReferenceDataSource.of(new File(REFERENCE).toPath())) {
+            referenceBases = new String(reference.queryAndPrefetch("chr20", 1_000_000, 1_000_001).getBases(),
+                    StandardCharsets.US_ASCII).toUpperCase();
+        }
+        Assert.assertNotEquals(referenceBases, "AA");
 
         final File mismatchedOut = createTempFile("vrs_mismatch_out", ".tsv");
-        runCommandLine(new ArgumentsBuilder()
-                .add("R", REFERENCE)
-                .add(CreateVrsAlleleIds.ALLELES_LONG_NAME, mismatched)
-                .add("O", mismatchedOut)
-                .add(CreateVrsAlleleIds.ALLOW_REF_MISMATCHES_LONG_NAME, true));
+        final Object mismatches = runTool(CHR20_1000000 + "\tAA\tT", mismatchedOut, true);
         final File matchedOut = createTempFile("vrs_match_out", ".tsv");
-        runCommandLine(new ArgumentsBuilder()
-                .add("R", REFERENCE)
-                .add(CreateVrsAlleleIds.ALLELES_LONG_NAME, matched)
-                .add("O", matchedOut));
+        final Object matches = runTool(CHR20_1000000 + "\t" + referenceBases + "\tT", matchedOut, false);
+        final File shorterOut = createTempFile("vrs_shorter_out", ".tsv");
+        runTool(CHR20_1000000 + "\tC\tT", shorterOut, false);
 
-        Assert.assertEquals(readTsv(mismatchedOut).get(0).get("vrs_allele_id"),
-                readTsv(matchedOut).get(0).get("vrs_allele_id"));
+        Assert.assertEquals(mismatches, 1L, "the mismatched row must be counted");
+        Assert.assertEquals(matches, 0L);
+        final String mismatchedId = readTsv(mismatchedOut).get(0).get("vrs_allele_id");
+        Assert.assertEquals(mismatchedId, readTsv(matchedOut).get(0).get("vrs_allele_id"));
+        Assert.assertNotEquals(mismatchedId, readTsv(shorterOut).get(0).get("vrs_allele_id"));
+    }
+
+    @Test
+    public void testLowercaseBasesGetTheUppercaseIds() throws IOException {
+        // VrsNormalizer uppercases the reference but not the ALT, so without uppercasing, ct at a C would not
+        // trim to an insertion of T, and a lowercase SNV would digest a lowercase sequence.
+        final File lowerOut = createTempFile("vrs_lower_out", ".tsv");
+        runTool(CHR20_1000000 + "\tc\tct,a", lowerOut, false);
+        final File upperOut = createTempFile("vrs_upper_out", ".tsv");
+        runTool(CHR20_1000000 + "\tC\tCT,A", upperOut, false);
+
+        final List<Map<String, String>> lower = readTsv(lowerOut);
+        final List<Map<String, String>> upper = readTsv(upperOut);
+        Assert.assertEquals(lower.size(), 2);
+        for (int i = 0; i < lower.size(); i++) {
+            Assert.assertEquals(lower.get(i).get("alt"), "ct,a", "alt is echoed as given");
+            for (final String column : CreateVrsAlleleIds.VRS_ALLELE_COLUMNS) {
+                Assert.assertEquals(lower.get(i).get(column), upper.get(i).get(column), column + " of ALT " + i);
+            }
+        }
+    }
+
+    @Test
+    public void testLineNumberCountsBlankLines() throws IOException {
+        // The header is line 1, the blank line 2, the good row 3, so the short row is line 4.
+        runExpectingBadInput("location\tref\talt\n\n" + CHR20_1000000 + "\tC\tT\n" + CHR20_1000000 + "\tC\n",
+                "Line 4 of ");
+    }
+
+    private Object runTool(final String row, final File output, final boolean allowRefMismatches) throws IOException {
+        final File input = createTempFile("vrs_alleles", ".tsv");
+        Files.writeString(input.toPath(), "location\tref\talt\n" + row + "\n");
+        return runCommandLine(new ArgumentsBuilder()
+                .add("R", REFERENCE)
+                .add(CreateVrsAlleleIds.ALLELES_LONG_NAME, input)
+                .add("O", output)
+                .add(CreateVrsAlleleIds.ALLOW_REF_MISMATCHES_LONG_NAME, allowRefMismatches));
     }
 
     // --- Helpers ----------------------------------------------------------------------------------------------

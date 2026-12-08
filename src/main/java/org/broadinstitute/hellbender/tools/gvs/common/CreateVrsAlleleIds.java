@@ -23,6 +23,7 @@ import java.io.Writer;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 import java.util.regex.Pattern;
 import java.util.zip.GZIPOutputStream;
@@ -38,8 +39,8 @@ import java.util.zip.GZIPOutputStream;
  * <p>Input is tab-separated, optionally gzipped, with a header line naming at least {@code location}, {@code ref}
  * and {@code alt}; other columns are ignored. {@code location} is the GVS encoding of contig and position (see
  * {@link SchemaUtils#encodeLocation}), and {@code ref} and {@code alt} are as in a vet row: {@code alt} is a
- * comma-separated list of ALTs, with {@code *} for a spanning deletion. Rows sorted by location read the
- * reference sequentially; any order gives the same output.
+ * comma-separated list of ALTs, with {@code *} for a spanning deletion. Bases may be in either case. Rows sorted by
+ * location read the reference sequentially; any order gives the same output.
  *
  * <p>Output is tab-separated, gzipped if its name ends in {@code .gz}, with a header line and one row per input row
  * and ALT. Each row has the input row's {@code location}, {@code ref} and {@code alt}, the ALT's 0-based
@@ -98,6 +99,9 @@ public final class CreateVrsAlleleIds extends GATKTool {
 
     private final VrsAlleleRecorder computer = new VrsAlleleRecorder();
 
+    /** Rows whose ref differs from the reference; nonzero only with {@code --allow-ref-mismatches}. */
+    private long refMismatches = 0;
+
     @Override
     public boolean requiresReference() {
         return true;
@@ -117,7 +121,7 @@ public final class CreateVrsAlleleIds extends GATKTool {
         long rows = 0;
         long outputRows = 0;
         long outOfOrder = 0;
-        long refMismatches = 0;
+        long lineNumber = 1; // the header
         final List<String> mismatchExamples = new ArrayList<>();
         long previousLocation = Long.MIN_VALUE;
 
@@ -139,13 +143,14 @@ public final class CreateVrsAlleleIds extends GATKTool {
 
             String line;
             while ((line = reader.readLine()) != null) {
+                lineNumber++;
                 if (line.isEmpty()) {
                     continue;
                 }
                 rows++;
                 final String[] fields = line.split("\t", -1);
                 if (fields.length != header.size()) {
-                    throw new UserException.BadInput("Line " + (rows + 1) + " of " + alleles + " has " +
+                    throw new UserException.BadInput("Line " + lineNumber + " of " + alleles + " has " +
                             fields.length + " fields, but the header has " + header.size() + ": " + line);
                 }
                 final String locationField = fields[locationIndex];
@@ -166,7 +171,9 @@ public final class CreateVrsAlleleIds extends GATKTool {
                 if (!VALID_REF.matcher(ref).matches()) {
                     throw new UserException.BadInput("ref must be bases: " + line);
                 }
-                final List<String> alts = Arrays.asList(alt.split(",", -1));
+                // VrsNormalizer uppercases the reference bases but not the ALT, so a lowercase ALT would not match
+                // the reference and would get a wrong ID. The output still echoes alt as given.
+                final List<String> alts = Arrays.asList(alt.toUpperCase().split(",", -1));
                 for (final String a : alts) {
                     if (!VALID_ALT.matcher(a).matches()) {
                         throw new UserException.BadInput("Each ALT must be bases or *, not '" + a + "': " + line);
@@ -222,6 +229,12 @@ public final class CreateVrsAlleleIds extends GATKTool {
         }
     }
 
+    /** Returns the number of rows whose ref differed from the reference, so tests can check they were counted. */
+    @Override
+    public Object onTraversalSuccess() {
+        return refMismatches;
+    }
+
     private Writer openOutput() throws IOException {
         OutputStream out = output.getOutputStream();
         if (output.getURIString().endsWith(".gz")) {
@@ -259,11 +272,7 @@ public final class CreateVrsAlleleIds extends GATKTool {
     /** The vrs_allele columns for one ALT, all empty where the ALT has no ID. */
     static List<String> vrsAlleleColumns(final VrsAlleleRecord record) {
         if (record == null) {
-            final List<String> empty = new ArrayList<>(VRS_ALLELE_COLUMNS.size());
-            for (int i = 0; i < VRS_ALLELE_COLUMNS.size(); i++) {
-                empty.add(VrsAlleleRecorder.NO_VRS_ALLELE_ID);
-            }
-            return empty;
+            return Collections.nCopies(VRS_ALLELE_COLUMNS.size(), "");
         }
         return List.of(
                 record.vrsAlleleId,
