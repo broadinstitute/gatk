@@ -298,6 +298,14 @@ baked into the image (a script, an added tool, or a Python package):
    tag. Workflows resolve the image through `GetToolVersions`, so this step is what makes the rebuilt
    image actually take effect.
 
+Only what the Dockerfile copies counts as baked in: the top-level `*.py` and `*.sql` files in that
+directory, plus the few files it names (`requirements*.txt`, a patch, the VAT schema JSON). WDLs and
+`test/` are not copied. So a change
+to only those needs no rebuild, and a rebuild after one produces the same image ID as the current tag,
+differing only in the date. Leave `variants_docker` alone in that case: a new tag for an identical
+image is a diff that changes nothing. Compare the 12-character ID in the new tag with the current one
+before bumping.
+
 To run these scripts' unit tests locally before building, use a virtualenv
 built from `requirements.txt`, which holds everything the tests import and is
 what CI installs. Then run the CI script from the scripts directory:
@@ -679,6 +687,23 @@ SNP (single nucleotide polymorphism).
 
 See the documentation in `AOU_DELIVERABLES.md` for information on how to
 generate the VID to Participant ID Mapping Table.
+
+### The VAT's AC and AN count only FT-passing genotypes
+
+`hail_create_vat_inputs.py` sets every genotype whose FT fails to no-call before
+it computes `gvs_all_ac`, `gvs_all_an` and the subpopulation counts
+(`failing_gts_to_no_call`). Anything computed from the same VDS without that
+step counts every genotype, so its AC and AN can be higher: Hail's `variant_qc`
+on a densified VDS, for example, or warp's AoU phasing filter. Treat the VAT's
+counts as lower bounds when comparing against such numbers. In particular, a
+VAT AC of 1 does not prove a singleton, because a second carrier may have failed
+FT.
+
+The gap is bounded, though. Only samples with a variant call at a site can fail
+FT there; hom-ref entries come from reference blocks, which carry no FT. So AN
+differs from the raw count by at most the site's carriers. For a rare variant
+that is negligible against an AN of a million or so, and a call rate computed
+from the VAT's AN is then effectively exact.
 
 ### The VAT's gnomAD version depends on reference disks
 
@@ -1171,6 +1196,66 @@ A task that deletes GCS objects should judge success by what remains, not by
 delete or on a retry (VS-2053). List what remains with `gcloud storage objects
 list --format='value(name)'`: it exits 0 with empty output when nothing matches,
 while `gcloud storage ls` exits 1, the same as for a real error.
+
+## Out of memory in a scattered task: raise the literal, keep the call cache
+
+Terra's "Retry with more memory" submission option did not retry a task that
+the kernel killed for running out of memory. In `GvsOppositeHaplotypePLP`, one
+`ScanShard` shard of several hundred ran a Python step past its 16 GiB. The
+failure message said stderr "contained one of the `memory-retry-error-keys`",
+which reads as though a retry is coming, but the run showed a single attempt
+and stopped. Terra documents the option as covering Java tools that exit with
+`java.lang.OutOfMemoryError`, so do not count on it for Python, bcftools or
+other native tools.
+
+What worked was editing the `memory:` literal in the task's `runtime` block
+(16 to 32 GiB) and resubmitting with call caching on. Cromwell leaves memory out
+of the call-cache hash, so every shard that had already succeeded was a cache
+hit and only the failed one ran again. Set the literal back afterwards.
+
+That is a reason to keep a widely scattered task's memory a literal rather than
+a task input. An input's value is part of the cache hash, so changing it to get
+one shard through reruns every shard.
+
+## The `Reference` struct holds Strings, so pass its paths as `File` inputs
+
+Every field of `Reference` (`structs/Reference.wdl`, filled in by
+`GetReference` in `GvsUtils.wdl`) is a `String`. A task that takes the struct
+and interpolates `~{reference.reference_fasta}` into a command therefore gets a
+`gs://` path, and Cromwell localizes nothing. GATK may cope, but htslib tools
+read the path remotely, one HTTP range request per fetch, and a single transient
+error fails the task. `bcftools norm -f` fetches reference sequence for every
+record it realigns, so on a large region that is thousands of requests. In
+`GvsOppositeHaplotypePLP` it failed four attempts in a row with `Libcurl
+reported error 92 (Stream error in the HTTP/2 framing layer)` and
+`faidx_fetch_seq failed`, at 3 GiB of memory and 0% disk, while a one-gene test
+had passed because it fetched almost nothing.
+
+So declare the task input as `File reference_fasta` plus `File
+reference_fasta_index`, and pass `GetReference.reference.reference_fasta` from
+the workflow. Cromwell then localizes both into the same directory, where htslib
+looks for the index. Each task in a scatter downloads the 3.2 GB FASTA, so
+recommend Terra's "Use reference disks" option when submitting such a workflow.
+
+## A failed pipe stage is reported by the stage before it
+
+In a pipeline such as `bcftools view | bcftools annotate | bcftools norm`, when
+a later stage dies, the stage writing into it fails on the broken pipe and is
+the one that complains: `[main_vcfview] Error: cannot write to (null)` means
+that `view` could not write to stdout, not that `view` went wrong. The real
+error is in the stderr of whichever stage died, and if that stage was killed for
+running out of memory it printed nothing at all.
+
+So do not redirect a stage's stderr to a file that is printed only after the
+pipeline succeeds. Under `errexit` the script stops first and the message is
+lost. Where the log is needed as a file, print it on failure as well:
+
+    view ... | norm ... 2> norm.log \
+        || { rc=$?; cat norm.log >&2; df -h . >&2; exit ${rc}; }
+
+Printing disk usage and the container's peak memory
+(`/sys/fs/cgroup/memory.peak` under cgroup v2) in the same handler tells a full
+disk and an out-of-memory kill apart from a real tool error.
 
 ## A task that leaves no `stderr` may have failed to localize an input
 
