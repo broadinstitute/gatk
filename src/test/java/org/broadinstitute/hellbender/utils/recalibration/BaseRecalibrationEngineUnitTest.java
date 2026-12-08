@@ -146,4 +146,35 @@ public final class BaseRecalibrationEngineUnitTest {
         final int[] actual = (mode == EventType.BASE_INSERTION ? isInsertion : isDeletion);
         Assert.assertEquals(actual, expected, "calculateIsSNPOrIndel() failed with " + mode + " and cigar " + cigar + " Expected " + Arrays.toString(expected) + " but got " + Arrays.toString(actual));
     }
+
+    @DataProvider(name = "CalculateKnownSitesData")
+    public Object[][] makeCalculateKnownSitesData() {
+        // Every read starts at 100; the expected string has one character per read base, '1' where the base is known.
+        return new Object[][]{
+                {"10M",    95,  100, "1000000000"}, // overlaps the first base only
+                {"10M",    109, 115, "0000000001"}, // overlaps the last base only
+                {"10M",    110, 120, "0000000000"}, // starts one past the end
+                {"10M",    101, 102, "0110000000"},
+                {"10M",    50,  200, "1111111111"}, // covers the whole read
+                {"5M2D5M", 105, 107, "0000110000"}, // starts in a deletion: the base before it is known too
+                {"5M2D5M", 106, 106, "0000110000"}, // lies inside a deletion
+                {"2S8M",   98,  99,  "1100000000"}, // over the soft clip
+                {"8M2S",   108, 109, "0000000011"},
+                {"5M5I",   104, 104, "0000100000"},
+                {"3M4I3M", 103, 104, "0000000110"}, // after an insertion
+                {"4M2N4M", 104, 105, "00001000"},   // the skipped reference is not on the read
+        };
+    }
+
+    @Test(dataProvider = "CalculateKnownSitesData")
+    public void testCalculateKnownSites(final String cigar, final int start, final int end, final String expected) {
+        final GATKRead read = ArtificialReadUtils.createArtificialRead(TextCigarCodec.decode(cigar));
+        read.setPosition(read.getContig(), 100);
+        final boolean[] known = BaseRecalibrationEngine.calculateKnownSites(read, Collections.singletonList(new SimpleInterval(read.getContig(), start, end)));
+        final StringBuilder actual = new StringBuilder();
+        for (final boolean b : known) {
+            actual.append(b ? '1' : '0');
+        }
+        Assert.assertEquals(actual.toString(), expected, "cigar " + cigar + " at 100, known site " + start + "-" + end);
+    }
 }
