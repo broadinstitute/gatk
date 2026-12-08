@@ -361,7 +361,6 @@ workflows:
          branches:
              - master
              - ah_var_store
-             - ng_vs_2069_cost_assertion_cache
          tags:
              - /.*/
    - name: GvsIngestTieout
