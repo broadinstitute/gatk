@@ -368,22 +368,57 @@ ORDER BY location, sample_id
 """
 
 
+# Runs of consecutive sample ids at least this long are written as BETWEEN; shorter ones go in the IN list, where
+# they take fewer characters.
+MIN_SAMPLE_ID_RUN_FOR_BETWEEN = 3
+
+
+def build_sample_id_filter(samples):
+    """SQL predicate selecting exactly `samples`, with runs of consecutive ids written as `sample_id BETWEEN a AND b`.
+
+    A literal IN list costs about 7 characters per sample, so a cross-table export of a whole 190k-sample callset
+    would pass BigQuery's 1,024K-character query limit on the id lists alone. A full or mostly contiguous cohort
+    collapses to one BETWEEN per table. Every term is a constant comparison on sample_id, so partition pruning still
+    applies."""
+    ids = sorted(set(samples))
+    if not ids:
+        raise ValueError("build_sample_id_filter needs at least one sample id")
+    runs = []
+    start = previous = ids[0]
+    for s in ids[1:]:
+        if s != previous + 1:
+            runs.append((start, previous))
+            start = s
+        previous = s
+    runs.append((start, previous))
+
+    terms = []
+    singles = []
+    for start, end in runs:
+        if end - start + 1 >= MIN_SAMPLE_ID_RUN_FOR_BETWEEN:
+            terms.append(f"sample_id BETWEEN {start} AND {end}")
+        else:
+            singles.extend(range(start, end + 1))
+    if singles:
+        terms.append(f"sample_id IN ({','.join(str(s) for s in singles)})")
+    return terms[0] if len(terms) == 1 else "(" + " OR ".join(terms) + ")"
+
+
 def build_vet_select_sql(fq_vet_table, samples, vet_ranges_extract_table_version):
     additional_columns = ", call_PGT, call_PID, call_PS" if vet_ranges_extract_table_version == "V2" else ""
-    sample_stanza = ','.join([str(s) for s in samples])
     return f"  SELECT location, sample_id, ref, alt, call_GT, call_GQ, call_AD, AS_QUALapprox, QUALapprox, " \
            f"call_PL{additional_columns}\n" \
-           f"  FROM `{fq_vet_table}` WHERE sample_id IN ({sample_stanza})"
+           f"  FROM `{fq_vet_table}` WHERE {build_sample_id_filter(samples)}"
 
 
 def build_ref_select_sql(fq_ref_table, samples, use_compressed_references):
-    sample_stanza = ','.join([str(s) for s in samples])
+    sample_filter = build_sample_id_filter(samples)
     if use_compressed_references:
         return f"  SELECT UnpackRefRangeInfo(packed_ref_data).location AS location, sample_id, " \
                f"UnpackRefRangeInfo(packed_ref_data).len AS length, UnpackRefRangeInfo(packed_ref_data).state AS state\n" \
-               f"  FROM `{fq_ref_table}` WHERE sample_id IN ({sample_stanza})"
+               f"  FROM `{fq_ref_table}` WHERE {sample_filter}"
     return f"  SELECT location, sample_id, length, state\n" \
-           f"  FROM `{fq_ref_table}` WHERE sample_id IN ({sample_stanza})"
+           f"  FROM `{fq_ref_table}` WHERE {sample_filter}"
 
 
 def build_vet_parquet_export_sql(fq_ranges_dataset, samples_by_table, uri, vet_ranges_extract_table_version, location_string):

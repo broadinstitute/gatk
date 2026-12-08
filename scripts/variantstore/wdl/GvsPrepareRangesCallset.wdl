@@ -40,9 +40,12 @@ workflow GvsPrepareCallset {
     # populating the __REF_DATA and __VET_DATA tables. Each stream is one export across every table the cohort
     # touches, sorted by (location, sample_id), written to ref_ranges/ref_ranges_000/ and vet/vet_000/. The
     # __SAMPLES table is still created. `parquet_extract_directory` is required in that case and must be empty or not
-    # yet exist.
+    # yet exist. After the export, CreateParquetExtractManifest records every file's location range in
+    # <parquet_extract_directory>/parquet_extract_manifest.tsv, which GvsExtractCallset reads.
     Boolean parquet_extract = false
     String? parquet_extract_directory
+    # A GATK jar to use in place of the one in gatk_docker. Only CreateParquetExtractManifest runs GATK.
+    File? gatk_override
   }
 
   String full_extract_prefix = if (control_samples) then "~{extract_table_prefix}_controls" else extract_table_prefix
@@ -132,8 +135,19 @@ workflow GvsPrepareCallset {
       parquet_extract_directory       = parquet_extract_directory,
   }
 
+  if (parquet_extract) {
+    call CreateParquetExtractManifest {
+      input:
+        go                        = PrepareRangesCallsetTask.done,
+        parquet_extract_directory = parquet_extract_directory,
+        gatk_docker               = effective_gatk_docker,
+        gatk_override             = gatk_override,
+    }
+  }
+
   output {
     String fq_cohort_extract_table_prefix = PrepareRangesCallsetTask.fq_cohort_extract_table_prefix
+    File? parquet_extract_manifest = CreateParquetExtractManifest.manifest
     String recorded_git_hash = effective_git_hash
     Boolean done = true
   }
@@ -232,6 +246,7 @@ task PrepareRangesCallsetTask {
   >>>
   output {
     String fq_cohort_extract_table_prefix = "~{fq_destination_dataset}.~{destination_cohort_table_prefix}" # implementation detail of create_ranges_cohort_extract_data_table.py
+    Boolean done = true
   }
 
   runtime {
@@ -241,5 +256,58 @@ task PrepareRangesCallsetTask {
     bootDiskSizeGb: 15
     preemptible: 0
     cpu: 1
+  }
+}
+
+task CreateParquetExtractManifest {
+  input {
+    # Intentionally unused: this input exists solely to enforce task ordering - the export must finish first.
+    #@ except: UnusedInput
+    Boolean go = true
+    String? parquet_extract_directory
+    String gatk_docker
+    File? gatk_override
+    Int threads = 16
+  }
+  meta {
+    # Reads whatever the export just wrote under the directory; never reuse an earlier result.
+    volatile: true
+  }
+
+  String directory = select_first([parquet_extract_directory, ""])
+
+  command <<<
+    # Prepend date, time and pwd to xtrace log entries.
+    PS4='\D{+%F %T} \w $ '
+    set -o errexit -o nounset -o pipefail -o xtrace
+
+    if [[ -z "~{directory}" ]]; then
+      echo "parquet_extract is true but parquet_extract_directory was not set" >&2
+      exit 1
+    fi
+
+    export GATK_LOCAL_JAR="~{default="/root/gatk.jar" gatk_override}"
+
+    gatk --java-options "-Xmx6g" \
+      CreateParquetExtractManifest \
+        --parquet-directory ~{directory} \
+        --threads ~{threads} \
+        -O parquet_extract_manifest.tsv
+
+    # Store the manifest with the export, where GvsExtractCallset looks for it.
+    gcloud storage cp parquet_extract_manifest.tsv "~{sub(directory, "/+$", "")}/parquet_extract_manifest.tsv"
+  >>>
+  runtime {
+    docker: gatk_docker
+    memory: "8 GB"
+    disks: "local-disk 10 HDD"
+    bootDiskSizeGb: 15
+    preemptible: 2
+    maxRetries: 3
+    cpu: 4
+    noAddress: true
+  }
+  output {
+    File manifest = "parquet_extract_manifest.tsv"
   }
 }

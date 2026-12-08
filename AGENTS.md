@@ -453,6 +453,29 @@ Run all three as one multi-statement query, since the temporary table lasts
 only for that script. In VS-2058 this is the documented recovery for duplicate
 `vrs_allele` rows.
 
+### Sample-id lists and the query length limit
+
+Every Prepare, full or subcohort, filters the `vet_%` and `ref_ranges_%`
+tables with a literal `sample_id IN (...)`. A full Prepare differs only in
+reading its IDs from `sample_info`, keeping non-control, non-withdrawn
+samples. The table-based path stays far below BigQuery's 1,024K-character
+limit on query text, because it issues one query per table, and a table holds
+at most 4,000 samples, or about 28K characters of IDs. That safety comes
+from the query-per-table structure, not from the list. Folding the tables
+into one query, as the cross-table Parquet export's `UNION ALL` does, puts
+every cohort ID in one statement: about 1.2M characters for a full 190k
+callset. So before merging per-table queries, check the combined length at
+full-callset scale, not just for a 5k cohort. The Parquet export writes runs
+of consecutive IDs as `BETWEEN` (`build_sample_id_filter` in
+`create_ranges_cohort_extract_data_table.py`), which turns a full callset into
+a few terms per table (VS-1826).
+
+To check that a rewritten filter still prunes partitions, compare `bq query
+--dry_run` byte estimates for the old and new predicates. A dry run is free
+and returns in seconds. In VS-1826, `BETWEEN 1 AND 100 OR IN (500,700)` and
+the equivalent 102-element `IN` list both estimated 10,757,224,821 bytes on
+the 3k dataset's `vet_001`, against 338,802,925,524 bytes with no filter.
+
 ## Key Workflows
 
 ### GvsJointVariantCalling.wdl
@@ -537,8 +560,8 @@ method configurations are the places to audit.
 ## Integration runs and VAT comparisons: load the `gvs-integration-runs` skill
 
 Load the `gvs-integration-runs` skill before rerunning or verifying a
-quickstart integration test, comparing VATs, or citing a run in a document. It
-covers:
+quickstart integration test, comparing VATs or two runs' VCF outputs, or citing
+a run in a document. It covers:
 
 - `CreateDatasetForTest` failing with "already exists", which means a same-day
   rerun of the same commit rather than a fault in the change, and the 5-minute
@@ -547,6 +570,8 @@ covers:
 - the VAT's gnomAD version depending on `use_reference_disk`, which is not
   Terra's "Use reference disks" option;
 - comparing VATs after their datasets expire, using the TSV;
+- VCF shards from identical runs whose compressed bytes differ, so compare them
+  decompressed;
 - citing a run by something that outlives its 14-day datasets.
 
 ## Variant Annotation Table (VAT)
@@ -1076,7 +1101,7 @@ The skills split out so far:
 | `gvs-code-review`      | reviewing or re-reviewing a branch, PR or diff                           |
 | `gvs-docker-images`    | building, verifying or bumping an image, or merging a tag conflict       |
 | `gvs-hail-dataproc`    | changing a Hail script, cluster shape or Hail version, or comparing runs |
-| `gvs-integration-runs` | rerunning a quickstart, comparing VATs, or citing a run                  |
+| `gvs-integration-runs` | rerunning a quickstart, comparing VATs or run outputs, or citing a run   |
 | `gvs-jira`             | writing a VS ticket or editing a JIRA description                        |
 
 # Verification Practices

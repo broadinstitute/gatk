@@ -68,7 +68,8 @@ workflow GvsExtractCallset {
 
     # Read the cohort from the sorted Parquet export written by GvsPrepareRangesCallset with parquet_extract = true,
     # rather than from the __VET_DATA and __REF_DATA tables. Set parquet_extract_directory to the same directory given
-    # to Prepare. The __SAMPLES table is still read for the sample list.
+    # to Prepare, which also wrote parquet_extract_manifest.tsv there. The __SAMPLES table is still read for the
+    # sample list.
     Boolean parquet_extract = false
     String? parquet_extract_directory
   }
@@ -228,11 +229,10 @@ workflow GvsExtractCallset {
   }
 
   if (parquet_extract) {
-    call CreateParquetExtractManifest {
+    call FetchParquetExtractManifest {
       input:
         parquet_extract_directory = parquet_extract_directory,
-        gatk_docker = effective_gatk_docker,
-        gatk_override = gatk_override,
+        cloud_sdk_docker = effective_cloud_sdk_docker,
     }
   }
 
@@ -267,7 +267,7 @@ workflow GvsExtractCallset {
         intervals                             = SplitIntervals.interval_files[i],
         fq_ranges_cohort_ref_extract_table    = fq_ranges_cohort_ref_extract_table,
         fq_ranges_cohort_vet_extract_table    = fq_ranges_cohort_vet_extract_table,
-        parquet_manifest                      = CreateParquetExtractManifest.manifest,
+        parquet_manifest                      = FetchParquetExtractManifest.manifest,
         vet_extract_table_version             = GetExtractVetTableVersion.version,
         read_project_id                       = query_project,
         do_not_filter_override                = do_not_filter_override,
@@ -380,19 +380,17 @@ workflow GvsExtractCallset {
   }
 }
 
-task CreateParquetExtractManifest {
+task FetchParquetExtractManifest {
   input {
     String? parquet_extract_directory
-    String gatk_docker
-    File? gatk_override
-    Int threads = 16
+    String cloud_sdk_docker
   }
   meta {
-    # The directory's contents can change between runs under the same name; always re-read the footers.
+    # A rerun of Prepare into the same directory replaces the manifest under the same name.
     volatile: true
   }
 
-  String directory = select_first([parquet_extract_directory, ""])
+  String directory = sub(select_first([parquet_extract_directory, ""]), "/+$", "")
 
   command <<<
     # Prepend date, time and pwd to xtrace log entries.
@@ -404,23 +402,25 @@ task CreateParquetExtractManifest {
       exit 1
     fi
 
-    export GATK_LOCAL_JAR="~{default="/root/gatk.jar" gatk_override}"
+    # `objects list` exits 0 with no output when nothing matches, unlike `ls`, so a missing manifest is told apart
+    # from a real error.
+    FOUND=$(gcloud storage objects list "~{directory}/parquet_extract_manifest.tsv" --format='value(name)')
+    if [[ -z "${FOUND}" ]]; then
+      echo "No parquet_extract_manifest.tsv in ~{directory}. GvsPrepareRangesCallset writes it after the export;" \
+        "rerun Prepare with parquet_extract = true into a fresh directory." >&2
+      exit 1
+    fi
 
-    gatk --java-options "-Xmx6g" \
-      CreateParquetExtractManifest \
-        --parquet-directory ~{directory} \
-        --threads ~{threads} \
-        -O parquet_extract_manifest.tsv
+    gcloud storage cp "~{directory}/parquet_extract_manifest.tsv" parquet_extract_manifest.tsv
   >>>
   runtime {
-    docker: gatk_docker
-    memory: "8 GB"
+    docker: cloud_sdk_docker
+    memory: "1 GB"
     disks: "local-disk 10 HDD"
     bootDiskSizeGb: 15
     preemptible: 2
     maxRetries: 3
-    cpu: 4
-    noAddress: true
+    cpu: 1
   }
   output {
     File manifest = "parquet_extract_manifest.tsv"

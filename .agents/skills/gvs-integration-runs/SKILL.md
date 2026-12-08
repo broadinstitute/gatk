@@ -1,6 +1,6 @@
 ---
 name: gvs-integration-runs
-description: Use when rerunning or verifying a GVS quickstart integration test, when CreateDatasetForTest fails with an "already exists" error, when a VAT run involves reference disks, Nirvana or gnomAD columns, when comparing two VATs, or when citing a run's results in a document.
+description: Use when rerunning or verifying a GVS quickstart integration test, when CreateDatasetForTest fails with an "already exists" error, when a VAT run involves reference disks, Nirvana or gnomAD columns, when comparing two VATs or the VCF outputs of two extract runs, or when citing a run's results in a document.
 ---
 
 # GVS integration runs and VAT comparisons
@@ -86,6 +86,26 @@ ones. Sorting moves the header out of line 1, so read it from the unsorted
 file. A per-column diff separates ClinVar changes from gnomAD changes. In
 VS-2029 it showed that the flag-on VAT matched the VS-1994 VAT in every ClinVar
 column, with every remaining difference in gnomAD.
+
+## Comparing VCF outputs of two runs: decompress first
+
+Two extracts that write identical records can still produce `.vcf.bgz`
+shards whose compressed bytes, and so sizes and checksums, differ. In VS-1826
+a Parquet extract and a BigQuery extract of the same 3k callset, with the
+same jar, gave 68 of 510 shards that differed by 1 to 145 bytes. All 68 were
+identical once decompressed, headers included. So a size or `md5` mismatch on
+the compressed files is not evidence that the output changed. Compare
+decompressed content instead, streaming it so nothing large lands on disk:
+
+    gcloud storage cat <a.vcf.bgz> | gzip -dc | md5
+    gcloud storage cat <b.vcf.bgz> | gzip -dc | md5
+
+The comparison only works one way. Identical compressed bytes prove identical
+content, so check the stored checksums first (`gcloud storage ls -L` shows each
+object's `crc32c`) and decompress only the shards whose checksums differ. When
+they differ after decompression, `diff` the decompressed text to see
+which records changed. Each shard comes from its last attempt, which may sit
+under `attempt-N/`, so pick the highest attempt per shard.
 
 ## Cite a run's results by something that will still resolve
 
