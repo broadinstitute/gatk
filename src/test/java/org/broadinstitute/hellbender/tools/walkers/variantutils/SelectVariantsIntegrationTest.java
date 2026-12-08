@@ -297,6 +297,24 @@ public class SelectVariantsIntegrationTest extends CommandLineProgramTest {
     }
 
     /**
+     * The concordance check must not drop samples from the variant being selected, otherwise the record
+     * is not subset to the selected samples: AC/AF/AN are not recomputed and --exclude-non-variants
+     * keeps 1:10020615, where NA11894 is hom-ref.
+     */
+    @Test
+    public void testConcordanceExcludeNonVariants()  throws IOException {
+        final String testFile = getToolTestDataDir() + "vcfexample2.vcf";
+        final String concordanceFile = getToolTestDataDir() + "vcfexample2DiscordanceConcordance.vcf";
+
+        final IntegrationTestSpec spec = new IntegrationTestSpec(
+                baseTestString(" -sn NA11894 -conc " + concordanceFile  + " --lenient --exclude-non-variants ", testFile),
+                Collections.singletonList(getToolTestDataDir() + "expected/" + "testSelectVariants_ConcordanceExcludeNonVariants.vcf")
+        );
+
+        spec.executeTest("testConcordanceExcludeNonVariants--" + testFile, this);
+    }
+
+    /**
      * Test including variant types.
      */
     @Test
