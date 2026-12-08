@@ -506,7 +506,6 @@ workflows:
        branches:
          - master
          - ah_var_store
-         - VS-2022
        tags:
          - /.*/
    - name: GvsRemoveSamplesFromVDS
