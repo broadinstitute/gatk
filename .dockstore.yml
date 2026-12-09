@@ -237,6 +237,7 @@ workflows:
        branches:
          - master
          - ah_var_store
+         - ng_vs_2064_vrs_id_tool
        tags:
          - /.*/
    - name: GvsPrepareRangesCallset
@@ -372,6 +373,7 @@ workflows:
              - master
              - ah_var_store
              - ng_vs_2060_vrs_public_table
+             - ng_vs_2064_vrs_id_tool
          tags:
              - /.*/
    - name: GvsIngestTieout
@@ -510,6 +512,15 @@ workflows:
        branches:
          - ah_var_store
          - dst_2716_an_divergence_echo_foxtrot
+   - name: GvsOppositeHaplotypePLP
+     subclass: WDL
+     primaryDescriptorPath: /scripts/variantstore/variant-annotations-table/GvsOppositeHaplotypePLP.wdl
+     filters:
+       branches:
+         - master
+         - ah_var_store
+       tags:
+         - /.*/
    - name: GvsRemoveSamplesFromVDS
      subclass: WDL
      primaryDescriptorPath: /scripts/variantstore/wdl/GvsRemoveSamplesFromVDS.wdl

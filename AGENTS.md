@@ -218,6 +218,28 @@ by AoU data, and a real-data match is not evidence for those branches. The
 integration samples have no delins either. Test such branches with
 constructed cases (VS-2060).
 
+### Removing samples from a VDS does not shorten `alleles[0]`
+
+`hl.vds.filter_samples(..., remove_dead_alleles=True)`, which
+`filter_samples_and_remove_monomorphic_rows` in `hail_gvs_util.py` calls, drops
+the ALTs that no remaining sample carries but keeps `alleles[0]` as it was. It
+does not re-minimize it (Hail 0.2.134, `hail/vds/methods.py`, where the new
+`alleles` are the kept indices of the old ones). So a sample removed from a VDS
+still determines how long `alleles[0]` is at every site it touched. Only a
+sample that never entered the VDS, such as a control, or a sample withdrawn
+before its own extract, can leave a deletion in `filter_set_info` that is longer
+than `alleles[0]`.
+
+That is the VS-1945 mechanism. Before the fix (a101c896b), the `as_vets`
+construction in `import_gvs.py` and `merge_and_rescore_vdses.py` turned such a
+record into the key `record.alt`, the first base of `alleles[0]`. That collides
+with the site's longest deletion, and `hl.dict` keeps whichever colliding entry
+comes first, in no controlled order. So when estimating which sites such a bug
+reaches, work out which samples were never in the VDS, not which were
+withdrawn. Withdrawn samples removed after the merge cannot cause it. In the
+Foxtrot prevalence scan for VS-1945, every exposed site came from
+control-only deletions.
+
 ### The GVS reference is not the RefSeq sequence
 
 GVS's hg38 FASTA is the GRCh38 analysis set, which replaces some sequence with
@@ -296,6 +318,14 @@ baked into the image (a script, an added tool, or a Python package):
 2. Update the `variants_docker` value in the `GetToolVersions` task of `GvsUtils.wdl` to that new
    tag. Workflows resolve the image through `GetToolVersions`, so this step is what makes the rebuilt
    image actually take effect.
+
+Only what the Dockerfile copies counts as baked in: the top-level `*.py` and `*.sql` files in that
+directory, plus the few files it names (`requirements*.txt`, a patch, the VAT schema JSON). WDLs and
+`test/` are not copied. So a change
+to only those needs no rebuild, and a rebuild after one produces the same image ID as the current tag,
+differing only in the date. Leave `variants_docker` alone in that case: a new tag for an identical
+image is a diff that changes nothing. Compare the 12-character ID in the new tag with the current one
+before bumping.
 
 To run these scripts' unit tests locally before building, use a virtualenv
 built from `requirements.txt`, which holds everything the tests import and is
@@ -467,6 +497,62 @@ Run all three as one multi-statement query, since the temporary table lasts
 only for that script. In VS-2058 this is the documented recovery for duplicate
 `vrs_allele` rows.
 
+### Scanning every `vet_%` table, and what it costs
+
+Three approaches fail or mislead before one works.
+
+1. **A `vet_*` wildcard fails.** AoU datasets hold non-partitioned tables
+   beside the `vet_NNN` tables, such as `vet_001_weight_10k`, and BigQuery
+   rejects a wildcard that covers both: "Wildcard table over non partitioning
+   tables and field based partitioning tables is not yet supported".
+2. **A `UNION ALL` of every table runs out of memory.** On Foxtrot's 134
+   tables it failed with "Resources exceeded ... table/storage metadata: 99%",
+   before reading any data, from holding every table's partition metadata at
+   once.
+3. **A loop works.** Select the tables from `INFORMATION_SCHEMA.TABLES` with
+   `REGEXP_CONTAINS(table_name, r'^vet_[0-9]{3}$')`, `FOR` over them, and run one
+   `EXECUTE IMMEDIATE FORMAT(...)` per table that `INSERT`s into a temporary
+   table. The rest of the script then works from that table.
+
+The console's dry run cannot see inside `EXECUTE IMMEDIATE`, so it does not
+estimate such a script. Scaling a one-table dry run is no better. In VS-1945, a
+chr20 dry run on `vet_001` was 22 GB, which predicted about 3 TB over 134
+tables. The real scan billed 8.03 TiB, about 66 GB per table. Nor does cost
+track the location range. chr21, 63% of chr20's length, billed 84% as much
+(6.74 TiB), so the location clustering prunes these tables much less finely
+than the range would suggest. So budget a full-chromosome scan of Foxtrot
+`vet` at about 7 to 8 TiB, and to confirm a run actually read and found what it
+should, sum its child jobs afterwards:
+
+```sql
+SELECT parent_job_id, COUNTIF(statement_type = 'INSERT') AS n_inserts,
+       SUM(total_bytes_billed) / POW(2, 40) AS tib_billed,
+       SUM(dml_statistics.inserted_row_count) AS rows_inserted
+FROM `region-us`.INFORMATION_SCHEMA.JOBS_BY_USER
+WHERE creation_time > TIMESTAMP '<date>' AND parent_job_id IS NOT NULL
+GROUP BY parent_job_id;
+```
+
+`--maximum_bytes_billed` on a multi-statement script caps the whole script, not
+each statement. Each child job gets whatever budget the earlier ones left, so a
+script that reaches the cap fails partway and still bills for every statement
+before it. In VS-2064, a 14-statement chr20 script over the `foxtrot` dataset,
+capped at 3 TiB, stopped after 10 statements, at a cost of about $18. Set the
+cap from an estimate for the whole script, or run the statements as separate
+queries with a cap each.
+
+To count distinct split alleles, read `filter_set_info` instead of scanning
+`vet`. It holds about one row per distinct `(location, ref, alt)` per filter
+set, 1,752,390,668 for the `foxtrot` filter set in the `foxtrot` dataset, at a
+small fraction of the cost of a `vet` scan. It is a close stand-in rather than
+an exact count, since it may write a multi-allelic site's alleles differently
+from `vet`.
+
+Sampling `vet` tables to save cost is unsound whenever the answer depends on
+every sample at a site, such as the longest deletion that sets `alleles[0]`. A
+skipped sample's alleles go missing and bias the result, and the bias cannot be
+scaled out. Sample genome windows instead, which keep every sample.
+
 ## Key Workflows
 
 ### GvsJointVariantCalling.wdl
@@ -622,6 +708,23 @@ SNP (single nucleotide polymorphism).
 
 See the documentation in `AOU_DELIVERABLES.md` for information on how to
 generate the VID to Participant ID Mapping Table.
+
+### The VAT's AC and AN count only FT-passing genotypes
+
+`hail_create_vat_inputs.py` sets every genotype whose FT fails to no-call before
+it computes `gvs_all_ac`, `gvs_all_an` and the subpopulation counts
+(`failing_gts_to_no_call`). Anything computed from the same VDS without that
+step counts every genotype, so its AC and AN can be higher: Hail's `variant_qc`
+on a densified VDS, for example, or warp's AoU phasing filter. Treat the VAT's
+counts as lower bounds when comparing against such numbers. In particular, a
+VAT AC of 1 does not prove a singleton, because a second carrier may have failed
+FT.
+
+The gap is bounded, though. Only samples with a variant call at a site can fail
+FT there; hom-ref entries come from reference blocks, which carry no FT. So AN
+differs from the raw count by at most the site's carriers. For a rare variant
+that is negligible against an AN of a million or so, and a call rate computed
+from the VAT's AN is then effectively exact.
 
 ### The VAT's gnomAD version depends on reference disks
 
@@ -1114,6 +1217,66 @@ A task that deletes GCS objects should judge success by what remains, not by
 delete or on a retry (VS-2053). List what remains with `gcloud storage objects
 list --format='value(name)'`: it exits 0 with empty output when nothing matches,
 while `gcloud storage ls` exits 1, the same as for a real error.
+
+## Out of memory in a scattered task: raise the literal, keep the call cache
+
+Terra's "Retry with more memory" submission option did not retry a task that
+the kernel killed for running out of memory. In `GvsOppositeHaplotypePLP`, one
+`ScanShard` shard of several hundred ran a Python step past its 16 GiB. The
+failure message said stderr "contained one of the `memory-retry-error-keys`",
+which reads as though a retry is coming, but the run showed a single attempt
+and stopped. Terra documents the option as covering Java tools that exit with
+`java.lang.OutOfMemoryError`, so do not count on it for Python, bcftools or
+other native tools.
+
+What worked was editing the `memory:` literal in the task's `runtime` block
+(16 to 32 GiB) and resubmitting with call caching on. Cromwell leaves memory out
+of the call-cache hash, so every shard that had already succeeded was a cache
+hit and only the failed one ran again. Set the literal back afterwards.
+
+That is a reason to keep a widely scattered task's memory a literal rather than
+a task input. An input's value is part of the cache hash, so changing it to get
+one shard through reruns every shard.
+
+## The `Reference` struct holds Strings, so pass its paths as `File` inputs
+
+Every field of `Reference` (`structs/Reference.wdl`, filled in by
+`GetReference` in `GvsUtils.wdl`) is a `String`. A task that takes the struct
+and interpolates `~{reference.reference_fasta}` into a command therefore gets a
+`gs://` path, and Cromwell localizes nothing. GATK may cope, but htslib tools
+read the path remotely, one HTTP range request per fetch, and a single transient
+error fails the task. `bcftools norm -f` fetches reference sequence for every
+record it realigns, so on a large region that is thousands of requests. In
+`GvsOppositeHaplotypePLP` it failed four attempts in a row with `Libcurl
+reported error 92 (Stream error in the HTTP/2 framing layer)` and
+`faidx_fetch_seq failed`, at 3 GiB of memory and 0% disk, while a one-gene test
+had passed because it fetched almost nothing.
+
+So declare the task input as `File reference_fasta` plus `File
+reference_fasta_index`, and pass `GetReference.reference.reference_fasta` from
+the workflow. Cromwell then localizes both into the same directory, where htslib
+looks for the index. Each task in a scatter downloads the 3.2 GB FASTA, so
+recommend Terra's "Use reference disks" option when submitting such a workflow.
+
+## A failed pipe stage is reported by the stage before it
+
+In a pipeline such as `bcftools view | bcftools annotate | bcftools norm`, when
+a later stage dies, the stage writing into it fails on the broken pipe and is
+the one that complains: `[main_vcfview] Error: cannot write to (null)` means
+that `view` could not write to stdout, not that `view` went wrong. The real
+error is in the stderr of whichever stage died, and if that stage was killed for
+running out of memory it printed nothing at all.
+
+So do not redirect a stage's stderr to a file that is printed only after the
+pipeline succeeds. Under `errexit` the script stops first and the message is
+lost. Where the log is needed as a file, print it on failure as well:
+
+    view ... | norm ... 2> norm.log \
+        || { rc=$?; cat norm.log >&2; df -h . >&2; exit ${rc}; }
+
+Printing disk usage and the container's peak memory
+(`/sys/fs/cgroup/memory.peak` under cgroup v2) in the same handler tells a full
+disk and an out-of-memory kill apart from a real tool error.
 
 ## A task that leaves no `stderr` may have failed to localize an input
 
