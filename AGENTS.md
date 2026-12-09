@@ -853,6 +853,15 @@ block. `test/test_check_wdl_heredocs.py` runs it over every WDL under
 the moment a heredoc whose terminator is indented with the block is added next to
 it. Two blocks in the tree are in that state deliberately and need no action.
 
+A clean report does not cover interpolated values. Cromwell dedents after
+interpolating, and the script reads the source, where `~{message}` sits on one
+indented line. If the value spans several lines, the lines after the first land
+at column zero, the block is never dedented, and an indented heredoc terminator
+is never recognized -- a failure the checker cannot see, because whether a value
+spans lines is a runtime fact. So never interpolate free text (an error message,
+a user-supplied string) into a command block, in a heredoc or otherwise. Write it
+to a file with `write_lines` and use the path: `cat ~{write_lines([message])}`.
+
 Like `reflow-md` and `check-us-spelling`, this script is deliberately
 extensionless so that the Dockerfile's `COPY *.py /app/` leaves it out of the
 Variants image and out of the rebuild-and-bump obligation. Do not rename it to
