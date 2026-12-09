@@ -90,6 +90,16 @@ to run, and a later change to the default silently changes what a rerun
 produces. For example, `GvsCreateVATfromVDS`'s `manual_clinvar_path_prefix`
 decides which ClinVar build annotates the VAT (VS-2052).
 
+The rule covers only declarations Terra can set. Those are the ones in a
+workflow's `input {}` section, plus the unset inputs of its direct child calls
+(see "Nested inputs" below). A declaration outside `input {}` is fixed by the
+WDL: Terra does not list it and cannot override it. In `GvsCreateVATfromVDS`,
+`mane_annotation_file` and `entrez_annotation_file` are declared this way, so
+they have nothing to set. The commit that ran records them instead, which is
+one more reason to get `git_branch_or_tag` right. Before telling someone to set
+a path explicitly, check that it is declared inside `input {}`. If a path ought
+to be recorded in the configuration, make it an input.
+
 `git_branch_or_tag` belongs in the same category, but it does not do what its
 name suggests. It does not choose the code that runs. Terra runs whichever
 Dockstore version is selected in the configuration. The input is passed to
@@ -196,6 +206,15 @@ Five consequences worth knowing before writing anything that joins across these:
    `vrs_allele_ids` is REPEATED. `alt_allele_positions.sql` reads
    `SPLIT(alt, ',')[OFFSET(allele_pos - 1)]`, so anything copied from such an
    array into `alt_allele` must use the same offset (VS-2058, VS-2061).
+
+The Foxtrot VAT (v9 r2 p5) has no `MNV` or `indel` (delins) `variant_type`
+rows: every vid is an SNV, insertion or deletion. This is consistent with
+`hail_create_participant_mapping_inputs.py`, which fails if a split, minimized
+VDS key is anything but an SNV or an anchored indel. So code that branches on
+allele class, such as VRS's literal-state delins handling, is not exercised
+by AoU data, and a real-data match is not evidence for those branches. The
+integration samples have no delins either. Test such branches with
+constructed cases (VS-2060).
 
 ### Removing samples from a VDS does not shorten `alleles[0]`
 
