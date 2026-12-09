@@ -221,6 +221,9 @@ public class CreateVrsAlleleIdsIntegrationTest extends CommandLineProgramTest {
                 {"ref mismatch", CHR20_1000000 + "\tA\tT", "differs from the reference, which has C"},
                 {"contig not in reference", "1000000001000\tC\tT", "chr1 is not in the reference's sequence dictionary"},
                 {"location encodes no contig", "26000000001000\tC\tT", "does not encode a GVS contig"},
+                {"position 0", "20000000000000\tC\tT", "at position 0 is not within chr20"},
+                // chr20 is 64,444,167 bases long, so a 2-base ref at its last base runs one base past the end.
+                {"ref past contig end", "20000064444167\tCA\tC", "at position 64444167 is not within chr20"},
                 {"short row", CHR20_1000000 + "\tC", "has 2 fields, but the header has 3"},
         };
     }

@@ -503,7 +503,7 @@ Three approaches fail or mislead before one works.
    beside the `vet_NNN` tables, such as `vet_001_weight_10k`, and BigQuery
    rejects a wildcard that covers both: "Wildcard table over non partitioning
    tables and field based partitioning tables is not yet supported".
-2. **A `UNION ALL` of every table runs out of memory.** On Foxtrot's 134
+2. **A `UNION ALL` of every table runs out of memory.** On Foxtrot's 136
    tables it failed with "Resources exceeded ... table/storage metadata: 99%",
    before reading any data, from holding every table's partition metadata at
    once.
@@ -514,8 +514,8 @@ Three approaches fail or mislead before one works.
 
 The console's dry run cannot see inside `EXECUTE IMMEDIATE`, so it does not
 estimate such a script. Scaling a one-table dry run is no better. In VS-1945, a
-chr20 dry run on `vet_001` was 22 GB, which predicted about 3 TB over 134
-tables. The real scan billed 8.03 TiB, about 66 GB per table. Nor does cost
+chr20 dry run on `vet_001` was 22 GB, which predicted about 3 TB over 136
+tables. The real scan billed 8.03 TiB, about 65 GB per table. Nor does cost
 track the location range. chr21, 63% of chr20's length, billed 84% as much
 (6.74 TiB), so the location clustering prunes these tables much less finely
 than the range would suggest. So budget a full-chromosome scan of Foxtrot
@@ -886,6 +886,15 @@ block. `test/test_check_wdl_heredocs.py` runs it over every WDL under
 "FRAGILE" means only that a block is never dedented, so it works today but breaks
 the moment a heredoc whose terminator is indented with the block is added next to
 it. Two blocks in the tree are in that state deliberately and need no action.
+
+A clean report does not cover interpolated values. Cromwell dedents after
+interpolating, and the script reads the source, where `~{message}` sits on one
+indented line. If the value spans several lines, the lines after the first land
+at column zero, the block is never dedented, and an indented heredoc terminator
+is never recognized -- a failure the checker cannot see, because whether a value
+spans lines is a runtime fact. So never interpolate free text (an error message,
+a user-supplied string) into a command block, in a heredoc or otherwise. Write it
+to a file with `write_lines` and use the path: `cat ~{write_lines([message])}`.
 
 Like `reflow-md` and `check-us-spelling`, this script is deliberately
 extensionless so that the Dockerfile's `COPY *.py /app/` leaves it out of the
