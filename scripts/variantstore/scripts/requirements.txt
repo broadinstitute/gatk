@@ -8,7 +8,3 @@ ijson
 numpy
 google-cloud-storage
 biopython
-# VRS Allele IDs for the public VRS ID table (compute_vrs_ids.py, VS-2060). Pinned: IDs are only comparable across
-# releases computed with the same VRS version. The base package is enough for normalize + identify; the [extras]
-# (hgvs, psycopg2) are needed only by AlleleTranslator and are deliberately left out.
-ga4gh.vrs==2.3.3

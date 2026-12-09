@@ -137,8 +137,9 @@ workflow GvsQuickstartVATIntegration {
     }
 
     # The public VRS ID table (VS-2060). The quickstart callset has three samples, so gvs_all_sc is 1 to 3, and a
-    # threshold of 2 keeps the vids seen in all three. The expected IDs come from vrs-python's AlleleTranslator via
-    # generate_expected_vrs_ids.py, a separate path from the workflow's own allele construction.
+    # threshold of 2 keeps the vids seen in all three. The IDs come from GATK's CreateVrsAlleleIds, whose agreement
+    # with vrs-python is tested in CreateVrsAlleleIdsIntegrationTest, so the expected file is a regression check of
+    # the workflow: vid selection, location encoding, pairing each ID with its vid, and the public file's layout.
     String output_path_with_slash = sub(output_path, "/+$", "") + "/"
     call CreateVrsIdTable.GvsCreateVrsIdTable {
         input:
@@ -154,6 +155,7 @@ workflow GvsQuickstartVATIntegration {
             git_hash = effective_git_hash,
             basic_docker = effective_basic_docker,
             variants_docker = effective_variants_docker,
+            gatk_docker = effective_gatk_docker,
     }
 
     # Intentionally unused: runs for its side effect of asserting test outputs match; its output is not consumed downstream.

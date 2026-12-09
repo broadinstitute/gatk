@@ -98,9 +98,7 @@ WDL: Terra does not list it and cannot override it. In `GvsCreateVATfromVDS`,
 they have nothing to set. The commit that ran records them instead, which is
 one more reason to get `git_branch_or_tag` right. Before telling someone to set
 a path explicitly, check that it is declared inside `input {}`. If a path ought
-to be recorded in the configuration, make it an input. `GvsCreateVrsIdTable`
-declares `refseq_chromosomes_dir` as an optional input for this reason
-(VS-2060).
+to be recorded in the configuration, make it an input.
 
 `git_branch_or_tag` belongs in the same category, but it does not do what its
 name suggests. It does not choose the code that runs. Terra runs whichever

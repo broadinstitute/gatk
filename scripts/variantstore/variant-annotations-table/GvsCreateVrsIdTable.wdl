@@ -1,11 +1,15 @@
 version 1.0
 
-# The public VRS ID table (VS-2060): one GA4GH VRS Allele ID per public variant in a VAT, computed with vrs-python
-# against RefSeq GRCh38. A variant is public when its gvs_all_sc exceeds `sample_count_threshold`. The workflow
-# writes, in the given dataset, the BigQuery table `output_table_name`, and under `output_gcs_dir` the bgzipped TSV
-# `<output_file_basename>.tsv.bgz` with a `<output_file_basename>.metadata.json` sidecar recording the source VAT,
-# the threshold, the VRS and vrs-python versions, the reference accessions, the git hash and the TSV's MD5. The
-# table's description carries the same metadata.
+# The public VRS ID table (VS-2060): one GA4GH VRS Allele ID per public variant in a VAT, computed by GATK's
+# CreateVrsAlleleIds against the GVS reference, the same code and reference GVS ingest uses for vet's vrs_allele_ids
+# (VS-2064), so the IDs join exactly to those. The GVS reference is the GRCh38 analysis set, which N-masks some
+# sequence that RefSeq has (chr21 false duplications among others), so near masked sequence an ID can differ from one
+# computed against RefSeq, for example by vrs-python with SeqRepo; the team accepted this for consistency across GVS
+# (VS-2059). A variant is public when its gvs_all_sc exceeds `sample_count_threshold`. The workflow writes, in the
+# given dataset, the BigQuery table `output_table_name`, and under `output_gcs_dir` the bgzipped TSV
+# `<output_file_basename>.tsv.bgz` with a `<output_file_basename>.metadata.json` sidecar recording the source VAT, the
+# threshold, the VRS version, the reference and its MD5, the GATK image, the git hash and the TSV's MD5. The table's
+# description carries the same metadata.
 import "../wdl/GvsUtils.wdl" as Utils
 
 workflow GvsCreateVrsIdTable {
@@ -19,7 +23,6 @@ workflow GvsCreateVrsIdTable {
         String output_file_basename
         String? callset_version
         String reference_name = "hg38"
-        String? refseq_chromosomes_dir
         Array[String] contigs = ["chr1", "chr2", "chr3", "chr4", "chr5", "chr6", "chr7", "chr8", "chr9", "chr10",
                                  "chr11", "chr12", "chr13", "chr14", "chr15", "chr16", "chr17", "chr18", "chr19",
                                  "chr20", "chr21", "chr22", "chrX", "chrY"]
@@ -28,6 +31,8 @@ workflow GvsCreateVrsIdTable {
         String? git_hash
         String? basic_docker
         String? variants_docker
+        String? gatk_docker
+        File? gatk_override
     }
 
     parameter_meta {
@@ -49,11 +54,11 @@ workflow GvsCreateVrsIdTable {
         callset_version: {
             help: "Optional AoU version of the source VAT, e.g. v9_r2_p5, recorded in the metadata."
         }
-        refseq_chromosomes_dir: {
-            help: "Optional GCS directory of RefSeq chromosomes (manifest.tsv and <contig>.seq files) to use instead of the reference's refseq_chromosomes_dir, for example a copy in the workspace bucket so that an AoU run reads nothing outside it. Each sequence is checked against the manifest's length and refget digest, so the copy must be exact. The assembly named on the manifest's first line is what the metadata records as the reference assembly."
-        }
         contigs: {
-            help: "The contigs to compute IDs for; each must be in the reference's RefSeq manifest. The run fails if the VAT has a public vid on any other contig."
+            help: "The contigs to compute IDs for, as GVS names them (chr1 to chr22, chrX, chrY). The run fails if the VAT has a public vid on any other contig."
+        }
+        gatk_override: {
+            help: "Optional GATK jar to run CreateVrsAlleleIds from instead of the one in gatk_docker. The metadata records gatk_docker either way, so leave this unset on AoU runs."
         }
     }
 
@@ -64,6 +69,7 @@ workflow GvsCreateVrsIdTable {
 
     String effective_basic_docker = select_first([basic_docker, GetToolVersions.basic_docker])
     String effective_variants_docker = select_first([variants_docker, GetToolVersions.variants_docker])
+    String effective_gatk_docker = select_first([gatk_docker, GetToolVersions.gatk_docker])
     String effective_git_hash = select_first([git_hash, GetToolVersions.git_hash])
     String gcs_dir = sub(output_gcs_dir, "/+$", "")
 
@@ -72,8 +78,6 @@ workflow GvsCreateVrsIdTable {
             reference_name = reference_name,
             basic_docker = effective_basic_docker,
     }
-
-    String refseq_dir = sub(select_first([refseq_chromosomes_dir, GetReference.reference.refseq_chromosomes_dir]), "/+$", "")
 
     call ExtractPublicVids {
         input:
@@ -84,7 +88,6 @@ workflow GvsCreateVrsIdTable {
             staging_table_name = output_table_name + "_public_vids",
             output_table_name = output_table_name,
             contigs = contigs,
-            refseq_manifest = refseq_dir + "/manifest.tsv",
             vids_gcs_dir = gcs_dir + "/public_vids",
             variants_docker = effective_variants_docker,
     }
@@ -96,9 +99,11 @@ workflow GvsCreateVrsIdTable {
             input:
                 contig = contig,
                 vids_gcs_dir = ExtractPublicVids.vids_run_dir,
-                refseq_manifest = refseq_dir + "/manifest.tsv",
-                refseq_chromosome = refseq_dir + "/" + contig + ".seq",
-                variants_docker = effective_variants_docker,
+                reference_fasta = GetReference.reference.reference_fasta,
+                reference_fasta_index = GetReference.reference.reference_fasta_index,
+                reference_dict = GetReference.reference.reference_dict,
+                gatk_docker = effective_gatk_docker,
+                gatk_override = gatk_override,
         }
     }
 
@@ -112,8 +117,8 @@ workflow GvsCreateVrsIdTable {
             expected_row_count = ExtractPublicVids.public_vid_count,
             sample_count_threshold = sample_count_threshold,
             callset_version = callset_version,
-            refseq_manifest = refseq_dir + "/manifest.tsv",
-            refseq_dir = refseq_dir,
+            reference_fasta = GetReference.reference.reference_fasta,
+            gatk_docker = effective_gatk_docker,
             output_gcs_dir = gcs_dir,
             output_file_basename = output_file_basename,
             git_hash = effective_git_hash,
@@ -138,7 +143,6 @@ task ExtractPublicVids {
         String staging_table_name
         String output_table_name
         Array[String] contigs
-        File refseq_manifest
         String vids_gcs_dir
         String variants_docker
     }
@@ -164,16 +168,7 @@ task ExtractPublicVids {
             exit 1
         fi
 
-        # Every contig needs a sequence in the manifest. Without one, ComputeVrsIds would fail while localizing its
-        # .seq file, which leaves no stderr to say why.
-        for contig in ~{sep=" " contigs}; do
-            if ! cut -f1 ~{refseq_manifest} | grep -qx "${contig}"; then
-                echo "Contig ${contig} is not in ~{refseq_manifest}." >&2
-                exit 1
-            fi
-        done
-
-        # This run's own directory for the vid lists. EXPORT DATA names its files vids-000000000000.txt.gz upward, and
+        # This run's own directory for the vid lists. EXPORT DATA names its files alleles-000000000000.tsv.gz upward, and
         # ComputeVrsIds reads them with a wildcard, so a shared directory could mix in files from an earlier run that
         # wrote more of them. The path is also ComputeVrsIds's call-cache key.
         run_dir="~{vids_gcs_dir}/$(cat /proc/sys/kernel/random/uuid)"
@@ -181,16 +176,29 @@ task ExtractPublicVids {
 
         # One row per public vid. ANY_VALUE is safe for contig because every row of a vid has the same one, and MAX
         # for gvs_all_sc because the VAT repeats one count per vid across its transcript rows (VS-2060 sizing).
+        # CreateVrsAlleleIds reads alleles as GVS location, ref and alt: location is the chromosome index (X is 23, Y
+        # 24) times 10^12 plus the position, as in SchemaUtils.encodeLocation. SAFE_CAST leaves location null on any
+        # other contig, which the check below then refuses, rather than failing here with a less helpful message.
         # CREATE OR REPLACE so that a retry after preemption rebuilds the staging table rather than failing on it.
         cat > staging.sql <<'SQL'
         CREATE OR REPLACE TABLE ~{staging}
         CLUSTER BY contig
         OPTIONS (expiration_timestamp = TIMESTAMP_ADD(CURRENT_TIMESTAMP(), INTERVAL 1 DAY))
         AS
-        SELECT vid, ANY_VALUE(contig) AS contig
-        FROM `~{project_id}.~{dataset_name}.~{vat_table_name}`
-        GROUP BY vid
-        HAVING MAX(gvs_all_sc) > ~{sample_count_threshold}
+        SELECT
+          vid,
+          contig,
+          (CASE SPLIT(vid, '-')[OFFSET(0)] WHEN 'X' THEN 23 WHEN 'Y' THEN 24
+             ELSE SAFE_CAST(SPLIT(vid, '-')[OFFSET(0)] AS INT64) END) * 1000000000000 +
+            CAST(SPLIT(vid, '-')[OFFSET(1)] AS INT64) AS location,
+          SPLIT(vid, '-')[OFFSET(2)] AS ref,
+          SPLIT(vid, '-')[OFFSET(3)] AS alt
+        FROM (
+          SELECT vid, ANY_VALUE(contig) AS contig
+          FROM `~{project_id}.~{dataset_name}.~{vat_table_name}`
+          GROUP BY vid
+          HAVING MAX(gvs_all_sc) > ~{sample_count_threshold}
+        )
         SQL
         bq --apilog=false query --project_id=~{project_id} --use_legacy_sql=false ~{bq_labels} < staging.sql
 
@@ -198,7 +206,7 @@ task ExtractPublicVids {
         cat > check.sql <<'SQL'
         SELECT
           COUNT(*) AS public_vids,
-          COUNTIF(contig NOT IN UNNEST(SPLIT('~{sep="," contigs}'))) AS on_other_contigs
+          COUNTIF(contig NOT IN UNNEST(SPLIT('~{sep="," contigs}')) OR location IS NULL) AS on_other_contigs
         FROM ~{staging}
         SQL
         bq --apilog=false query --project_id=~{project_id} --use_legacy_sql=false --format=csv ~{bq_labels} \
@@ -216,7 +224,8 @@ task ExtractPublicVids {
         echo "${public_vids}" > public_vid_count.txt
 
         # One EXPORT DATA per contig with any public vids, all in one script so the staging table is scanned per
-        # contig rather than the VAT. Files land under <run_dir>/<contig>/.
+        # contig rather than the VAT. Files land under <run_dir>/<contig>/, headerless, since a contig may span several
+        # files; ComputeVrsIds sorts them and adds the header CreateVrsAlleleIds needs.
         cat > counts.sql <<'SQL'
         SELECT contig, COUNT(*) AS n FROM ~{staging} GROUP BY contig
         SQL
@@ -229,8 +238,8 @@ task ExtractPublicVids {
                 echo "${contig}" >> contigs_with_vids.txt
                 # printf with single-quoted arguments: the table name is in backticks, which bash would run as a
                 # command substitution inside double quotes.
-                printf 'EXPORT DATA OPTIONS (uri = %s, format = %s, compression = %s, header = false, overwrite = true) AS SELECT vid FROM %s WHERE contig = %s;\n' \
-                    "'${run_dir}/${contig}/vids-*.txt.gz'" "'CSV'" "'GZIP'" '~{staging}' "'${contig}'" >> export.sql
+                printf 'EXPORT DATA OPTIONS (uri = %s, format = %s, field_delimiter = %s, compression = %s, header = false, overwrite = true) AS SELECT location, ref, alt, vid FROM %s WHERE contig = %s;\n' \
+                    "'${run_dir}/${contig}/alleles-*.tsv.gz'" "'CSV'" "'\\t'" "'GZIP'" '~{staging}' "'${contig}'" >> export.sql
             fi
         done
         bq --apilog=false query --project_id=~{project_id} --use_legacy_sql=false ~{bq_labels} < export.sql
@@ -258,39 +267,71 @@ task ComputeVrsIds {
     input {
         String contig
         String vids_gcs_dir
-        File refseq_manifest
-        File refseq_chromosome
-        String variants_docker
+        File reference_fasta
+        # Not named in the command: localized beside the FASTA, where GATK looks for them.
+        #@ except: UnusedInput
+        File reference_fasta_index
+        #@ except: UnusedInput
+        File reference_dict
+        String gatk_docker
+        File? gatk_override
     }
+
+    # The VRS columns CreateVrsAlleleIds writes after location, ref, alt and alt_offset, which this task checks it got.
+    String tool_header = "location\tref\talt\talt_offset\tvrs_allele_id\tvrs_location_id\trefget_accession\tref_genome_coord_start\tref_genome_coord_end\tstate_type\tstate_sequence\tstate_length\tstate_repeat_subunit_length"
 
     command <<<
         # Prepend date, time and pwd to xtrace log entries.
         PS4='\D{+%F %T} \w $ '
         set -o errexit -o nounset -o pipefail -o xtrace
 
-        # The export writes one or more gzip files per contig; gunzip reads them concatenated. Sort by position, then
-        # REF and ALT, so the shard, and therefore the public file, comes out in the same order on every run.
-        gcloud storage cat '~{vids_gcs_dir}/~{contig}/vids-*.txt.gz' | gunzip | LC_ALL=C sort -t- -k2,2n -k3,3 -k4,4 > vids.txt
-        wc -l < vids.txt > vid_count.txt
+        export GATK_LOCAL_JAR="~{default="/root/gatk.jar" gatk_override}"
 
-        mkdir refseq
-        cp ~{refseq_manifest} refseq/manifest.tsv
-        ln -s ~{refseq_chromosome} refseq/~{contig}.seq
+        # The export writes one or more headerless gzip files per contig; gunzip reads them concatenated. Sort by
+        # location, then REF and ALT, so the reference is read sequentially and the shard, and therefore the public
+        # file, comes out in the same order on every run.
+        printf 'location\tref\talt\tvid\n' > alleles.tsv
+        gcloud storage cat '~{vids_gcs_dir}/~{contig}/alleles-*.tsv.gz' | gunzip |
+            LC_ALL=C sort -t "$(printf '\t')" -k1,1n -k2,2 -k3,3 >> alleles.tsv
+        vid_count=$(($(wc -l < alleles.tsv) - 1))
+        echo "${vid_count}" > vid_count.txt
 
-        # Headerless, so the shards can be loaded into BigQuery as they are and concatenated after a header member.
-        python3 /app/compute_vrs_ids.py --vids vids.txt --refseq-dir refseq --output /dev/stdout |
-            tail -n +2 | /htslib/bin/bgzip -c > ~{contig}.vrs_ids.tsv.bgz
+        # No --allow-ref-mismatches: vids were normalized against this reference (bcftools norm -f in
+        # GvsCreateVATfromVDS), so a REF that differs from it means the wrong reference, and the run should fail.
+        gatk --java-options "-Xmx3g" CreateVrsAlleleIds \
+            -R ~{reference_fasta} \
+            --alleles alleles.tsv \
+            -O vrs.tsv
 
-        rows=$(/htslib/bin/bgzip -dc ~{contig}.vrs_ids.tsv.bgz | wc -l)
-        if [[ "${rows}" -ne "$(cat vid_count.txt)" ]]; then
-            echo "Wrote ${rows} rows for $(cat vid_count.txt) vids." >&2
+        if [[ "$(head -n 1 vrs.tsv)" != "$(printf '~{tool_header}')" ]]; then
+            echo "Unexpected CreateVrsAlleleIds header: $(head -n 1 vrs.tsv)" >&2
+            exit 1
+        fi
+
+        # Every vid has one ALT, so the tool writes one row per input row, in input order. Pair them up, check that
+        # each output row is its input row's allele and has an ID, and write the public table's columns: the nine
+        # vrs_allele columns, then vid. An empty ID would mean a contig with no refget accession. Headerless, so the
+        # shards can be loaded into BigQuery as they are and concatenated after a header member.
+        paste <(tail -n +2 alleles.tsv) <(tail -n +2 vrs.tsv) |
+            awk -F '\t' -v OFS='\t' '
+                NF != 17 || $1 != $5 || $2 != $6 || $3 != $7 || $8 != "0" || $9 == "" {
+                    print "Row " NR " does not pair a vid with its own VRS ID: " $0 > "/dev/stderr"; bad = 1; exit 1
+                }
+                { print $9, $10, $11, $12, $13, $14, $15, $16, $17, $4 }
+                END { if (bad) exit 1 }' |
+            bgzip -c > ~{contig}.vrs_ids.tsv.bgz
+
+        rows=$(bgzip -dc ~{contig}.vrs_ids.tsv.bgz | wc -l)
+        if [[ "${rows}" -ne "${vid_count}" ]]; then
+            echo "Wrote ${rows} rows for ${vid_count} vids." >&2
             exit 1
         fi
     >>>
 
     runtime {
-        docker: variants_docker
+        docker: gatk_docker
         memory: "4 GB"
+        # The reference FASTA alone is 3.2 GB.
         disks: "local-disk 50 HDD"
         preemptible: 3
         maxRetries: 3
@@ -313,8 +354,8 @@ task LoadAndExport {
         Int expected_row_count
         Int sample_count_threshold
         String? callset_version
-        File refseq_manifest
-        String refseq_dir
+        String reference_fasta
+        String gatk_docker
         String output_gcs_dir
         String output_file_basename
         String git_hash
@@ -335,6 +376,8 @@ task LoadAndExport {
     String bq_load_table = "~{project_id}:~{dataset_name}.~{load_table_name}"
     String tsv_path = "~{output_gcs_dir}/~{output_file_basename}.tsv.bgz"
     String metadata_path = "~{output_gcs_dir}/~{output_file_basename}.metadata.json"
+    # The VRS version GATK's VrsIdComputer implements (see its Javadoc). Update the two together.
+    String vrs_spec_version = "2.0.1"
     # The VRS columns match the vrs_allele table GVS ingest writes (VS-2058, GvsAssignIds.wdl), plus the source vid.
     String schema_json = '[{"name": "vrs_allele_id", "type": "STRING", "mode": "REQUIRED"},{"name": "vrs_location_id", "type": "STRING", "mode": "REQUIRED"},{"name": "refget_accession", "type": "STRING", "mode": "REQUIRED"},{"name": "ref_genome_coord_start", "type": "INTEGER", "mode": "REQUIRED"},{"name": "ref_genome_coord_end", "type": "INTEGER", "mode": "REQUIRED"},{"name": "state_type", "type": "STRING", "mode": "REQUIRED"},{"name": "state_sequence", "type": "STRING", "mode": "NULLABLE"},{"name": "state_length", "type": "INTEGER", "mode": "NULLABLE"},{"name": "state_repeat_subunit_length", "type": "INTEGER", "mode": "NULLABLE"},{"name": "vid", "type": "STRING", "mode": "REQUIRED"}]'
 
@@ -345,11 +388,12 @@ task LoadAndExport {
 
         echo "project_id = ~{project_id}" > ~/.bigqueryrc
 
-        # The assembly and accessions recorded in the metadata come from the manifest, which is written with the
-        # sequences, so they cannot drift from them the way a constant here could. compute_vrs_ids.py is the one parser
-        # of the manifest's format.
-        PYTHONPATH=/app python3 -c 'import json, sys, compute_vrs_ids; json.dump(compute_vrs_ids.reference_metadata(sys.argv[1]), sys.stdout)' \
-            ~{refseq_manifest} > reference.json
+        # The reference's MD5 as GCS records it, so the metadata names the exact sequence the IDs were computed from.
+        reference_md5=$(gcloud storage objects describe '~{reference_fasta}' --format='value(md5_hash)')
+        if [[ -z "${reference_md5}" ]]; then
+            echo "GCS has no MD5 for ~{reference_fasta}." >&2
+            exit 1
+        fi
 
         # A release table is never overwritten. ExtractPublicVids checked this before the scatter; check again in case
         # the table appeared since.
@@ -393,26 +437,24 @@ task LoadAndExport {
         gcloud storage cat ~{sep=" " shard_paths} >> ~{output_file_basename}.tsv.bgz
         md5=$(md5sum ~{output_file_basename}.tsv.bgz | cut -d' ' -f1)
 
-        vrs_python_version=$(python3 -c 'import importlib.metadata as m; print(m.version("ga4gh.vrs"))')
-        vrs_spec_version=$(python3 -c 'import ga4gh.vrs; print(ga4gh.vrs.VRS_VERSION)')
         jq -n \
             --arg source_vat_table '~{project_id}.~{dataset_name}.~{vat_table_name}' \
             --arg callset_version '~{default="" callset_version}' \
             --arg public_variant_rule 'gvs_all_sc > ~{sample_count_threshold}' \
             --argjson row_count ~{expected_row_count} \
-            --arg vrs_spec_version "${vrs_spec_version}" \
-            --arg vrs_python_version "${vrs_python_version}" \
-            --slurpfile reference reference.json \
-            --arg reference_sequences_dir '~{refseq_dir}' \
+            --arg vrs_spec_version '~{vrs_spec_version}' \
+            --arg vrs_implementation 'GATK CreateVrsAlleleIds' \
+            --arg gatk_docker '~{gatk_docker}' \
+            --arg reference_fasta '~{reference_fasta}' \
+            --arg reference_fasta_md5 "${reference_md5}" \
             --arg git_hash '~{git_hash}' \
             --arg created "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
             --arg tsv '~{tsv_path}' \
             --arg tsv_md5 "${md5}" \
             '{source_vat_table: $source_vat_table, callset_version: $callset_version,
               public_variant_rule: $public_variant_rule, row_count: $row_count,
-              vrs_spec_version: $vrs_spec_version, vrs_python_version: $vrs_python_version,
-              reference_assembly: $reference[0].reference_assembly, reference_sequences_dir: $reference_sequences_dir,
-              reference_sequences: $reference[0].reference_sequences,
+              vrs_spec_version: $vrs_spec_version, vrs_implementation: $vrs_implementation, gatk_docker: $gatk_docker,
+              reference_fasta: $reference_fasta, reference_fasta_md5: $reference_fasta_md5,
               git_hash: $git_hash, created: $created, tsv: $tsv, tsv_md5: $tsv_md5}' > ~{output_file_basename}.metadata.json
 
         gcloud storage cp ~{output_file_basename}.tsv.bgz '~{tsv_path}'
