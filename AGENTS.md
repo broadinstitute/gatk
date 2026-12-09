@@ -248,10 +248,14 @@ on `import hgvs`.
 
 GVS is written in a mixture of Java, Python, WDL (Workflow Description
 Language), and shell scripts. The Java code can be built from the repository
-root using the `./gradlew clean shadowJar` command. This compilation requires a
-JDK of at least version 17. For local compilation, if
-[SDKMAN!](https://sdkman.io/) is available, one of the Java 17 versions can be
-used (most GATK builds seem to use Temurin).
+root using the `./gradlew clean shadowJar` command. This compilation requires
+JDK 17 exactly. A newer JDK fails: Java 18 emits `[serial]` warnings that Java
+17 does not, and the build compiles with `-Werror`, so `compileJava` stops with
+"warnings found and -Werror specified" in files nobody touched. So check
+`java -version` before reading a compile failure as your own. For local
+compilation, if [SDKMAN!](https://sdkman.io/) is available, one of the Java 17
+versions can be used (most GATK builds seem to use Temurin); point `JAVA_HOME`
+at it and put its `bin` first on `PATH` for the Gradle command.
 
 ## Docker Versioning
 
@@ -1191,6 +1195,14 @@ What stays here:
 - For each moved section, a one-line pointer naming the trap and the skill. The
   pointer is what makes the skill load at the right moment.
 
+When moving a section, search the whole repository for its heading, not just
+this file and the skills. Scripts and docs cite sections of this file by name,
+and a citation left behind sends the reader to a one-line pointer. In VS-1826,
+`jira-adf`'s docstring still sent readers to "Editing a JIRA description
+through the Atlassian MCP" in this file after the section had moved to
+`gvs-jira`. Carry such updates with the move: when the move was split into its
+own branch, that docstring was left behind and review caught it.
+
 Skills follow the open Agent Skills format, so one copy serves both Claude and
 GPT-based agents. Each one is `.agents/skills/<name>/SKILL.md`, with only
 `name` and `description` in its frontmatter, and the description says when to
@@ -1270,6 +1282,25 @@ So do not make a test depend on a system property. Point it at a file under
 `src/test/resources` (`GATKBaseTest.largeFileTestDir` holds the chr20/21 subset
 of hg38). Treat a `SKIPPED` result as a test that did not run, not as one that
 passed.
+
+## Checking an extract change against the old jar without the full hg38
+
+`ExtractCohortToVcfTest` compares an extract's output with an expected VCF,
+but it reads `GATKBaseTest.hg38Reference`, which in a fresh clone is a Git LFS
+pointer of about 130 bytes, not the 900 MB FASTA. Rather than fetch it, run
+the test's extract by hand, once with a jar built before the change and once
+with one built after, against the chr20/21 subset
+`src/test/resources/large/Homo_sapiens_assembly38.20.21.fasta`, and compare
+the two VCFs. The test's inputs are all chr20 (`-L chr20:10000000-20000000`),
+so the subset serves. Take the arguments from the test's `ArgumentsBuilder`,
+with `--ref-version 38` and `-R` pointing at the subset. Identical output from
+the two jars shows the change left extract behavior alone. The output also
+matches the test's expected VCF once the `##reference`, `##contig`,
+`##source` and `##GATKCommandLine` header lines are removed. In VS-1826,
+moving the reference cache out of `ExtractCohortEngine` was checked this way:
+35,167 records, byte-identical. Any jar built from a commit with the same
+`src/main/java` serves as the "before" jar
+(`git diff --stat <jar-commit> HEAD -- src/main/java` should be empty).
 
 ## Do not trust a completion signal without checking it is fresh
 
