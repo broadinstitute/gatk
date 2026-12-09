@@ -84,6 +84,21 @@ Every interpolation in the tree today is either quoted or numeric, where substit
 literal is faithful. Treat a pass as evidence that the block is Python-shaped, not that
 Cromwell will produce something that runs.
 
+## What a static check cannot see
+
+Cromwell dedents the command after interpolating it, and this script reads the source
+before. So an interpolation whose value spans several lines is invisible here: in the
+source `~{message}` sits on one indented line, while at runtime every line of the value
+after the first lands at column zero, the block is never dedented, and an indented
+terminator is never recognized. A `TerminateWorkflow` that wrote its message through a
+heredoc reported clean here and failed exactly that way at runtime.
+
+No rule here tries to catch it. Whether a value spans lines is a runtime fact, and the
+shape such a line has in source -- a placeholder alone on its line -- is shared by every
+`~{true='--flag' false='' ...}` option in the tree, so flagging it would report correct
+code. Keep free text out of the command block instead: `cat ~{write_lines([message])}`
+hands bash a file path, and the value never passes through the dedent at all.
+
 Like `reflow-md` and `check-us-spelling`, this script is deliberately extensionless so that
 the Dockerfile's `COPY *.py /app/` leaves it out of the Variants image and out of the
 rebuild-and-bump obligation. Do not rename it to `check_wdl_heredocs.py`.
