@@ -234,7 +234,7 @@ def resumable_sample_table(mt, output_path):
     if [s['sample_name'] for s in samples] != mt.key_cols_by().cols().s.collect():
         raise ValueError(f'{path} does not list the samples of this VDS in its column order, so the outputs there '
                          'cannot be resumed.')
-    print(f'Reusing {path}')
+    print(f'Reusing {path}', flush=True)
     return samples
 
 
@@ -270,7 +270,10 @@ def main(vds, output_path, contigs=None, num_test_cohorts=0, seed=0, vds_path=No
     contigs = list(contigs) if contigs else list(CONTIG_INDEX)
     check_run_parameters(output_path, dict(vds_input_path=vds_path, contigs=contigs,
                                            num_test_cohorts=num_test_cohorts, seed=seed))
-    samples = resumable_sample_table(filtered_dense_mt(vds), output_path)
+    # Only chrX is needed for the sample table. A row filter after densifying does not restrict what is read, so
+    # without this the pass densifies every contig of the VDS.
+    chrx = hl.vds.filter_intervals(vds, [hl.parse_locus_interval('chrX', reference_genome='GRCh38')])
+    samples = resumable_sample_table(filtered_dense_mt(chrx), output_path)
     n_samples = len(samples)
     cohorts = pick_test_cohorts(n_samples, num_test_cohorts, seed) if num_test_cohorts else None
     if cohorts is not None:
@@ -282,9 +285,9 @@ def main(vds, output_path, contigs=None, num_test_cohorts=0, seed=0, vds_path=No
         path = contig_table_path(output_path, contig)
         # Hail writes _SUCCESS last, so a table without one is from a launch that died while writing it.
         if hl.hadoop_exists(f'{path}/_SUCCESS'):
-            print(f'{contig}: reusing {path}')
+            print(f'{contig}: reusing {path}', flush=True)
             continue
-        print(f'{contig}: writing {path}')
+        print(f'{contig}: writing {path}', flush=True)
         one_contig = hl.vds.filter_intervals(vds, [hl.parse_locus_interval(contig, reference_genome='GRCh38')])
         nocall_sets(filtered_dense_mt(one_contig), n_samples, cohorts, chrx_default_ploidy).write(path, overwrite=True)
 
@@ -300,7 +303,7 @@ def main(vds, output_path, contigs=None, num_test_cohorts=0, seed=0, vds_path=No
     }
     with hl.hadoop_open(f'{output_path}/summary.json', 'w') as out:
         json.dump(summary, out, indent=2, sort_keys=True)
-    print(json.dumps(summary, indent=2, sort_keys=True))
+    print(json.dumps(summary, indent=2, sort_keys=True), flush=True)
     return summary
 
 
