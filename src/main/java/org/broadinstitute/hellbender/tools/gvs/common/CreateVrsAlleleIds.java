@@ -1,6 +1,7 @@
 package org.broadinstitute.hellbender.tools.gvs.common;
 
 import htsjdk.samtools.SAMSequenceDictionary;
+import htsjdk.samtools.SAMSequenceRecord;
 import org.broadinstitute.barclay.argparser.Argument;
 import org.broadinstitute.barclay.argparser.CommandLineProgramProperties;
 import org.broadinstitute.hellbender.cmdline.StandardArgumentDefinitions;
@@ -164,12 +165,19 @@ public final class CreateVrsAlleleIds extends GATKTool {
                 previousLocation = location;
 
                 final String contig = contigOf(location, line);
-                if (dictionary.getSequence(contig) == null) {
+                final SAMSequenceRecord sequence = dictionary.getSequence(contig);
+                if (sequence == null) {
                     throw new UserException.BadInput(contig + " is not in the reference's sequence dictionary: " + line);
                 }
                 final int position = SchemaUtils.decodePosition(location);
                 if (!VALID_REF.matcher(ref).matches()) {
                     throw new UserException.BadInput("ref must be bases: " + line);
+                }
+                // Checked here so that a bad position fails with the row, not deep in the interval or reference code.
+                if (position < 1 || (long) position + ref.length() - 1 > sequence.getSequenceLength()) {
+                    throw new UserException.BadInput("Line " + lineNumber + " of " + alleles + ": ref " + ref +
+                            " at position " + position + " is not within " + contig + ", which has " +
+                            sequence.getSequenceLength() + " bases: " + line);
                 }
                 // VrsNormalizer uppercases the reference bases but not the ALT, so a lowercase ALT would not match
                 // the reference and would get a wrong ID. The output still echoes alt as given.
