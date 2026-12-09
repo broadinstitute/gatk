@@ -97,8 +97,10 @@ identical once decompressed, headers included. So a size or `md5` mismatch on
 the compressed files is not evidence that the output changed. Compare
 decompressed content instead, streaming it so nothing large lands on disk:
 
-    gcloud storage cat <a.vcf.bgz> | gzip -dc | md5
-    gcloud storage cat <b.vcf.bgz> | gzip -dc | md5
+    gcloud storage cat <a.vcf.bgz> | gzip -dc | md5sum
+    gcloud storage cat <b.vcf.bgz> | gzip -dc | md5sum
+
+On macOS, where `md5sum` is not installed by default, use `md5` instead.
 
 The comparison only works one way. Identical compressed bytes prove identical
 content, so check the stored checksums first (`gcloud storage ls -L` shows each

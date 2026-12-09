@@ -59,8 +59,13 @@ had been validated. After resolving, check that the merged file differs from
 the other side only where you meant it to, and validate every WDL, not just
 your own:
 
-    git diff MERGE_HEAD -- scripts/variantstore/wdl/GvsUtils.wdl   # expect only the tag lines
-    for w in scripts/variantstore/wdl/*.wdl; do womtool validate "$w" | head -1; done
+    git diff MERGE_HEAD -- scripts/variantstore/wdl/GvsUtils.wdl   # expect the tag lines and your own side's changes
+    for w in $(git ls-files 'scripts/variantstore/**/*.wdl'); do echo "$w: $(womtool validate "$w" 2>&1 | head -1)"; done
+
+The loop names each file, so a line that is not `Success!` says which WDL failed,
+and a short list shows that the glob missed files. It covers every WDL under
+`scripts/variantstore`, including those outside `wdl/`, such as
+`variant-annotations-table/`.
 
 ## Run the Docker refresh check locally, and read its output, not its exit status
 

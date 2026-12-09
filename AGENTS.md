@@ -101,13 +101,6 @@ registered for the branch in `.dockstore.yml`. Release branches are
 usually registered only for the workflows they were cut to run, so check before
 the run is due.
 
-When Dockstore updates `GvsAssignIds`, `GvsCreateFilterSet`, `GvsCreateTables`
-or `GvsPrepareRangesCallset`, it warns that a `*.example.inputs.json` named in
-the workflow's `testParameterFiles` is missing. The four entries were added
-together in 2023 (`414849a60`), and none of the files has ever existed. The
-warning predates any branch you push and does not block the update, so do not
-treat it as a regression from your change.
-
 ## Key Concepts
 
 ### Hard filtered versus soft filtered variants
