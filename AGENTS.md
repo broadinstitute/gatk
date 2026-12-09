@@ -101,6 +101,13 @@ registered for the branch in `.dockstore.yml`. Release branches are
 usually registered only for the workflows they were cut to run, so check before
 the run is due.
 
+When Dockstore updates `GvsAssignIds`, `GvsCreateFilterSet`, `GvsCreateTables`
+or `GvsPrepareRangesCallset`, it warns that a `*.example.inputs.json` named in
+the workflow's `testParameterFiles` is missing. The four entries were added
+together in 2023 (`414849a60`), and none of the files has ever existed. The
+warning predates any branch you push and does not block the update, so do not
+treat it as a regression from your change.
+
 ## Key Concepts
 
 ### Hard filtered versus soft filtered variants
@@ -598,38 +605,22 @@ a nested input should be rejected for supplying an unexpected input. This has
 not been tried here. The quickstart integration workflows and the AoU workflows'
 method configurations are the places to audit.
 
-## Rerunning a quickstart integration test
+## Integration runs and VAT comparisons: load the `gvs-integration-runs` skill
 
-Each quickstart integration subworkflow starts by creating its own BigQuery
-dataset with `CreateDatasetForTest` in `GvsUtils.wdl`. The dataset name is built
-from the UTC date, the branch, the short HEAD hash and a per-subworkflow suffix,
-for example `quickit_2026_10_02_vs_2029_clinvar_clean_258052a_vat`. The task is
-`volatile`, so it is never call-cached, and its `bq mk` fails if the dataset
-already exists. A rerun of the same commit on the same UTC day therefore fails
-at that step, before any of the work under test runs.
+Load the `gvs-integration-runs` skill before rerunning or verifying a
+quickstart integration test, comparing VATs or two runs' VCF outputs, or citing
+a run in a document. It covers:
 
-So when a quickstart run fails in `CreateDatasetForTest` with an "already
-exists" error, the cause is a same-day rerun of the same commit, not the change
-under test. When suggesting a rerun, say it needs a new commit or a later UTC
-date. The usual way to get a new commit is an empty one, pushed so the task's
-clone from GitHub picks it up (e.g. `git commit --allow-empty -m "hash bump"`,
-as in VS-2029's `d179c1de6`). The empty commit takes effect as soon as it is
-pushed, because `CreateDatasetForTest` gets its hash from its own `git clone` of
-the branch when the task starts.
-
-A WDL change has a separate timing concern. Terra reads the WDL from GitHub, at
-`raw.githubusercontent.com/<org>/<repo>/<branch>/...`, when the run is
-submitted, not from Dockstore's stored copy. GitHub serves these files with
-`cache-control: max-age=300`, so allow up to 5 minutes after pushing a WDL
-change before submitting. To confirm afterwards what a run executed, compare
-`submittedFiles.workflow` in its metadata against the commit; its `workflowUrl`
-shows where it came from. Its recorded `git_hash` is from the clone, so if the
-two disagree, something was pushed between submission and the clone.
-
-Getting past that step does not mean the run did fresh work. With call caching
-on, later tasks whose inputs have not changed still reuse earlier results.
-Before treating a run as evidence for a change, check the tasks that change
-affects for cache hits.
+- `CreateDatasetForTest` failing with "already exists", which means a same-day
+  rerun of the same commit rather than a fault in the change, and the 5-minute
+  GitHub cache on WDL changes;
+- call-cache hits that make a run look fresh when it is not;
+- the VAT's gnomAD version depending on `use_reference_disk`, which is not
+  Terra's "Use reference disks" option;
+- comparing VATs after their datasets expire, using the TSV;
+- VCF shards from identical runs whose compressed bytes differ, so compare them
+  decompressed;
+- citing a run by something that outlives its 14-day datasets.
 
 ## Variant Annotation Table (VAT)
 
@@ -689,55 +680,6 @@ FT there; hom-ref entries come from reference blocks, which carry no FT. So AN
 differs from the raw count by at most the site's carriers. For a rare variant
 that is negligible against an AN of a million or so, and a call rate computed
 from the VAT's AN is then effectively exact.
-
-### The VAT's gnomAD version depends on reference disks
-
-`AnnotateVCF` in `GvsCreateVATfromVDS.wdl` reads its Nirvana data sources
-from one of two places, and they do not hold the same data. With
-`use_reference_disk = true` (the default) it reads the Broad bundle
-`gs://gcp-public-data--broad-references/hg38/v0/Nirvana/3.18.1_2024-03-06/`,
-which has gnomAD 3.1.2. With it false, `Nirvana/Downloader.dll` fetches
-whatever Illumina currently serves; in September 2026 that was gnomAD 4.0
-(plus a newer bundled ClinVar). So the two paths produce different gnomAD
-columns in the VAT, and the download path is not pinned to any version.
-
-gnomAD 4.0 is not just newer numbers. It renames the `oth` subpopulation to
-`remaining` and adds `ami` and `mid`, none of which
-`create_vt_bqloadjson_from_annotations.py` knows about. On the download path
-the `gnomad_oth_*` columns therefore come out empty, and `ami`/`mid` are
-silently dropped. The integration truth data comes from the reference-disk
-path, so nothing tests the other one.
-
-Note that `use_reference_disk` is a WDL input, distinct from Terra's "Use
-reference disks" submission option. Unchecking the option does not change the
-input, and the option is not part of the call-cache hash. If a rerun with the
-two mismatched gets past dataset creation (see "Rerunning a quickstart
-integration test" above), what happens depends on call caching. With the option
-unchecked and `use_reference_disk` still `true`, `AnnotateVCF` fails with "Could
-not find reference file 'Homo_sapiens.GRCh38.Nirvana.dat'" (VS-2029,
-`b3226270`). With call caching on, an `AnnotateVCF` whose inputs have not
-changed instead silently reuses the previous run's shards, because the dataset
-name is not one of its inputs (VS-2029, `ab40f7c3`). So when verifying a VAT
-run that was meant to test a reference-disk change, check that the `AnnotateVCF`
-shards were not cache hits. When suggesting such a run, recommend turning call
-caching off for that submission.
-
-### Comparing VATs after the BigQuery dataset has expired
-
-Integration-test VAT datasets expire after 14 days, but the workflow's TSV
-outlives them in the workspace bucket. It is the `vat_complete.bgz.tsv.gz`
-output of `MergeVatTSVs`, inside `GvsCreateVATFilesFromBigQuery`; find it by
-walking the run's Cromwell metadata with `expand_sub_workflows=True`. Row order
-is not guaranteed, so `gunzip | LC_ALL=C sort` both TSVs before comparing. If
-`cmp` finds them identical, you are done. Otherwise, diff the columns keyed on
-`(vid, transcript)`, taking column names from the TSV's own header line. Do not
-use `scripts/variantstore/scripts/variant_annotation_table/schema/vat_schema.json`
-for this: its column order is not the TSV's, so it silently mislabels every
-column. In VS-2029 it reported ClinVar differences as gnomAD `fin` and `nfe`
-ones. Sorting moves the header out of line 1, so read it from the unsorted
-file. A per-column diff separates ClinVar changes from gnomAD changes. In
-VS-2029 it showed that the flag-on VAT matched the VS-1994 VAT in every ClinVar
-column, with every remaining difference in gnomAD.
 
 # Data Handling
 
@@ -907,240 +849,25 @@ matching nothing fails the load. `LoadMappingInputs` in
 the same way: DuckDB pointed at `out.parquet/**/*.parquet` reads the partial file
 too.
 
-## A Hail export from a wide table finishes on the master alone
+## Hail and Dataproc: load the `gvs-hail-dataproc` skill
 
-A non-parallel `hl.export_vcf` (or `Table.export`) writes one part file per
-partition, then merges them into a single file on the master. The merge is
-serial and its cost tracks the part count, not the data size, so a tiny
-output from a wide table can add hours of wall-clock time. An autoscaling
-cluster sheds its secondary workers meanwhile, so the cost is mostly time,
-plus scaling back up for the next step. In VS-2041 the genome-wide
-participant mapping exported 14,459 keys from 119,189 partitions. Writing
-them took a full pass over the VDS (7.4 hours at 200 workers). Merging
-119,190 parts totaling 3.7 MB took another 37 minutes on the master, which
-then ran for 1 hour 50 minutes with no log output while the cluster scaled
-down to no secondary workers. On chr20, with 2,576 partitions, none of this
-was visible.
+Load the `gvs-hail-dataproc` skill before writing or changing a Hail script or
+the WDL that runs it, a Dataproc machine type or SSD count, or the Hail
+version, and before comparing cluster runs. It covers:
 
-So when the result is small, compute it in an aggregation you already run,
-for example `hl.agg.filter(..., hl.agg.collect(...))` alongside the counts.
-Then write it from a one-partition table built with `hl.Table.parallelize`.
-`write_keys_to_normalize` in `hail_create_participant_mapping_inputs.py`
-does this. On chr21 it halved the classify step (1,136 to 515 seconds) and
-the merge dropped to 2 files, with identical outputs. Two actions on the
-same table also mean two passes over the input, because Hail does not keep
-results between actions. Before adding an export or a `take` after an
-`aggregate`, check whether the aggregate can return what you need.
-
-To tell a driver-bound phase from a worker-bound one, compare the Hail log
-timestamps with the cluster's autoscaler log in Cloud Logging
-(`logName="projects/<project>/logs/dataproc.googleapis.com%2Fautoscaler"`,
-filtered on `resource.labels.cluster_name`). The log survives the cluster's
-deletion for the 30-day retention period.
-
-The autoscaler log does not reliably show Spot preemptions. Dataproc replaces
-a preempted secondary worker, so the cluster size it records can stay at its
-maximum while workers are being lost. Count preemptions from the Compute
-Engine audit log instead:
-
-    gcloud logging read 'protoPayload.methodName="compute.instances.preempted"
-      AND protoPayload.resourceName:"<cluster name>"' \
-      --project <project> --freshness=2d --format='value(timestamp)'
-
-A preemption burst while the cluster is fully allocated looks like stalls:
-allocation dips with nothing pending, then the backlog comes back as lost work
-is recomputed.
-
-## Why Hail is pinned at 0.2.134
-
-Nothing in GVS itself needs 0.2.134. Each workflow installs whatever
-`hail_version` names and starts its own cluster with `hailctl`, so it can run
-any version. The pin matches Terra instead. As of November 2026, Terra's
-Leonardo runtime ships Hail 0.2.134 on Dataproc 2.2.52
-(`leo-dataproc-image-2-2-52-debian12-...`). A VDS written with that version
-opens in a Terra notebook as Terra ships it, and an ad-hoc check there runs
-the same Hail as the workflows. So the limit falls on what readers can open,
-not on what GVS can run.
-
-Each Hail release fixes its Dataproc image in `IMAGE_VERSION` in
-`hailtop/hailctl/dataproc/start.py`:
-
-| Hail            | Dataproc image  | Spark |
-|-----------------|-----------------|-------|
-| 0.2.131–0.2.135 | 2.2.5-debian12  | 3.5.0 |
-| 0.2.136         | 2.2.60-debian12 | 3.5.0 |
-| 0.2.137–0.2.139 | 2.3.17-debian12 | 3.5.3 |
-| 0.2.140         | 3.0.1-debian13  | 4.1.2 |
-
-The change log does not mention the image changes in 0.2.136 and 0.2.137, so
-read the source at the release tag rather than relying on the log.
-
-Ad-hoc work in a Terra runtime therefore stops at the 2.2 line. That means
-0.2.135, or 0.2.136 if it is tested first. Beyond that, the newer version
-has to run on a cluster you start with `hailctl` yourself. Start it from the
-Terra terminal, which runs as the workspace's pet service account, with the
-`--service-account` and `--subnet` flags that `run_in_hail_cluster.py`
-passes. From your own account it cannot work, because you can neither act as
-the pet service account nor impersonate it. In VS-2067, a cluster create in a
-Terra workspace project as the pet account failed with
-`iam.serviceAccounts.getAccessToken` denied. Once the cluster is up, your own
-account can submit jobs to it, because that needs only `dataproc.jobs.create`.
-
-### Hail's version numbers do not signal breaking changes
-
-Every Hail release is numbered `0.2.N`, so the version number never says
-whether a release breaks anything. Breaking changes do arrive under these
-increments:
-
-- **0.2.139 changed the on-disk index format, in one direction only.**
-  hail#15445 writes each index as a single flat `partname.idx` file instead of
-  a `partname.idx/` directory. Newer Hail still reads the old layout, but older
-  Hail cannot read the new one, and there is no option to keep writing the old
-  format. A VDS contains row indexes, so a VDS written by 0.2.139 or later
-  cannot be read by anyone on an older Hail. For an AoU deliverable that means
-  any researcher whose Workbench environment is older.
-- **0.2.140 changed the whole runtime.** It moves to Spark 4.1, Scala 2.13,
-  Java 17 or later, Dataproc 3.0 images, and Python 3.12 or later.
-
-So before proposing a `hail_version` bump, read the changelog
-(`hail/python/hail/docs/change_log.md` at the target tag) for every release
-between the pinned version and the target, not only the target's entry, and
-read `start.py` at the target tag for its Dataproc image, which the changelog
-may not mention. Then check two things. First, that researchers' Hail can
-read a VDS written by the new version. Because of the 0.2.139 index change, no
-release from 0.2.139 on passes this for readers on an older Hail, so raise it
-with AoU before a GVS VDS is written with one. For any other candidate, write
-a small VDS with it and read it with the readers' version. Second, if the new
-version needs a newer Dataproc image than Terra's, ad-hoc work moves to
-clusters launched with `hailctl`. VS-2066 tracks the upgrade.
-
-## Changing a Dataproc machine type is more than a name swap
-
-`run_in_hail_cluster.py` starts clusters through `hailctl dataproc start`, and
-three constraints apply to any machine type passed to it. All pass `womtool
-validate` and fail only when the cluster is created.
-
-1. **hailctl only knows the families in its `MACHINE_MEM` table.** It looks the
-   type up there to size Spark memory, so an unlisted type fails with a
-   `KeyError`. Through Hail 0.2.139 the table covers n1, n2, n2d, e2, c2, m1
-   and m2, but not C3, C3D, N4 or any C4 family. The pinned version
-   (`hail_version` in `GvsUtils.wdl`) is 0.2.134. Hail 0.2.140 removes the
-   table and asks `gcloud compute machine-types list` for the vCPUs and memory
-   instead, so it accepts any type that gcloud knows. Upgrading to get that is
-   not a small change, though: see "Why Hail is pinned at 0.2.134" above. To
-   try a newer family on the pinned version, add entries to the table before
-   hailctl starts, since memory sizing is the only thing it uses the table
-   for. For secondary workers alone there is a second route that needs no
-   table entry: `--secondary-worker-machine-types`, described in "Newer
-   families as Spot secondaries" below. Read the pinned version's `start.py`
-   before proposing a type.
-2. **Valid local SSD counts depend on the machine family and vCPU count.** n1
-   accepts one SSD at any size, but N2 and N2D raise the minimum as vCPUs
-   grow. N2D machines with 32 or 48 vCPUs reject 1 and accept 2, 4, 8, 16 or
-   24; an N2 machine with 32 vCPUs needs at least 4. So an n2d-highmem-32
-   master fails to create alongside n2d-highmem-8 workers, which accept 1:
-   `Number of local SSDs for an instance of type n2d-highmem-32 should be one
-   of [0, 2, 4, 8, 16, 24], while [1] is requested`. The master therefore has
-   its own count, `--num-master-local-ssds` (`num_master_local_ssds` on every
-   GVS workflow that takes machine types). Left unset it follows the workers'
-   count, except that 1 becomes 2, so the default n2d-highmem-32 master is
-   valid (VS-2055). That rule covers no other N2 or N2D master: an
-   n2-highmem-32 or an n2d-highmem-64 still fails with it. Look up the allowed
-   counts for both shapes in the Compute Engine local SSD documentation before
-   changing either one, and set the master's count explicitly.
-3. **Newer families fix the local SSD count in the machine type.** C3, C3D, C4
-   and C4D get local SSD only through `-lssd` shapes, with a fixed number of
-   disks: one each for `c4-highmem-8-lssd` and `c4d-highmem-8-lssd`, five for
-   `c4-highmem-32-lssd`. C3 has no highmem `-lssd` shape at all, and N4, N4D
-   and C4A support no local SSD. For the master and primary workers,
-   `run_in_hail_cluster.py` always passes `--num-worker-local-ssds` and
-   `--num-master-local-ssds`, and its "1 becomes 2" master rule is wrong for
-   these shapes. Secondary workers are handled: `--secondary-worker-machine-types`
-   requests 0 for an `-lssd` shape, and Dataproc still mounts the built-in SSD
-   and gives it to YARN (see "Newer families as Spot secondaries" below).
-   Dataproc's supported machine types page lists C3, C4, N4 and N4D, but not
-   C3D or C4D (checked November 2026). C4D nonetheless ran as Spot secondaries
-   in VS-2067.
-
-An error message describes one machine shape, not its family or its
-neighbors. In VS-2055 the n2d-highmem-32 error above was taken to mean that N2
-and N2D with 32 vCPUs both accept 2. They do not: N2 at 32 vCPUs needs 4. That
-claim went into seven WDL help strings, the script and the PR description
-before review caught it. So before writing down a Compute Engine limit, look
-it up in Google's table for every family and size the text names, not just
-the one that failed.
-
-n2d-highmem-8 workers and an n2d-highmem-32 master have been the default
-since VS-2055, replacing n1, in the script and in every WDL that runs
-`run_in_hail_cluster.py`, each of which takes its own machine types. A WDL's
-own default overrides the script's, so changing the default family means
-editing both.
-
-The memory per vCPU differs too: an n2d-highmem-8 has 64 GB against an
-n1-highmem-8's 52 GB. So a run on a new family is not a like-for-like
-comparison of Spark settings tuned on n1.
-
-### Newer families as Spot secondaries, and the per-family local SSD quota
-
-Families that hailctl does not know, such as C4 and C4D, can still run as
-secondary workers. `--secondary-worker-machine-types` in
-`run_in_hail_cluster.py` (`secondary_worker_machine_types` in
-`GvsCreateVDS.wdl`) passes them to Dataproc as ranked flexible VMs. hailctl
-sizes Spark from the primary worker type, so a secondary type needs at least
-that type's YARN memory. Three constraints apply:
-
-1. C4, C4D, N4 and N4D boot only from `hyperdisk-balanced`. Their `-lssd`
-   shapes carry a built-in 375 GB local SSD, so the requested local SSD count
-   must be 0.
-2. Dataproc gives every secondary worker the same disk configuration, so the
-   listed types must agree on it. N2D cannot be the fallback for C4D, but C4
-   can.
-3. The `-lssd` disks count against
-   `LOCAL-SSD-TOTAL-GB-PER-VM-FAMILY-per-project-region`, which defaults to
-   30,000 GB per family per region. That allows 80 VMs per family. N2D's
-   attached SSDs did not count against it in VS-2067: N2D clusters held 200.
-
-So a cluster of newer families that stops short of its maximum size is not
-necessarily stocked out. Before concluding that it is, check the creation
-errors for `QUOTA_EXCEEDED`. In VS-2067, a C4/C4D cluster peaked at 160
-secondaries, 80 of each family. 360 creates failed on the quota and only 58
-on stockout. Spot CPUs come out of `PREEMPTIBLE_CPUS`, not the per-family CPU
-quotas, so the CPU quotas are not the limit.
-
-N4 and N4D are in `HYPERDISK_ONLY_FAMILIES` only so that they get the right
-boot disk. They have no local SSD in any form, neither attached nor as an
-`-lssd` shape, so the script gives them none, and Spark's shuffle and spill
-data then lands on the Hyperdisk boot disk. VS-2067 benchmarked C4 and C4D
-rather than these cheaper families for that reason: a comparison against n2d
-would have changed the I/O path as well as the CPU. So do not propose N4 or
-N4D as a drop-in replacement for an SSD-backed type. Treat them as untested
-until a benchmark has sized the boot disk and its Hyperdisk throughput for
-shuffle.
-
-## Compare cluster configurations over repeated runs
-
-Two identical runs of the same Hail job can differ by more than the
-configuration change being measured. In VS-2055, two n1 runs of AnVIL 3K VDS
-creation took 2h46m and 3h14m, and two n2d runs took 1h47m and 2h00m. Most of
-the n1 spread was Spot preemption: the slower run lost 106 workers while all
-200 were busy, against 2 in the faster one. The rest came from straggler
-stages at the end of the job.
-
-So a single run of each configuration does not settle a comparison. When
-asked to evaluate one, ask for at least two runs per configuration and count
-the preemptions in each, as described in "A Hail export from a wide table
-finishes on the master alone". Compare the phase where the cluster is fully
-allocated with a backlog pending, as well as the total. That phase isolates
-per-core speed, while the tail mostly reflects the autoscaling policy. Treat a
-difference as real when the worst run of one configuration still beats the
-best run of the other.
-
-When costing the runs, price everything a secondary worker carries at Spot
-rates, including its local SSD. Spot local SSD is a separate SKU, "SSD backed
-Local Storage attached to Spot Preemptible VMs", at about 60% of the on-demand
-rate. Pricing it on demand overstated the SSD's share of the VS-2055 costs by
-about 80%. Rates change, so look them up in the Cloud Billing Catalog API
-rather than reusing figures from an earlier write-up.
+- a small export from a wide table that spends hours merging on the master,
+  and how to tell driver-bound from worker-bound phases and count Spot
+  preemptions;
+- why Hail is pinned at 0.2.134, and why `0.2.N` numbers do not signal
+  breaking changes;
+- machine types and local SSD counts that pass `womtool validate` and fail
+  only at cluster creation, and newer families as Spot secondaries;
+- comparing cluster configurations over repeated runs, and pricing Spot local
+  SSD;
+- a GVS module imported by a Hail script but missing from
+  `--secondary-script-path-list`, which fails on the cluster with
+  `ModuleNotFoundError` after every local check passes. Moving code into a
+  shared module is the usual way this happens.
 
 ## Interpolated multi-line text defeats both heredoc conventions
 
@@ -1265,33 +992,6 @@ copied with `gsutil cp <jar> gvs-internal-scratch/...`, without `gs://`.
 `gsutil` treated that as a local path, wrote a 408 MB file into the working
 tree, and reported success.
 
-## A Hail script's own imports must be shipped to the cluster
-
-`run_in_hail_cluster.py` submits one script to Dataproc. Any GVS module that script
-imports, such as `hail_gvs_util` or `vds_validation`, reaches the cluster only if the
-WDL also passes it with `--secondary-script-path-list`, which becomes `--py-files`.
-Leave one out and the job fails on the cluster with `ModuleNotFoundError: No module
-named '<module>'`, after the cluster has been created. Every local check passes: the
-module is in the Variants image and in `GetHailScripts`'s outputs, the unit tests
-import it from the scripts directory, and `womtool validate` sees only a command
-string.
-
-So moving code into a shared module means updating every WDL whose script now
-imports it, not just the scripts. In VS-1949 (#9381), `remove_samples_from_vds.py`
-started importing `hail_gvs_util`, but `GvsRemoveSamplesFromVDS.wdl` was not changed.
-No integration test runs that workflow, so it stayed broken for five months, until
-VS-2023 ran it (fixed in VS-2062). To check, list each Hail script's imports of GVS
-modules and compare them with the `--secondary-script-path-list` arguments in the
-WDL that runs it:
-
-    cd scripts/variantstore/scripts
-    grep -nE '^\s*(from|import) (hail_gvs_util|vds_validation|import_gvs|import_gvs_ploidy|hail_gvs_import)\b' *.py
-
-Allow for leading whitespace, as above: `hail_gvs_import.py` imports `import_gvs`
-inside a function. The list is transitive, so `GvsCreateVDS` ships `import_gvs_ploidy`
-because `import_gvs` imports it. `GvsCreateVDS` and `GvsMergeAndRescoreVDSes` ship
-their modules correctly and are the examples to copy.
-
 # Documentation Conventions
 
 ## Markdown tables must be rectangular
@@ -1324,21 +1024,6 @@ Some existing docs predate this and are still ragged. Only format files you are
 already modifying; reformatting untouched docs adds diff noise that obscures the
 actual change.
 
-## Cite a run's results by something that will still resolve
-
-Integration-test BigQuery datasets expire 14 days after creation
-(`table_ttl_seconds` in `GvsUtils.wdl`), so a doc that cites one as evidence
-goes stale within weeks. In VS-2029, `validation.md` named two VAT datasets
-that had expired before the doc was reviewed. The run's outputs last longer.
-Every task's files stay in the workspace bucket under
-`gs://<bucket>/submissions/<submission id>/` for as long as the workspace
-exists, whatever the workflow.
-
-So cite the run itself rather than a dataset it wrote to. A workspace and
-submission ID may be enough. A full `gs://` path to the output file saves the
-reader from walking Cromwell metadata, but it can run to several hundred
-characters. Ask the user which they want.
-
 ## US English spelling
 
 This codebase is US English. British forms slip in easily and are invisible in
@@ -1367,140 +1052,22 @@ Like `reflow-md`, this script is deliberately extensionless so that the Dockerfi
 `COPY *.py /app/` leaves it out of the Variants image and out of the rebuild-and-bump
 obligation. Do not rename it to `check_us_spelling.py`.
 
-## JIRA tickets follow the team template
+## JIRA: load the `gvs-jira` skill
 
-Write VS tickets to `scripts/variantstore/docs/vs_ticket_template.md`. The summary is an
-imperative action phrase, with a `[Spike]` prefix for investigations, or for a bug a
-statement of the problem. The description opens with one or two paragraphs of prose
-context, then an optional `Notes:` list for links, contacts and caveats, then `AC:` with
-concrete, testable bullets. Do not use Markdown headings. A spike says what artifact or
-decision it produces, and whether it is timeboxed. The one-line-per-paragraph rule under
-Code Review Conventions applies here too.
-
-## Editing a JIRA description through the Atlassian MCP
-
-VS tickets live on the `broadworkbench` Atlassian site; get its cloud ID from
-`getAccessibleAtlassianResources`. The MCP can only replace a description
-wholesale, and it can read and write it either as markdown or as ADF (Atlassian
-Document Format, JIRA's native JSON). To edit a description that already exists,
-use ADF. Markdown looks like the easy route but does not round-trip.
-
-**Markdown write-back corrupts smartlinks.** The MCP renders an inline issue chip
-(an ADF `inlineCard`) as `<custom data-type="smartlink" data-id="id-N">URL</custom>`.
-Sending that markdown back does not recreate the chip. JIRA stores the tag and
-displays it literally. On VS-2010 this left four broken links to be repaired by
-hand. The value echoed back by the edit matches what was sent, so it is not
-evidence that the round-trip worked.
-
-**ADF round-trips exactly, once it is small enough to send.** Every ADF node
-carries a `localId` attribute. JIRA regenerates these, and stripping them shrank
-the VS-2023 description from 90K characters to 69K, small enough to pass inline in
-one `editJiraIssue` call. `scripts/variantstore/scripts/jira-adf` does the
-mechanical parts:
-
-1. Fetch with `getJiraIssue`, `responseContentFormat: "adf"`,
-   `fields: ["description"]`. A long description exceeds the tool-result limit and
-   is saved to a `tool-results/...txt` file. That is fine, since it never needs to
-   come into context.
-2. `jira-adf extract <saved result> -o desc.json`, then
-   `jira-adf outline desc.json` to number the blocks. `--path 83` lists the
-   children of block 83, such as the items of a bullet list.
-3. Edit with guards that check the target before changing anything:
-   `jira-adf delete desc.json 24:"Then two things" 83.0:"No cluster" -o desc.json`
-   and `jira-adf replace desc.json "old" "new" -o desc.json`. A guard matches
-   visible text only. A bare number such as `9419` would otherwise match inside a
-   `localId`. For anything the subcommands do not cover, edit the JSON in Python,
-   asserting on each node's text before you change it.
-4. `jira-adf strip desc.json -o desc.min.json`. If the result is still too large
-   to Read in one go, `jira-adf split desc.min.json -o desc.part` writes parts
-   that concatenate back to it exactly. Read each part and pass the whole document
-   as `fields: {"description": ...}` with `contentFormat: "adf"`.
-5. Set `responseContentFormat: "markdown"` on the edit and check the returned text.
-   Removed passages should be gone, and untouched landmarks should still be there:
-   smartlinks, tables, the acceptance criteria.
-
-Writing new text from scratch, such as a fresh comment, is fine as markdown. Leave
-out any smartlink tags and use bare URLs or plain issue keys, which JIRA links by
-itself. JIRA also hard-breaks newlines inside a paragraph, so write one line per
-paragraph, as described under "One line per paragraph" below.
-
-Do not go looking for JIRA API credentials in environment variables or `~/.netrc`
-to get around the MCP. Auto mode denies it as credential exploration, and the
-procedure above makes it unnecessary.
-
-Like `reflow-md`, `jira-adf` is deliberately extensionless so that the
-Dockerfile's `COPY *.py /app/` leaves it out of the Variants image. Do not rename
-it to `jira_adf.py`.
+Load the `gvs-jira` skill before writing a VS ticket or editing a JIRA
+description or comment. It holds the team's ticket template, and the
+procedure for editing a description through the Atlassian MCP without
+corrupting it: markdown write-back breaks smartlinks, and ADF round-trips
+with the `jira-adf` helper. Do not go looking for JIRA API credentials in
+environment variables or `~/.netrc` to get around the MCP.
 
 # Code Review Conventions
 
-## Do the review inline — do not use the `code-review` skill
-
-When asked to review a branch, PR, or diff, read the diff and write the review
-directly in the conversation, following the conventions in this section. Do not
-invoke the `code-review` skill, and do not otherwise fork the review into a
-subagent.
-
-The skill is packaged to run forked, and what comes back does not follow the
-conventions below: it leads with findings instead of an `## Action items`
-section, and it does not produce the durable write-up under
-`~/claude-artifacts/<project>/`. Restructuring its output afterwards costs more
-than doing the review inline from the start.
-
-A forked reviewer also cannot see the context already gathered in the
-conversation — the established base ref, the diff, the surrounding files — so it
-re-derives them, and its supporting claims still have to be checked against the
-repo before they can be reported. A forked reviewer's findings can be sound
-individually yet rest on a partial survey of the repo — correctly citing one
-call site that does X while missing another that does the opposite and changes
-the conclusion.
-
-Whoever writes the review — inline or otherwise — verify each finding's
-supporting claims against the repo, and reproduce a finding directly where that
-is cheap, before reporting it.
-
-## Lead with action items
-
-A code review write-up opens with an `## Action items` section, before the scope
-summary and before the findings themselves. It lists what should actually be
-done, each entry pointing at the numbered finding that justifies it.
-
-Order that list by what the PR's author can act on directly, not by strict
-execution order. Their own work comes first, with the discretionary line closing
-that group. Anything the branch merely runs into — pre-existing debt, a problem
-in files the PR does not touch, something needing a team decision or
-coordination with another branch — goes in a separate group afterward, under a
-heading that says so, introduced by a sentence establishing provenance: that it
-was not introduced by this branch and has not come up before, so it is something
-for the team to discuss. Frame that as a shared next step, not as a limit on the
-author's authority — "so we should discuss these as a team" rather than "this is
-not the author's to decide".
-
-Write those cross-cutting entries to be comprehensible cold. The author has not
-been part of the conversation that produced them, so lead with the symptom and
-arrive at the proposed remedy; an entry that opens with the remedy reads as an
-unexplained directive. "The validation only runs on the non-Parquet ingest path,
-which is not what production uses" works where "relocate the non-Parquet
-coverage" does not.
-
-When one action genuinely gates another, say so inline in the entries affected
-rather than reordering the list to express it — ordering for the reader and
-recording a dependency are separate jobs, and the dependency note costs a
-clause.
-
-Every finding must be accounted for in that list, including the ones needing no
-work — group those into a short "discretionary" line rather than dropping them,
-so nothing looks accidentally omitted.
-
-The rationale, evidence, and reproduction detail stay in the numbered findings
-below. Do not put a duplicate ordered list at the end of the document.
-
-Both lists are numbered, so keep the two vocabularies distinct: the entries in
-`## Action items` are "action N" and the write-ups below are "finding N". Never
-call either one "item N" — a reference like "(item 4)" inside action item 1 is
-ambiguous between the two sequences, and the reader has no way to tell which is
-meant. Label the write-ups with a `## Findings` heading so the second sequence is
-visibly its own list.
+When asked to review a branch, PR or diff, load the `gvs-code-review` skill
+first and write the review inline, following it. Do not invoke the built-in
+`code-review` skill, and do not fork the review into a subagent. The skill
+covers the write-up's structure (action items first), what is not a finding,
+and how a re-review starts from the earlier rounds.
 
 ## One line per paragraph — do not hard-wrap
 
@@ -1539,68 +1106,6 @@ dependency-free Python 3 script; do not rename it to `reflow_md.py`.
 
 JIRA hard-breaks intra-paragraph newlines the same way, so the same rule applies
 to anything destined for a JIRA description or comment.
-
-## Development scaffolding is not a review finding
-
-Do not report temporary "point this at my feature branch so I can test it"
-changes as code review findings. The most common example is adding a feature
-branch name to the `branches:` filters in `.dockstore.yml` — Dockstore will not
-expose a workflow for a branch that is not registered, so this edit is a
-prerequisite for testing any WDL change on a branch, not an oversight.
-Developers are reliable about removing these before merge, and a leftover
-registration is harmless: it makes a stale branch visible in Dockstore and
-nothing more.
-
-This exclusion covers branch- and tag-registration scaffolding only. It does
-**not** extend to a reference that will actually break or mislead at runtime
-once merged, which remains a legitimate (and usually serious) finding:
-
-- a Docker image tag — `variants_docker`, `gatk_docker`, etc. in `GvsUtils.wdl`'s
-  `GetToolVersions` — left pointing at a personal, unpublished, or stale image
-  (see the Variants Docker Image section above: a new or edited script under
-  `scripts/variantstore/scripts/` does not reach a running workflow until the
-  image is rebuilt and the tag is updated);
-- a hardcoded project, dataset, or GCS path pointing at a developer's scratch
-  resources in a code path that production runs;
-- a `git_branch_or_tag` default left set to the feature branch.
-
-The distinction is whether the leftover changes what a merged workflow does. If
-it only affects what is visible or runnable on the developer's own branch, leave
-it alone.
-
-## Re-reviewing a branch starts with the previous rounds
-
-A second or third review of the same branch is mostly triage, not fresh
-reading. Before looking at the diff, read the earlier write-ups in
-`~/claude-artifacts/<project>/` and classify every action item they raised as
-resolved, partially resolved, or open — checking each against the current tree
-rather than against what the PR body or the commit messages claim.
-
-Most of a later round's value is in that classification. Fixes between rounds
-are often partial: one of two related comments corrected, one recovery path
-closed but not the other, a doc updated in one place but not where operators
-actually read it. "Partially resolved" is frequently the accurate verdict.
-Starting from the diff alone re-derives the open items as if they were new and
-silently drops the half-done ones.
-
-So say which earlier action each finding descends from, and add a
-`## Resolved since round N` section crediting what landed. The author needs to
-see their fixes were noticed, and the next round needs the running tally.
-
-Re-check the findings an earlier round left standing, too: one may have become
-moot rather than fixed — for example, a cost concern about code that turns out
-to be gated off by a default nobody sets. Record a moot finding as moot, or the
-next round raises it again.
-
-Check that CI has run on the commits since the last round. GitHub runs no
-`pull_request` workflow on a PR that conflicts with its base, and it shows no
-failure for the skipped runs. The PR keeps the green checks of the last commit
-that ran, and the only sign is that later commits have no runs. In VS-2058,
-VS-2055 landed on `ah_var_store` mid-review, and nine commits, including the
-Java changes that fixed round 1's findings, went untested in CI. So compare
-`gh pr view <n> --json mergeable` and the head SHA of the latest
-`gh run list --branch <branch>` run against the branch head before trusting
-the checks.
 
 # Session Retrospectives
 
@@ -1646,12 +1151,13 @@ is a fact plus what to do about it, not a diary entry.
 
 ## Where each kind of lesson goes
 
-| Kind of lesson                                                   | Home                          |
-|------------------------------------------------------------------|-------------------------------|
-| Convention any agent working in this repo should follow          | this file                     |
-| Fact about the user, their preferences, or ongoing project state | the agent's memory directory  |
-| Repeatable multi-step procedure worth replaying verbatim         | a skill                       |
-| Detail relevant only to one open ticket                          | the JIRA ticket, not the repo |
+| Kind of lesson                                                             | Home                                                |
+|----------------------------------------------------------------------------|-----------------------------------------------------|
+| Convention any agent working in this repo should follow, whatever the task | this file                                           |
+| Convention that matters only during one kind of task                       | that task's skill (see "Keep this file lean" below) |
+| Fact about the user, their preferences, or ongoing project state           | the agent's memory directory                        |
+| Repeatable multi-step procedure worth replaying verbatim                   | a skill                                             |
+| Detail relevant only to one open ticket                                    | the JIRA ticket, not the repo                       |
 
 Propose the actual edit — a diff, or the exact text and the file it lands in —
 rather than describing it in the abstract. The user is approving specific
@@ -1659,6 +1165,72 @@ wording in a specific place, and a description is not reviewable.
 
 Remember that anything written to this repo is public: the redaction rules in
 the Data Handling section apply to retrospectives exactly as they do to code.
+
+## Keep this file lean by moving task-specific material into skills
+
+Every session loads this whole file, and retrospectives only ever add to it. A
+section that matters only during one kind of task, such as reviewing a branch,
+rebuilding an image, sizing a Dataproc cluster or editing a JIRA description,
+costs context in every session that is doing something else. A skill costs
+almost nothing until its description matches the task at hand, and then it
+loads in full.
+
+Route each lesson when proposing it. Name its home, which is this file, an
+existing skill, or a new skill, and say why. The deciding question is what
+would trigger it: a lesson that matters only during one kind of task belongs
+in that task's skill. If that skill exists, add the lesson there. If not,
+propose a new skill only when at least three lessons share the trigger; until
+then, keep the lesson here. The user confirms the home along with the wording.
+
+Sweep the whole file for clusters only when it passes 1,500 lines, or when the
+user asks. Clusters of related lessons only show up in aggregate, because each
+lesson alone looks like it belongs here. Propose before moving anything: name
+each candidate skill, the sections it would absorb, and their size in lines.
+
+What stays here:
+
+- Facts any task can trip over without knowing it is relevant: the overview,
+  key concepts, core tables, location encoding and the redaction rules.
+- Rules whose trigger is easy to miss. A skill loads only when its description
+  matches what the agent thinks it is doing. An agent editing a WDL command
+  block does not know it is about to hit a heredoc trap, so it never asks for
+  the skill that would warn it.
+- For each moved section, a one-line pointer naming the trap and the skill. The
+  pointer is what makes the skill load at the right moment.
+
+Skills follow the open Agent Skills format, so one copy serves both Claude and
+GPT-based agents. Each one is `.agents/skills/<name>/SKILL.md`, with only
+`name` and `description` in its frontmatter, and the description says when to
+use the skill, starting "Use when". Codex reads `.agents/skills` directly.
+Claude Code reads `.claude/skills`, which is a committed symlink to
+`../.agents/skills`, much as `CLAUDE.md` links to this file. Neither needs an
+install step: a teammate gets new skills with `git pull`, and they appear in
+the next session. `.gitignore` ignores the rest of `.claude` through
+`.claude/*` and re-includes the symlink with `!.claude/skills`, with no
+trailing slash, because git sees a symlink as a file. Keep each skill as
+reviewable as this file, under the same redaction and spelling rules.
+
+After creating or renaming a skill, check that a fresh session can find it and
+picks it for the right task. Headless runs are cheap, one per task, plus a
+task that should pick none:
+
+    claude -p "Without using any tools: if you were about to do the task below
+    in this repo, which available skill would you load first, if any? Reply
+    with only the skill name, or NONE. Task: <a realistic task>"
+
+The current session cannot run this check itself, because its skill list was
+fixed when it started. Codex reads the same directory, and listing its skills
+in a Codex session confirms that side.
+
+The skills split out so far:
+
+| Skill                  | Load it when                                                             |
+|------------------------|--------------------------------------------------------------------------|
+| `gvs-code-review`      | reviewing or re-reviewing a branch, PR or diff                           |
+| `gvs-docker-images`    | building, verifying or bumping an image, or merging a tag conflict       |
+| `gvs-hail-dataproc`    | changing a Hail script, cluster shape or Hail version, or comparing runs |
+| `gvs-integration-runs` | rerunning a quickstart, comparing VATs or run outputs, or citing a run   |
+| `gvs-jira`             | writing a VS ticket or editing a JIRA description                        |
 
 # Verification Practices
 
@@ -1763,104 +1335,41 @@ print almost nothing, which looks like a clean pass. In VS-2055 a `womtool
 validate` loop over seven WDLs printed the joined path once and no verdicts.
 Check that the output names every file before reading it as a pass.
 
-## Prove a rebuilt image carries the code, do not infer it
+## Verifying a rebuilt image: load the `gvs-docker-images` skill
 
-The Variants-image rebuild rule above has a verification step that costs one
-command, and whoever is reviewing or authoring should run it rather than
-reasoning about dates. Pull the tag named in `GetToolVersions`, extract the
-script, and diff it against the branch:
+Load the `gvs-docker-images` skill after running `build_docker.sh`, when
+bumping or reviewing a `variants_docker` or `gatk_docker` tag, and when a merge
+conflicts on one. It covers:
 
-    CID=$(docker create --platform linux/amd64 <variants_docker_tag>)
-    docker cp "${CID}":/app/<script>.py ./img.py && docker rm "${CID}"
-    git show "<rev>":scripts/variantstore/scripts/<script>.py > ./pr.py
-    diff img.py pr.py
+- proving that a rebuilt image carries the branch's code by diffing scripts
+  out of it, rather than inferring it from dates or the CI check;
+- a merge in which both sides bumped `variants_docker`, which needs a new
+  image built on the merged tree, because picking either tag ships a stale
+  script, and whose conflict must be resolved by editing the markers, because
+  `git checkout --ours` silently discards the other side's whole file;
+- the Docker refresh check, which always exits 0 and has to be read, and
+  running it on an uncommitted tag bump;
+- checking a GATK lite/heavy image pair's shape without pulling it.
 
-This catches what nothing else does: a tag bumped but built from a different
-tree, or built before the last edit to the script. The "Detect missing Docker
-image tag updates" CI check proves only that the tag string changed when a
-baked-in file changed — not that the image behind the new tag holds that file's
-current contents. Comparing the image's build date against the script's last
-commit date is circumstantial in the same way.
+## Read what a merge adds to this file before resolving it
 
-It matters most when a WDL starts passing a new argument to a baked-in script.
-A stale image fails with argparse's `error: unrecognized arguments`, which
-surfaces only at runtime inside a Cromwell task, long after review.
+A merge can itself bring changes to this file and to the skills, so before
+resolving any conflict, read what it adds:
+`git diff HEAD...MERGE_HEAD -- AGENTS.md .agents/skills`. That is the version
+of these instructions the merged branch will follow, and your loaded copy
+predates it. In VS-1826 the guidance on merges where both sides bumped
+`variants_docker` arrived in the very merge whose `variants_docker` conflict
+it covers. The conflict was resolved by picking a side and committed before
+the guidance was read, so the merge had to be rebuilt and amended afterward.
 
-A merge in which both sides bumped `variants_docker` needs a new image. Each
-side's image was built from its own tree, so neither holds the other side's
-scripts, and resolving the conflict by picking either tag ships a stale
-script. In VS-2058 the branch's image lacked VS-2055's
-`run_in_hail_cluster.py`, which would have broken Hail cluster creation at
-its new n2d defaults. The `ah_var_store` image had no `process_vrs_alleles.py`
-at all. The refresh check above passes with either tag, because the tag string
-changed. So run `build_docker.sh` on the merged tree, before committing the
-merge, and put the new tag in the merge commit. Then diff every baked-in
-script against the merge, not just the ones your branch touched. The loop
-covers what the Dockerfile copies into `/app/`, the top-level `*.py` and
-`*.sql` files. The VAT schema JSON it copies into `/data/` is not covered:
-
-    docker cp "${CID}":/app/. ./img/
-    for f in $(git ls-files 'scripts/variantstore/scripts/*.py' 'scripts/variantstore/scripts/*.sql' | grep -v /test/ | awk -F/ 'NF==4'); do
-      git show ":${f}" | cmp -s - "./img/$(basename "${f}")" || echo "stale: ${f}"
-    done
-
-## Run the Docker refresh check locally, and read its output, not its exit status
-
-The "Detect missing Docker image tag updates" CI check is a wrapper around
-`scripts/ci/check_docker_refresh.sh`. Running it locally saves a push-and-wait
-cycle:
-
-    bash scripts/ci/check_docker_refresh.sh origin/ah_var_store HEAD
-
-Two things about it are easy to misread.
-
-It always exits 0. The verdict is the summary line it prints, and in CI the
-`status` it writes to `GITHUB_OUTPUT`. "Possible missing Docker tag updates
-detected" is a failure; "required Docker tag updates are present" and "no
-image-affecting changes" are passes. A script that tests `$?` passes every
-time.
-
-It diffs two commits (`base...head`), so it cannot see the working tree. A tag
-bump that is edited but not yet committed reports as missing. To check one
-before committing, run it against a commit object that no branch points to,
-built from a scratch index so the real index is untouched:
-
-    IDX=$(mktemp)
-    cp "$(git rev-parse --git-path index)" "${IDX}"
-    GIT_INDEX_FILE="${IDX}" git add scripts/variantstore/wdl/GvsUtils.wdl
-    C=$(git commit-tree "$(GIT_INDEX_FILE="${IDX}" git write-tree)" -p HEAD -m tmp)
-    bash scripts/ci/check_docker_refresh.sh origin/ah_var_store "${C}"
-
-Nothing references the commit, so git eventually garbage-collects it.
-
-## Check a rebuilt GATK image pair's shape without pulling it
-
-`building_gatk_docker_on_a_vm.md` gives the layer counts and compressed sizes
-of a correct lite/heavy pair. Its first "Gotcha" describes the failure these
-numbers catch: the lite image lost or overwritten because both builds share a
-tag. The registry reports these figures in seconds, with no need to pull about
-3.8 GB:
-
-    docker manifest inspect -v us-central1-docker.pkg.dev/broad-dsde-methods/gvs/gatk:<tag> |
-      python3 -c 'import json,sys; d=json.load(sys.stdin); d=d if isinstance(d,list) else [d]
-    for e in d:
-        m=e.get("OCIManifest") or e.get("SchemaV2Manifest")
-        if m and e["Descriptor"].get("platform",{}).get("architecture")!="unknown":
-            print(len(m["layers"]),"layers",round(sum(l["size"] for l in m["layers"])/1e9,2),"GB")'
-
-The `unknown` filter skips the BuildKit attestation entry that images built
-under the containerd store carry. Compare the result with the tags currently
-in `GetToolVersions` as well as with the doc. In VS-2057 both pairs came out at
-12 layers / 1.29 GB for lite and 13 layers / 2.49 GB for heavy. A matching
-shape shows the right image was pushed under each tag. It does not show that
-the image holds the branch's code.
-
-To show that, run the workflow that exercises the change with `gatk_override`
-unset, so the task takes the image from `GetToolVersions`. Confirm in the
-run's metadata that `gatk_override` was unset and that `GetToolVersions`
-returned the new tag. If an earlier run tested the same code from a
-`gatk_override` jar, compare the two runs' outputs row for row, not just their
-counts. In VS-2058 an ingest on the new image (`6c0a3090`, at `82154170e`)
-produced exactly the VRS IDs of the jar run (`064fd7d1`): no ID in either
-`vrs_allele` table was missing from the other, and no `vet` row, joined on
-sample name, location, ref and alt, had different `vrs_allele_ids`.
+When one side has moved sections of this file into skills and the other has
+not, the other side's copies of those sections can turn up inside a conflict
+hunk next to text it genuinely added, as though they were new. Before dropping
+such a copy, check whether that side edited the section since the split:
+`git diff $(git merge-base HEAD MERGE_HEAD) MERGE_HEAD -- AGENTS.md`. If it did
+not, drop the copy and leave the skill as the only one. If it did, carry the
+edit into the skill. Then confirm that every line the other side added is
+still present, either in this file or in a skill. In VS-1826, a hunk from
+`ah_var_store` carried its new section on the VAT's AC and AN alongside two
+sections that VS-1826 had moved into `gvs-integration-runs`, neither edited
+since the split.
