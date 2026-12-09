@@ -1012,6 +1012,39 @@ cross join of large BYTES values followed by a `GROUP BY` took minutes at
 535,000 samples, where one row holding an array of structs, read in a
 correlated subquery, took seconds.
 
+## Passing a large array to a BigQuery script: three limits
+
+A caller that hands a cohort of several hundred thousand IDs to a query meets
+three limits, and each rules out one way of passing it (VS-2054):
+
+1. **A script variable holds at most 1,048,576 bytes, and a procedure argument
+   is a script variable.** A procedure taking `sample_names ARRAY<STRING>`
+   passed with 10,000 seven-character names and failed with 20,000: `Script
+   variable sample_names exceeded the size limit of 1048576 bytes`. A subquery
+   or a variable as the `CALL` argument fails the same way, with `Script
+   expression exceeded evaluation limit`. So a procedure cannot take a large
+   cohort as an array. It can take the text of a query that returns the cohort
+   and run it with `EXECUTE IMMEDIATE`.
+2. **Query parameters are not subject to that limit, but the request is.** An
+   `ARRAY<INT64>` parameter of 267,831 IDs worked. One of 535,662 made a request
+   of about 11.8 MB, and the connection was dropped while it was being sent,
+   with a broken pipe and no error message. That is consistent with BigQuery's
+   10 MB request limit, which was not confirmed. Each array element costs
+   about 20 bytes of JSON.
+3. **One STRING parameter holding the IDs joined with commas is the form that
+   scales.** 600,000 seven-digit IDs made a 4.8 MB request, and
+   `UNNEST(SPLIT(@ids_csv))` in the query turns it back into rows. An empty
+   string or a value that is not an integer then fails at the cast, with `Bad
+   int64 value`.
+
+A named query parameter prunes a clustered table as a script variable does,
+both directly (`WHERE vid IN UNNEST(@vids)`) and inside `EXECUTE IMMEDIATE ...
+USING`. On synthetic tables, 50 neighboring vids billed 1.04 GB where 50
+scattered over four contigs billed 5.48 GB. So a client can send one
+parameterized script and needs no wrapper procedure:
+`scripts/variantstore/docs/aou/COHORT_AN.md` has the worked example. A `CALL`
+through the REST API returns the rows of the procedure's last `SELECT`.
+
 ## A `bq load` wildcard over Spark output also reads `_temporary/`
 
 A `*` in a BigQuery source URI matches across `/`, so `gs://.../out.parquet/*.parquet`
