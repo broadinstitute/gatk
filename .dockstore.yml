@@ -237,6 +237,7 @@ workflows:
        branches:
          - master
          - ah_var_store
+         - ng_vs_2064_vrs_id_tool
        tags:
          - /.*/
    - name: GvsPrepareRangesCallset
@@ -361,6 +362,7 @@ workflows:
          branches:
              - master
              - ah_var_store
+             - ng_vs_2064_vrs_id_tool
          tags:
              - /.*/
    - name: GvsIngestTieout

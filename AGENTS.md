@@ -484,7 +484,7 @@ Three approaches fail or mislead before one works.
    beside the `vet_NNN` tables, such as `vet_001_weight_10k`, and BigQuery
    rejects a wildcard that covers both: "Wildcard table over non partitioning
    tables and field based partitioning tables is not yet supported".
-2. **A `UNION ALL` of every table runs out of memory.** On Foxtrot's 134
+2. **A `UNION ALL` of every table runs out of memory.** On Foxtrot's 136
    tables it failed with "Resources exceeded ... table/storage metadata: 99%",
    before reading any data, from holding every table's partition metadata at
    once.
@@ -495,8 +495,8 @@ Three approaches fail or mislead before one works.
 
 The console's dry run cannot see inside `EXECUTE IMMEDIATE`, so it does not
 estimate such a script. Scaling a one-table dry run is no better. In VS-1945, a
-chr20 dry run on `vet_001` was 22 GB, which predicted about 3 TB over 134
-tables. The real scan billed 8.03 TiB, about 66 GB per table. Nor does cost
+chr20 dry run on `vet_001` was 22 GB, which predicted about 3 TB over 136
+tables. The real scan billed 8.03 TiB, about 65 GB per table. Nor does cost
 track the location range. chr21, 63% of chr20's length, billed 84% as much
 (6.74 TiB), so the location clustering prunes these tables much less finely
 than the range would suggest. So budget a full-chromosome scan of Foxtrot
@@ -511,6 +511,21 @@ FROM `region-us`.INFORMATION_SCHEMA.JOBS_BY_USER
 WHERE creation_time > TIMESTAMP '<date>' AND parent_job_id IS NOT NULL
 GROUP BY parent_job_id;
 ```
+
+`--maximum_bytes_billed` on a multi-statement script caps the whole script, not
+each statement. Each child job gets whatever budget the earlier ones left, so a
+script that reaches the cap fails partway and still bills for every statement
+before it. In VS-2064, a 14-statement chr20 script over the `foxtrot` dataset,
+capped at 3 TiB, stopped after 10 statements, at a cost of about $18. Set the
+cap from an estimate for the whole script, or run the statements as separate
+queries with a cap each.
+
+To count distinct split alleles, read `filter_set_info` instead of scanning
+`vet`. It holds about one row per distinct `(location, ref, alt)` per filter
+set, 1,752,390,668 for the `foxtrot` filter set in the `foxtrot` dataset, at a
+small fraction of the cost of a `vet` scan. It is a close stand-in rather than
+an exact count, since it may write a multi-allelic site's alleles differently
+from `vet`.
 
 Sampling `vet` tables to save cost is unsound whenever the answer depends on
 every sample at a site, such as the longest deletion that sets `alleles[0]`. A
