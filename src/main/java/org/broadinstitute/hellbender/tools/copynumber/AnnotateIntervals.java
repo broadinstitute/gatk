@@ -325,8 +325,8 @@ public final class AnnotateIntervals extends GATKTool {
                 final double score = Double.isNaN(scoreOrNaN) ? 1. : scoreOrNaN;    // missing or NaN score -> score = 1
                 lengthWeightedSum += score *
                         CoordMath.getOverlap(
-                                feature.getStart(), feature.getEnd() - 1,       // zero-based
-                                interval.getStart(), interval.getEnd());        // one-based
+                                feature.getStart(), feature.getEnd(),           // one-based, closed (BEDCodec converts the start)
+                                interval.getStart(), interval.getEnd());        // one-based, closed
             }
             return lengthWeightedSum / interval.getLengthOnReference();
         }
