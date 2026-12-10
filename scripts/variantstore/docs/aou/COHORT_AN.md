@@ -147,7 +147,7 @@ SELECT * FROM results;
 
 ## What has been measured
 
-The query in the first section has been run only against synthetic tables: 535,662 participants, and AN and participant mapping tables of 240,000 sites each. It has not been run against a real callset.
+The query in the first section has been run mostly against synthetic tables: 535,662 participants, and AN and participant mapping tables of 240,000 sites each. Against a real callset it has been run once, for one chr21 VID and a cohort of four participants. That run used an AN table covering chr21 and chrX and a genome-wide participant mapping table, returned a consistent `cohort_size`, `ac` and `an`, and billed 805 MB.
 
 - **Results.** For 50 VIDs and cohorts of 3, 10,000, 267,831 and 535,662 participants, every `ac` matched a value computed independently, and `cohort_size` was right, including for a list of 600,000 IDs of which 535,662 were in the callset.
 - **Time.** About 4 seconds for a cohort of 10,000 and about 16 seconds for the whole callset, including sending the request.
