@@ -15,11 +15,19 @@ one line and lets the renderer decide where to wrap.
 
 Preserved verbatim:
   * fenced code blocks (``` ... ```), including indentation
+  * indented code blocks (a block indented four or more columns past its
+    container -- the margin, or the content column of the list item it sits in)
   * table rows (lines beginning with |)
   * headings (lines beginning with #)
   * blank lines, so block structure is unchanged
 
-List items keep their marker and indent; continuation lines are folded in.
+List items keep their marker and indent; continuation lines are folded in. A
+paragraph that continues a list item after a blank line keeps its indent, which
+is what keeps it inside the item -- folded to the margin it would end the list.
+
+The token-stream check below cannot catch a lost indent, since indentation is
+whitespace, so the two preservation rules above are covered by unit tests in
+test/test_reflow_md.py instead.
 
 Safety: the whitespace-normalized token stream is compared before and after, and
 nothing is written if it differs. Running twice is a no-op.
@@ -34,9 +42,16 @@ import sys
 LIST_RE = re.compile(r"^\s*([-*+]|\d+\.)\s")
 
 
+def _indent(line):
+    return len(line) - len(line.lstrip())
+
+
 def transform(text):
     out, buf = [], []
     in_fence = False
+    # Content column of the most recent list item, or None outside a list. A block indented to
+    # at least this column belongs to that item, so code-block indentation is measured from it.
+    list_content_col = None
 
     def flush():
         if not buf:
@@ -63,9 +78,20 @@ def transform(text):
             out.append(raw)
         elif LIST_RE.match(raw):
             flush()
+            list_content_col = len(LIST_RE.match(raw).group(0))
             buf.append(raw.rstrip())
-        else:
+        elif buf:
             buf.append(s)
+        else:
+            # This line opens a block, so its indent is structural rather than wrapping.
+            indent = _indent(raw)
+            if indent == 0:
+                list_content_col = None
+            container = list_content_col if list_content_col is not None and indent >= list_content_col else 0
+            if indent >= container + 4:
+                out.append(raw)
+            else:
+                buf.append(raw.rstrip())
 
     flush()
     if in_fence:
