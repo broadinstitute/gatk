@@ -1697,6 +1697,75 @@ every sample. To test such an aggregation, compare it against a model that
 enumerates samples, not against another Hail aggregation over the same
 MatrixTable.
 
+## A row filter after `to_dense_mt` does not limit what Hail reads
+
+`hl.vds.to_dense_mt(vds)` followed by `mt.filter_rows(...)` on a locus
+condition densifies the whole VDS and then discards rows. The filter does
+not prune partitions. To restrict the work, restrict the VDS first:
+
+    chrx = hl.vds.filter_intervals(
+        vds, [hl.parse_locus_interval('chrX', reference_genome='GRCh38')])
+    mt = hl.vds.to_dense_mt(chrx)
+
+In VS-2054 the sample-table pass of `hail_create_nocall_sets.py` needed only
+chrX outside the pseudoautosomal regions, and filtered to it after
+densifying. Every test run had passed `contigs`, which restricts the VDS
+before the script's `main` sees it, so the pass was cheap and the defect
+invisible. The first genome-wide Foxtrot run left `contigs` unset and spent
+12 hours densifying all 119,189 partitions before starting chr1. The sign
+was a stage whose task total equaled the VDS's partition count while the
+output path held nothing but `run_parameters.json`. After the fix, a chr21
+and chrX run on AnVIL 3K rebuilt every table identical to the earlier run's.
+
+So when a script has an optional restriction such as `contigs`, check each
+pass for what it reads when the restriction is unset. A test run with the
+restriction set says nothing about that path.
+
+Two things make such a stall easier to see. Python block-buffers `print`
+when stdout is not a terminal, so a Dataproc job's progress lines can sit
+unwritten for hours: use `print(..., flush=True)`. And the output bucket is a
+better progress indicator than the log. For the no-call sets job,
+`samples.tsv` appears first, then one
+`nocall_sets_by_contig/<contig>.ht/_SUCCESS` per contig.
+
+## A cluster stuck in `CREATING` with every VM running
+
+A Dataproc create can hang with the master and both primary workers
+running, when a worker's HDFS datanode starts before the master VM exists.
+The datanode cannot resolve the master's hostname, and it never recovers
+once the master is up. The Dataproc agent then waits for a datanode that
+will not register. In VS-2054 a worker was created at 13:17:05 UTC and the
+master at 13:20:29; the worker's datanode started at 13:20:17. The cluster
+was still in `CREATING` 20 minutes later, with nothing new in the task's
+stderr after the `hailctl dataproc start` line. `run_in_hail_cluster.py`
+moves to its next create attempt only when hailctl returns, so the zone
+list does not help here. This is not a stockout or a quota failure, and the
+relaunch created its cluster normally.
+
+To tell it from a slow create, check three things, in the Terra project
+named by `--project` in the hailctl line:
+
+    gcloud dataproc clusters list --project <project> --region <region>
+    gcloud compute instances list --project <project> --filter='name~^<cluster>'
+    gcloud logging read 'resource.labels.cluster_name="<cluster>"
+      AND severity>=WARNING' --project <project> --freshness=1h --limit 20
+
+A create normally finishes in about five minutes. The signature of this
+failure is `Only 1 out of 2 minimum required datanodes running` from
+`google.dataproc.agent`, once a second, and `Problem connecting to server:
+<cluster>-m:8051` from one worker's `hadoop-hdfs-datanode` log every five
+seconds. Compare the VMs' creation times to confirm the order.
+
+The remedy is to abort the submission, delete the cluster and relaunch. An
+aborted task cannot delete its own cluster, so delete it by hand:
+
+    gcloud dataproc clusters delete <cluster> --project <project> --region <region>
+
+Terra can show the submission as `Aborting`, and the task as running, for
+several minutes after the VMs are gone. The Batch job's own state is the
+one to trust. In that run it went from `CANCELLATION_IN_PROGRESS` to
+`CANCELLED` in under three minutes, while Terra took longer to catch up.
+
 # Documentation Conventions
 
 ## Markdown tables must be rectangular

@@ -59,6 +59,11 @@ CONTIG_INDEX = {**{f'chr{i}': i for i in range(1, 23)}, 'chrX': 23, 'chrY': 24}
 LOCATION_MULTIPLIER = 1_000_000_000_000
 
 
+def log(message):
+    """Print a progress line with a timestamp in the format of Hail's own log lines, flushed so it appears at once."""
+    print(f'{datetime.now().strftime("%Y-%m-%d %H:%M:%S.%f")[:-3]} {message}', flush=True)
+
+
 def filtered_dense_mt(vds):
     """The dense MatrixTable the VAT computes AC, AN and AF from."""
     for transform in (hail_create_vat_inputs.remove_too_many_alt_allele_sites,
@@ -234,7 +239,7 @@ def resumable_sample_table(mt, output_path):
     if [s['sample_name'] for s in samples] != mt.key_cols_by().cols().s.collect():
         raise ValueError(f'{path} does not list the samples of this VDS in its column order, so the outputs there '
                          'cannot be resumed.')
-    print(f'Reusing {path}', flush=True)
+    log(f'Reusing {path}')
     return samples
 
 
@@ -285,11 +290,13 @@ def main(vds, output_path, contigs=None, num_test_cohorts=0, seed=0, vds_path=No
         path = contig_table_path(output_path, contig)
         # Hail writes _SUCCESS last, so a table without one is from a launch that died while writing it.
         if hl.hadoop_exists(f'{path}/_SUCCESS'):
-            print(f'{contig}: reusing {path}', flush=True)
+            log(f'{contig}: reusing {path}')
             continue
-        print(f'{contig}: writing {path}', flush=True)
+        log(f'{contig}: writing {path}')
+        started = datetime.now()
         one_contig = hl.vds.filter_intervals(vds, [hl.parse_locus_interval(contig, reference_genome='GRCh38')])
         nocall_sets(filtered_dense_mt(one_contig), n_samples, cohorts, chrx_default_ploidy).write(path, overwrite=True)
+        log(f'{contig}: written in {str(datetime.now() - started).split(".")[0]}')
 
     ht = read_nocall_sets(output_path, contigs)
     n_shifted_keys = write_shifted_keys(ht, output_path)
