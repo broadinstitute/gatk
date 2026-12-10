@@ -28,6 +28,16 @@ It matters most when a WDL starts passing a new argument to a baked-in script.
 A stale image fails with argparse's `error: unrecognized arguments`, which
 surfaces only at runtime inside a Cromwell task, long after review.
 
+To check what a script can import or call inside the image, run it under
+bash, as Cromwell does:
+`docker run --rm --platform linux/amd64 --entrypoint bash <tag> -c '...'`.
+The image's Python packages live in `/localvenv`, which is activated by
+`/root/.bashrc` through `BASH_ENV`. `sh -c`, the image's default command,
+never reads it, so `python3` there is the system interpreter and fails with
+`ModuleNotFoundError: No module named 'google'`. That looks like a broken
+image, but it is not: in VS-2022, both the new tag and the previous one failed
+that way under `sh` and imported `google.cloud.bigquery` under bash.
+
 A merge in which both sides bumped `variants_docker` needs a new image. Each
 side's image was built from its own tree, so neither holds the other side's
 scripts, and resolving the conflict by picking either tag ships a stale

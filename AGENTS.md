@@ -730,7 +730,26 @@ Note that a small cohort hides an explicitly set width — on three samples ever
 width of 3 or more yields the same three shards — so to demonstrate that an
 explicit value is honoured rather than ignored, set it *below* the sample
 count.
+
+## Put non-trivial Python in a script, not a command block
+
+Python inlined into a WDL `command` block cannot be unit-tested. CI never runs
+it, and `check-wdl-heredocs` only compiles it. So the first time its logic runs
+is in the cloud, and checking a fix to it means rerunning the workflow. In
+VS-2022, a known memory fix to `GvsOppositeHaplotypePLP` was left unmade because
+revalidating every contig was too expensive, and two logic bugs were found only
+in review. Any Python with logic worth testing belongs in a script under
+`scripts/variantstore/scripts/`, with tests in `test/`, and the task calls it
+as `python3 /app/<script>.py`. That costs an image rebuild and a
+`variants_docker` bump (see "Variants Docker Image"), which is the price of
+making the code testable. A few lines of glue with no branching can stay
+inline.
+
 ## Heredocs in command blocks
+
+The rules below are for the short inline Python that remains, and for heredocs
+that feed `cat`, SQL, R or `yq`. They are not a license to inline more: see
+"Put non-trivial Python in a script, not a command block" above first.
 
 Cromwell dedents a `command <<< >>>` block by the leading whitespace common to every
 non-blank line in it. So a single line at column zero -- a wrapped string, a
@@ -1226,6 +1245,13 @@ task that should pick none:
 The current session cannot run this check itself, because its skill list was
 fixed when it started. Codex reads the same directory, and listing its skills
 in a Codex session confirms that side.
+
+To check several tasks in one loop, redirect each run's stdin with
+`</dev/null`. `claude -p` reads stdin, so inside `while read -r t; do ...
+done <<EOF` a run takes the rest of the heredoc as part of its prompt and
+answers several tasks at once. During the review of PR #9614, six of seven
+runs answered every task in the list instead of their own. Their first
+answers were still right, but the loop no longer tested one task per session.
 
 The skills split out so far:
 
