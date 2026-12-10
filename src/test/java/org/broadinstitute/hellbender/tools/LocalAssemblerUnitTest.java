@@ -270,6 +270,53 @@ public class LocalAssemblerUnitTest {
         Assert.assertEquals(contigs2.size(), 5);
     }
 
+    // test that walking a long, branching graph (finding cut points, then cycles) does not
+    // exhaust the thread's stack
+    @Test
+    public void testWalksOnADeepGraph() throws InterruptedException {
+        // two haplotypes that differ every 40 bases: a chain of 5000 SNP bubbles, about 15000
+        // contigs, every one attested
+        final Random random = new Random(7L);
+        final String bases = "ACGT";
+        final StringBuilder hap1 = new StringBuilder();
+        final StringBuilder hap2 = new StringBuilder();
+        for ( int bubble = 0; bubble < 5000; ++bubble ) {
+            for ( int idx = 0; idx < 39; ++idx ) {
+                final char base = bases.charAt(random.nextInt(4));
+                hap1.append(base);
+                hap2.append(base);
+            }
+            final int allele = random.nextInt(4);
+            hap1.append(bases.charAt(allele));
+            hap2.append(bases.charAt((allele + 1) % 4));
+        }
+        final KmerSet<KmerAdjacency> kmers = new KmerSet<>(1 << 20);
+        KmerAdjacency.kmerize(hap1.toString(), MIN_THIN_OBS, kmers);
+        KmerAdjacency.kmerize(hap2.toString(), MIN_THIN_OBS, kmers);
+        final List<ContigImpl> contigs = LocalAssembler.buildContigs(kmers);
+        LocalAssembler.connectContigs(contigs);
+        Assert.assertEquals(contigs.size(), 15000);
+
+        // a small stack, so that the test does not depend on the JVM's default
+        final Throwable[] failure = new Throwable[1];
+        final Thread thread = new Thread(null, () -> {
+            try {
+                LocalAssembler.removeThinContigs(contigs, MIN_THIN_OBS, kmers);
+                LocalAssembler.markCycles(contigs);
+            } catch ( final Throwable throwable ) {
+                failure[0] = throwable;
+            }
+        }, "removeThinContigs", 256 * 1024);
+        thread.start();
+        thread.join();
+        Assert.assertNull(failure[0]);
+        // the contigs the recursive walk keeps, given a stack deep enough for it
+        Assert.assertEquals(contigs.size(), 14998);
+        Assert.assertEquals(contigs.stream().mapToLong(ContigImpl::getId).sum(), 112480151L);
+        // a chain of bubbles has no cycle
+        Assert.assertTrue(contigs.stream().noneMatch(ContigImpl::isCycleMember));
+    }
+
     // test joining adjacent contigs that have no branching
     @Test
     public void testWeldPipes() {
