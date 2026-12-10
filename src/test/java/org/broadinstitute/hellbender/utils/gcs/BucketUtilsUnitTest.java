@@ -303,10 +303,10 @@ public final class BucketUtilsUnitTest extends GATKBaseTest {
 
     @Test(groups="cloud")
     public void testBucketPathToPublicHttpUrl(){
-        final String gcsPathString = "gs://hellbender/test/resources/nio/big.txt";
+        final String gcsPathString = "gs://hellbender-ci-input/nio/big.txt";
         Assert.assertTrue(Files.exists(IOUtils.getPath(gcsPathString)), "Test file is missing: "+ gcsPathString);
         final String publicHttpLink = BucketUtils.bucketPathToPublicHttpUrl(gcsPathString);
-        Assert.assertEquals(publicHttpLink, "https://storage.googleapis.com/hellbender/test/resources/nio/big.txt");
+        Assert.assertEquals(publicHttpLink, "https://storage.googleapis.com/hellbender-ci-input/nio/big.txt");
         Assert.assertTrue(Files.exists(IOUtils.getPath(publicHttpLink)));
     }
 

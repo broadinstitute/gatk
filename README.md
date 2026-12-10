@@ -457,7 +457,7 @@ echo "source <PATH_TO>/gatk-completion.sh" >> ~/.bashrc
       * `HELLBENDER_JSON_SERVICE_ACCOUNT_KEY` : path to a local JSON file with [service account credentials](https://cloud.google.com/storage/docs/authentication#service_accounts) 
       * `HELLBENDER_TEST_PROJECT` : your google cloud project 
       * `HELLBENDER_TEST_STAGING` : a gs:// path to a writable location
-      * `HELLBENDER_TEST_INPUTS` : path to cloud test data, ex: gs://hellbender/test/resources/ 
+      * `HELLBENDER_TEST_INPUTS` : path to cloud test data, ex: gs://hellbender-ci-input/
     * Setting the environment variable `TEST_VERBOSITY=minimal` will produce much less output from the test suite 
 
 * To run a subset of tests, use gradle's test filtering (see [gradle doc](https://docs.gradle.org/current/userguide/java_plugin.html)):

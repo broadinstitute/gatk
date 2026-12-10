@@ -194,7 +194,7 @@ public abstract class BaseTest {
     /**
      *  A GCS path where the test inputs are stored.
      *
-     *  The value of HELLBENDER_TEST_INPUTS should end in a "/" (for example, "gs://hellbender/test/resources/")
+     *  The value of HELLBENDER_TEST_INPUTS should end in a "/" (for example, "gs://hellbender-ci-input/")
      *  
      *  @return HELLBENDER_TEST_INPUTS env. var if defined, throws otherwise.
      */

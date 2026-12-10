@@ -1069,9 +1069,9 @@ public final class GenomicsDBImportIntegrationTest extends CommandLineProgramTes
 
     @DataProvider
     public Object[][] dataForTestExplicitIndicesInSampleNameMapInTheCloud() {
-        final String GVCFS_WITH_INDICES_BUCKET = "gs://hellbender/test/resources/org/broadinstitute/hellbender/tools/genomicsdb/gvcfs_with_indices/";
-        final String GVCFS_WITHOUT_INDICES_BUCKET = "gs://hellbender/test/resources/org/broadinstitute/hellbender/tools/genomicsdb/gvcfs_without_indices/";
-        final String GVCF_INDICES_ONLY_BUCKET = "gs://hellbender/test/resources/org/broadinstitute/hellbender/tools/genomicsdb/gvcf_indices_only/";
+        final String GVCFS_WITH_INDICES_BUCKET = "gs://hellbender-ci-input/org/broadinstitute/hellbender/tools/genomicsdb/gvcfs_with_indices/";
+        final String GVCFS_WITHOUT_INDICES_BUCKET = "gs://hellbender-ci-input/org/broadinstitute/hellbender/tools/genomicsdb/gvcfs_without_indices/";
+        final String GVCF_INDICES_ONLY_BUCKET = "gs://hellbender-ci-input/org/broadinstitute/hellbender/tools/genomicsdb/gvcf_indices_only/";
 
         final String HG00096_COMPRESSED_WITH_INDEX = GVCFS_WITH_INDICES_BUCKET + "HG00096.g.vcf.gz";
         final String HG00096_COMPRESSED_NO_INDEX = GVCFS_WITHOUT_INDICES_BUCKET + "HG00096.g.vcf.gz";
@@ -1174,7 +1174,7 @@ public final class GenomicsDBImportIntegrationTest extends CommandLineProgramTes
     // the "gvcfs_without_indices" bucket directory used by testExplicitIndicesInSampleNameMapInTheCloud()
     @Test(groups = {"bucket"})
     public void testUnindexedCloudGVCFsAreActuallyUnindexed() throws IOException {
-        final String GVCFS_WITHOUT_INDICES_BUCKET = "gs://hellbender/test/resources/org/broadinstitute/hellbender/tools/genomicsdb/gvcfs_without_indices/";
+        final String GVCFS_WITHOUT_INDICES_BUCKET = "gs://hellbender-ci-input/org/broadinstitute/hellbender/tools/genomicsdb/gvcfs_without_indices/";
         final Path bucketPath = IOUtils.getPath(GVCFS_WITHOUT_INDICES_BUCKET);
 
         Files.list(bucketPath).forEach(file -> {
