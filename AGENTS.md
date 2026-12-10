@@ -1658,6 +1658,18 @@ submission's status, and the timestamps of its tasks' `rc` files, before
 verifying its outputs. In VS-2054 a run reported as finished was still
 creating its Dataproc cluster; the finished one was a different submission.
 
+A BigQuery table's creation time does not show that a rerun rebuilt it.
+`bq load --replace` keeps the creation time of the table it replaces, while
+`CREATE OR REPLACE TABLE` sets a new one, so after one rerun some of a
+workflow's tables look new and others old. Check the last-modified time. The
+console also lists functions and table functions under Routines, not with
+the tables, so a function missing from the table list may well exist. In
+VS-2054, a rerun of `GvsCreateNoCallSetsFromVDS` with
+`use_existing_hail_outputs` left `_samples` showing the first run's creation
+date beside a `_sets` created that day, and both of its functions were under
+Routines. That input also needs `nocall_sets_path` set, even to the default
+path, or the workflow stops at `ExistingOutputsNeedAPath`.
+
 ## Test a resume by damaging a finished run
 
 A job that resumes from its own outputs decides what to redo from the
