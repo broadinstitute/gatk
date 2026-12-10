@@ -1291,7 +1291,20 @@ pointer of about 130 bytes, not the 900 MB FASTA. Rather than fetch it, run
 the test's extract by hand, once with a jar built before the change and once
 with one built after, against the chr20/21 subset
 `src/test/resources/large/Homo_sapiens_assembly38.20.21.fasta`, and compare
-the two VCFs. The test's inputs are all chr20 (`-L chr20:10000000-20000000`),
+the two VCFs.
+
+The subset is in Git LFS too, so in a clone without LFS content it is also a
+pointer. Fetch just the three files the extract reads, 114 MB against about
+900 MB for the full reference:
+
+    git lfs pull --include 'src/test/resources/large/Homo_sapiens_assembly38.20.21.fasta,src/test/resources/large/Homo_sapiens_assembly38.20.21.fasta.fai,src/test/resources/large/Homo_sapiens_assembly38.20.21.dict'
+
+The test's own inputs, the `quickstart_10mb_*.avro` files and the expected
+VCFs, are not in LFS. A file's size on disk shows only whether this clone has
+its LFS content, not whether a fresh one will; `git check-attr filter -- <file>`
+reports `lfs` for a file stored in LFS.
+
+The test's inputs are all chr20 (`-L chr20:10000000-20000000`),
 so the subset serves. Take the arguments from the test's `ArgumentsBuilder`,
 with `--ref-version 38` and `-R` pointing at the subset. Identical output from
 the two jars shows the change left extract behavior alone. The output also
