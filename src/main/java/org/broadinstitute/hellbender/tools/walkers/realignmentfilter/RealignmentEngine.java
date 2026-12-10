@@ -21,6 +21,15 @@ import java.util.*;
 import java.util.stream.Collectors;
 
 public class RealignmentEngine {
+    // the best of several alignments is the one with the greatest aligner score; alignments with the same score are
+    // ordered by position, because the set of an OverlapDetector iterates in the order of the identity hash codes of
+    // the alignments, which changes from run to run
+    private static final Comparator<BwaMemAlignment> BEST_ALIGNMENT_FIRST =
+            Comparator.comparingInt(BwaMemAlignment::getAlignerScore).reversed()
+                    .thenComparingInt(BwaMemAlignment::getRefId)
+                    .thenComparingInt(BwaMemAlignment::getRefStart)
+                    .thenComparingInt(BwaMemAlignment::getRefEnd);
+
     private final BwaMemAligner aligner;
     private final int numberOfRegularContigs;
 
@@ -114,7 +123,8 @@ public class RealignmentEngine {
             overlapDetectors.add(overlapDetector);
         }
 
-        final Set<List<BwaMemAlignment>> commonAlignments = new HashSet<>();
+        // in insertion order, so that the joint alignments come out in the order of the alignments of the first unitig
+        final Set<List<BwaMemAlignment>> commonAlignments = new LinkedHashSet<>();
         for (final BwaMemAlignment alignment : allUnitigAlignments.get(0)) {
             final Strand strand = getStrand(alignment);
             final SimpleInterval interval = convertToInterval(alignment);
@@ -127,7 +137,7 @@ public class RealignmentEngine {
             final List<BwaMemAlignment> alignments = overlapDetectors.stream()
                     .map(detector -> detector.getOverlaps(interval).stream()
                             .filter(a -> getStrand(a) == strand)
-                            .max(Comparator.comparingInt(BwaMemAlignment::getAlignerScore)).get())
+                            .min(BEST_ALIGNMENT_FIRST).get())
                     .collect(Collectors.toList());
 
             commonAlignments.add(alignments);
