@@ -73,6 +73,9 @@ ambiguous between the two sequences, and the reader has no way to tell which is
 meant. Label the write-ups with a `## Findings` heading so the second sequence is
 visibly its own list.
 
+List only what the author needs to act on or decide. Do not add a "Not findings"
+section for things that were checked and found sound.
+
 ## Development scaffolding is not a review finding
 
 Do not report temporary "point this at my feature branch so I can test it"
@@ -134,3 +137,47 @@ Java changes that fixed round 1's findings, went untested in CI. So compare
 `gh pr view <n> --json mergeable` and the head SHA of the latest
 `gh run list --branch <branch>` run against the branch head before trusting
 the checks.
+
+Check, too, whether the earlier write-ups were ever posted to the PR. If a round
+was not, its findings have not reached the author, so an unaddressed finding is
+unseen rather than declined. The new write-up must then stand alone: carry each
+finding's full rationale and evidence, do not refer to the unposted round, and
+do not credit fixes made in response to other reviewers such as review bots
+(VS-2022).
+
+## Read a failing CI log before attributing the failure to the PR
+
+The GATK CI service account no longer exists, so every CI job that uses it
+to reach GCS now fails, whatever the PR changed. A red
+check therefore says nothing about the change until its log has been read.
+In PR #9614, which changed only Markdown, `cloud build and test` failed 110
+tests this way.
+
+`gh run view --log-failed` returns nothing until the whole run finishes. The
+job endpoint returns one job's log as soon as that job is done. The job id is
+the last part of the job URL in `gh pr checks`:
+
+    gh api repos/broadinstitute/gatk/actions/jobs/<job id>/logs > job.log
+    grep -c 'account not found' job.log
+    grep ' FAILED$' job.log
+
+Do not just grep the log for `error`. The checkout step lists every remote
+branch, and enough branch names contain "error" or "failure" to bury the real
+matches.
+
+Counting `account not found` does not settle it either: every job matches,
+clean ones included, because the step that uploads test reports to GCS
+fails the same way. Read the build's own verdict first. A job that reports
+`BUILD SUCCESSFUL` and then fails in the `gsutil cp ... build/reports/tests`
+step ran every test green, and only the upload failed. In round 2 of the
+PR #9614 review, five of seven failing jobs were that kind. Only a job that
+reports `BUILD FAILED` has failed tests to classify.
+
+Most failures read `invalid_grant: Invalid grant: account not found`. Some
+GCS tests report the same cause in their own words: `CouldNotReadInputFile`
+on a `storage.googleapis.com` URL (`PrintReadsIntegrationTest.testHttpPaths`),
+or `UnableToCreateGenomicsDBWorkspace` on a `gs://` path, because GenomicsDB's
+native code does its own GCS access. The account does not explain a failed
+test that never touches cloud storage, so read that one as a real failure.
+In the write-up, say in one sentence whether the account explains every
+failure. Do not list the failures.
