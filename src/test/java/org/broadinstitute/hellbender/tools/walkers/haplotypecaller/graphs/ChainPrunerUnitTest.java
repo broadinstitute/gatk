@@ -275,6 +275,52 @@ public final class ChainPrunerUnitTest extends GATKBaseTest {
         }
     }
 
+    // Three bubbles in a row whose variant chains tie in the priority queue of the pruner: the same log odds, the same
+    // sequence of the first vertex and the same bases.  The limit on the number of variants leaves no room for all
+    // three, so the order of the tied chains decides which are kept.  The vertices hash by identity, so each new graph
+    // gives another order of a hash map of vertices, and the result must not follow it.
+    @Test
+    public void testAdaptivePruningOfTiedChainsIsDeterministic() {
+        final int refMultiplicity = 100;
+        final int variantMultiplicity = 20;
+        final int numBubbles = 3;
+        final int maxUnprunedVariants = 1;
+        final int repeats = 50;
+
+        final Set<List<Boolean>> keptVariants = new HashSet<>();
+        for (int n = 0; n < repeats; n++) {
+            final SeqGraph graph = new SeqGraph(20);
+            final SeqVertex source = new SeqVertex("AAAA");
+            final SeqVertex sink = new SeqVertex("TTTT");
+            graph.addVertices(source, sink);
+
+            final List<SeqVertex> variants = new ArrayList<>();
+            SeqVertex previous = source;
+            for (int bubble = 0; bubble < numBubbles; bubble++) {
+                final SeqVertex branch = new SeqVertex("C");
+                final SeqVertex variant = new SeqVertex("G");
+                final SeqVertex merge = new SeqVertex("T");
+                graph.addVertices(branch, variant, merge);
+                graph.addEdges(() -> new BaseEdge(true, refMultiplicity), previous, branch, merge);
+                graph.addEdges(() -> new BaseEdge(false, variantMultiplicity), branch, variant, merge);
+                variants.add(variant);
+                previous = merge;
+            }
+            graph.addEdges(() -> new BaseEdge(true, refMultiplicity), previous, sink);
+
+            final ChainPruner<SeqVertex, BaseEdge> pruner = new AdaptiveChainPruner<>(0.001,
+                    ReadThreadingAssemblerArgumentCollection.DEFAULT_PRUNING_LOG_ODDS_THRESHOLD,
+                    ReadThreadingAssemblerArgumentCollection.DEFAULT_PRUNING_SEEDING_LOG_ODDS_THRESHOLD, maxUnprunedVariants);
+            pruner.pruneLowWeightChains(graph);
+
+            final List<Boolean> kept = variants.stream().map(graph::containsVertex).collect(Collectors.toList());
+            Assert.assertTrue(kept.contains(false), "the limit did not apply, so the order of the tied chains was not tested");
+            keptVariants.add(kept);
+        }
+
+        Assert.assertEquals(keptVariants.size(), 1, "the kept variants changed between identical graphs: " + keptVariants);
+    }
+
     @DataProvider(name = "chainPrunerData")
     public Object[][] getChainPrunerData() {
         final RandomGenerator rng = RandomGeneratorFactory.createRandomGenerator(new Random(9));
