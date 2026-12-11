@@ -203,6 +203,13 @@ public abstract class BaseTest {
     }
 
     /**
+     * @return the GCS root for publicly readable test inputs, including the trailing slash
+     */
+    public static String getGCPPublicTestInputPath() {
+        return getNonNullEnvironmentVariable("HELLBENDER_TEST_PUBLIC_INPUTS");
+    }
+
+    /**
      *  A path where the test inputs for the Funcotator LargeDataValidationTest are stored.
      *
      *  The value of FUNCOTATOR_LARGE_TEST_INPUTS should end in a "/" (for example, "gs://hellbender/funcotator/test/resources/")

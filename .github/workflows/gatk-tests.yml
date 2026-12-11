@@ -11,6 +11,7 @@ env:
   TERM: dumb
   GRADLE_OPTS: "-Xmx2048m -Dorg.gradle.daemon=false"
   HELLBENDER_TEST_INPUTS: gs://hellbender-ci-input/
+  HELLBENDER_TEST_PUBLIC_INPUTS: gs://hellbender-ci-input-public/
   HELLBENDER_TEST_STAGING: gs://hellbender-ci-test-logs/staging/
   HELLBENDER_TEST_LOGS: /hellbender-ci-test-logs/build_reports/
   HELLBENDER_TEST_PROJECT: gatk-ci

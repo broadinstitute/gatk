@@ -458,6 +458,7 @@ echo "source <PATH_TO>/gatk-completion.sh" >> ~/.bashrc
       * `HELLBENDER_TEST_PROJECT` : your google cloud project 
       * `HELLBENDER_TEST_STAGING` : a gs:// path to a writable location
       * `HELLBENDER_TEST_INPUTS` : path to cloud test data, ex: gs://hellbender-ci-input/
+      * `HELLBENDER_TEST_PUBLIC_INPUTS` : path to fixtures used by anonymous HTTP tests, ex: gs://hellbender-ci-input-public/
     * Setting the environment variable `TEST_VERBOSITY=minimal` will produce much less output from the test suite 
 
 * To run a subset of tests, use gradle's test filtering (see [gradle doc](https://docs.gradle.org/current/userguide/java_plugin.html)):
