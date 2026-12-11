@@ -254,6 +254,31 @@ eight loci were hard filtered: six `ExcessHet`, one `EXCESS_ALLELES` and one
 has AN, check `filter_set_sites` for the filter set the VDS was built with.
 The exact count is `no_lookup_location` in the workflow's override summary.
 
+### Ploidy on chrX and chrY is per sample, and AnVIL 3K cannot test it
+
+In the VDS, a reference block outside the autosomes and PARs takes its
+ploidy from the sample's row in `sample_chromosome_ploidy`
+(`update_reference_data_ploidy` in `import_gvs_ploidy.py`). That holds on
+non-PAR chrY as on non-PAR chrX. A variant call keeps the ploidy of its
+stored genotype. On Foxtrot every sample's chrY ploidy equals its chrX
+ploidy: 329,079 samples at 2 and 206,583 at 1. So a haploid-X sample adds 1
+to AN at a non-PAR chrY locus, and anything that counts each called sample
+as 2 there overstates AN about twofold. The first `cohort_an` function did
+this, and the run summary showed it: `all_default_ploidy` equaled `loci` on
+every autosome and on chrX, but on only 176 of 2.9 million chrY loci
+(VS-2054).
+
+Hail's `in_x_nonpar()` and `in_y_nonpar()` treat positions below 10,001 as
+non-PAR. PAR1 is 10,001 to 2,781,479 on both. PAR2 is 155,701,383 to
+156,030,895 on chrX and 56,887,903 to 57,217,415 on chrY. SQL that
+reimplements the test has to use the same bounds.
+
+AnVIL 3K cannot test ploidy handling. Every one of its 3,202 samples has
+ploidy 2 on chrX and on chrY in `sample_chromosome_ploidy`, so code that is
+right and code that assumes diploid give the same output there. Run the
+ploidy cross-tabulation on a dataset before proposing it as a test of a
+ploidy change. Foxtrot is the only callset so far with haploid samples.
+
 ### Removing samples from a VDS does not shorten `alleles[0]`
 
 `hl.vds.filter_samples(..., remove_dead_alleles=True)`, which
@@ -1146,7 +1171,9 @@ version, and before comparing cluster runs. It covers:
   relaunch;
 - diskless C4D secondaries, worker-hours that the autoscaler log overstates
   under a quota, and `dataproc-cluster-report`, which gathers a cluster's
-  figures after it is gone.
+  figures after it is gone;
+- testing a Hail aggregation locally on a synthetic MatrixTable, and the
+  implicit `hl.init` that makes an explicit one fail.
 
 ## Interpolated multi-line text defeats both heredoc conventions
 

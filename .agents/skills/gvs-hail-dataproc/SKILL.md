@@ -480,3 +480,39 @@ several minutes after the VMs are gone. The Batch job's own state is the
 one to trust. In that run it went from
 `CANCELLATION_IN_PROGRESS` to `CANCELLED` <!-- check-us-spelling: ok -->
 in under three minutes, while Terra took longer to catch up.
+
+## Test a Hail aggregation locally on a synthetic MatrixTable
+
+A change to a row or entry aggregation can be checked under real Hail on a
+laptop, with no cluster and no image. CI has no Hail and the unit tests
+stub it, so this is a check to run by hand, not a test to commit.
+
+    python3 -m venv ~/.cache/hail-0.2.134-venv
+    ~/.cache/hail-0.2.134-venv/bin/pip install hail==0.2.134 \
+        google-cloud-storage google-cloud-bigquery
+
+The Google packages are there because `hail_create_vat_inputs` imports
+them. pip reports a protobuf conflict with Hail, which did no harm. Java 17
+works.
+
+Build the input as one row per locus and sample with `Table.parallelize`,
+then `to_matrix_table(row_key=['locus', 'alleles'], col_key=['s'])`. A
+`GT` of `None` gives a missing entry, as a dense MatrixTable has for a
+no-call. Compute the expected values in plain Python from the same rows.
+
+Three traps:
+
+1. Call `hl.init` before constructing any `hl.Locus`. Constructing one
+   starts Hail implicitly, and the explicit `hl.init` then fails with
+   `IllegalArgumentException: requirement failed` and nothing else.
+2. Hail writes `hail-<date>-<version>.log` into the working directory. Run
+   from outside the repo, or delete the logs before building an image or
+   committing.
+3. Run the same check against the script from `HEAD`
+   (`git show HEAD:<path>` into its own directory, first on `sys.path`) and
+   confirm it fails where the change should matter. Choose inputs where
+   old and new differ.
+
+In VS-2054 this checked `n_nondefault_ploidy` in `nocall_sets` on 8 samples
+and 10 loci: the changed script matched everywhere, and the old one failed
+the four non-PAR chrY loci.
