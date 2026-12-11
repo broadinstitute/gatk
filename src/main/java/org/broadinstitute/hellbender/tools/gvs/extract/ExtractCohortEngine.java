@@ -67,8 +67,8 @@ public class ExtractCohortEngine {
 
     private int totalNumberOfVariants = 0;
     private int totalNumberOfSites = 0;
-    private int totalRangeRecords = 0;
-    private int totalIrrelevantRangeRecords = 0;
+    // How often createVariantsFromSortedRanges logs the reference cache's size and how far its stream has run ahead.
+    private static final int REFERENCE_CACHE_LOG_INTERVAL_SITES = 10_000;
     private long totalEstimatedBytesScanned = 0;
 
     private final String vetRangesFQDataSet;
@@ -409,8 +409,6 @@ public class ExtractCohortEngine {
             openParquetStreams.forEach(SortedParquetTableIterator::close);
             openParquetStreams.clear();
         }
-
-        logger.info("Processed " + totalRangeRecords + " range records and rejected " + totalIrrelevantRangeRecords + " irrelevant ones ");
     }
 
 
@@ -1352,14 +1350,8 @@ public class ExtractCohortEngine {
         Long lastPosition = null;
 
         final Map<Long, ExtractCohortRecord> currentPositionRecords = new HashMap<>(sampleIdToName.size() * 2);
-        final Map<Long, Set<ReferenceRecord>> referenceCache = new HashMap<>(sampleIdToName.size());
-
-        // Initialize cache
-        for (Long sampleId : sampleIdsToExtract) {
-            referenceCache.put(sampleId, new TreeSet<>());
-        }
-
-        Iterator<GenericRecord> sortedReferenceRangeIterator = variantIterables.refRanges.iterator();
+        final ReferenceRangeCache referenceCache =
+                new ReferenceRangeCache(sampleIdsToExtract, variantIterables.refRanges.iterator(), inferredReferenceRecord);
 
         for (final GenericRecord sortedRow : variantIterables.vets) {
             final ExtractCohortRecord vetRow = new ExtractCohortRecord(sortedRow);
@@ -1378,10 +1370,13 @@ public class ExtractCohortEngine {
             if (lastPosition != null && variantLocation != lastPosition) {
                 // if the last VET was the last sample we're done
                 if (lastSample != maxSampleId) {
-                    processReferenceData(currentPositionRecords, sortedReferenceRangeIterator, referenceCache, lastPosition, lastSample + 1, maxSampleId, sampleIdsToExtract);
+                    processReferenceData(currentPositionRecords, referenceCache, lastPosition, lastSample + 1, maxSampleId, sampleIdsToExtract);
                 }
 
                 ++totalNumberOfSites;
+                if (totalNumberOfSites % REFERENCE_CACHE_LOG_INTERVAL_SITES == 0) {
+                    logger.info("After " + totalNumberOfSites + " sites: " + referenceCache.summary(lastPosition));
+                }
                 VariantContext vc = processSampleRecordsForLocation(lastPosition, currentPositionRecords.values(), fullScoreMap, fullVQScoreMap, fullYngMap, samplePloidyMap, noVQScoreFilteringRequested, siteFilterMap, vqScoreFilteringType);
                 variantContextConsumer.accept(vc);
                 currentPositionRecords.clear();
@@ -1390,7 +1385,7 @@ public class ExtractCohortEngine {
             }
 
             long startingSample = (lastSample == null) ? minSampleId : lastSample + 1;
-            processReferenceData(currentPositionRecords, sortedReferenceRangeIterator, referenceCache, variantLocation, startingSample, variantSample - 1, sampleIdsToExtract);
+            processReferenceData(currentPositionRecords, referenceCache, variantLocation, startingSample, variantSample - 1, sampleIdsToExtract);
 
             // handle the actual variant record
             currentPositionRecords.merge(variantSample, vetRow, this::mergeSampleRecord);
@@ -1408,7 +1403,7 @@ public class ExtractCohortEngine {
 
         // finish writing out reference rows
         if ((lastSample != null) && (lastSample != maxSampleId)) {
-            processReferenceData(currentPositionRecords, sortedReferenceRangeIterator, referenceCache, lastPosition, lastSample + 1, maxSampleId, sampleIdsToExtract);
+            processReferenceData(currentPositionRecords, referenceCache, lastPosition, lastSample + 1, maxSampleId, sampleIdsToExtract);
         }
 
         if (!currentPositionRecords.isEmpty()) {
@@ -1416,9 +1411,13 @@ public class ExtractCohortEngine {
             VariantContext vc = processSampleRecordsForLocation(lastPosition, currentPositionRecords.values(), fullScoreMap, fullVQScoreMap, fullYngMap, samplePloidyMap, noVQScoreFilteringRequested, siteFilterMap, vqScoreFilteringType);
             variantContextConsumer.accept(vc);
         }
+
+        if (lastPosition != null) {
+            logger.info("Finished " + totalNumberOfSites + " sites: " + referenceCache.summary(lastPosition));
+        }
     }
 
-    private void handlePotentialSpanningDeletion(ExtractCohortRecord vetRow, Map<Long, Set<ReferenceRecord>> referenceCache) {
+    private void handlePotentialSpanningDeletion(ExtractCohortRecord vetRow, ReferenceRangeCache referenceCache) {
         long position = vetRow.getLocation();
         long sample = vetRow.getSampleId();
 
@@ -1426,33 +1425,23 @@ public class ExtractCohortEngine {
         int refLength = vetRow.getRefAllele().length();
 
         if (refLength > smallestAltLength) {
-            referenceCache.get(sample).add(
+            referenceCache.add(
                     new ReferenceRecord(position + 1, sample, refLength - smallestAltLength, "*")
             );
         }
     }
 
-    private void processReferenceData(Map<Long, ExtractCohortRecord> currentPositionRecords, Iterator<GenericRecord> sortedReferenceRangeIterator, Map<Long, Set<ReferenceRecord>> referenceCache, long location, long fromSampleId, long toSampleId, SortedSet<Long> sampleIdsToExtract) {
+    private void processReferenceData(Map<Long, ExtractCohortRecord> currentPositionRecords, ReferenceRangeCache referenceCache, long location, long fromSampleId, long toSampleId, SortedSet<Long> sampleIdsToExtract) {
         // in the case where there are two adjacent samples with variants, this method is called where from is greater than to
         // this is ok, there is just no reference data to process but subSet will throw an exception so we handle it with this if block
         if (toSampleId >= fromSampleId) {
             SortedSet<Long> samples = sampleIdsToExtract.subSet(fromSampleId, toSampleId + 1); // subset is start-inclusive, end-exclusive
 
             for (Long s : samples) {
-                ExtractCohortRecord e = processReferenceData(sortedReferenceRangeIterator, referenceCache, location, s);
+                ExtractCohortRecord e = new ExtractCohortRecord(location, s, referenceCache.recordAt(location, s).getState());
                 currentPositionRecords.merge(s, e, this::mergeSampleRecord);
             }
         }
-    }
-
-    private ExtractCohortRecord processReferenceData(Iterator<GenericRecord> sortedReferenceRangeIterator, Map<Long, Set<ReferenceRecord>> referenceCache, long location, long sampleId) {
-        ReferenceRecord r = processReferenceDataFromCache(referenceCache, location, sampleId);
-
-        if (r == null) {
-            r = processReferenceDataFromStream(sortedReferenceRangeIterator, referenceCache, location, sampleId);
-        }
-
-        return new ExtractCohortRecord(location, sampleId, r.getState());
     }
 
     // Refactoring opportunity:  Although this class is used as a singleton
@@ -1468,74 +1457,6 @@ public class ExtractCohortEngine {
         public boolean isInferredReferenceRecord() {
             return true;
         }
-    }
-
-    private ReferenceRecord processReferenceDataFromCache(Map<Long, Set<ReferenceRecord>> referenceCache, long location, long sampleId) {
-
-        // PERF: bottleneck (iterator and remove) 6%
-        Iterator<ReferenceRecord> iter = referenceCache.get(sampleId).iterator();
-        while (iter.hasNext()) {
-            ReferenceRecord row = iter.next();
-
-            // if it ends before the current location, it's no longer relevant
-            if (row.getEndLocation() < location) {
-                iter.remove();
-                continue;
-            }
-
-            // if it overlaps our location, use it!  Don't worry about removing it, if it
-            // becomes irrelevant the next time we process it we will remove it
-            if (row.getLocation() <= location && row.getEndLocation() >= location) {
-                return row;
-            }
-
-            // completely after position, inferred state
-            if (row.getLocation() > location) {
-                return inferredReferenceRecord;
-            }
-        }
-
-        // still here means QUEUE should be empty and we return a null state to indicate
-        // no results were found.
-        if (!referenceCache.get(sampleId).isEmpty()) {
-            throw new GATKException("should have an empty queue: " + referenceCache.get(sampleId));
-        } else {
-            return null;
-        }
-    }
-
-    private ReferenceRecord processReferenceDataFromStream(Iterator<GenericRecord> sortedReferenceRangeIterator, Map<Long, Set<ReferenceRecord>> referenceCache, long location, long sampleId) {
-        while (sortedReferenceRangeIterator.hasNext()) {
-            final ReferenceRecord refRow = new ReferenceRecord(sortedReferenceRangeIterator.next());
-            totalRangeRecords++;
-
-            // skip irrelevant entries
-            if (refRow.getEndLocation() < location) {
-                totalIrrelevantRangeRecords++;
-                continue;
-            }
-
-            // is overlapping
-            if (refRow.getLocation() <= location) {
-
-                // always add to the appropriate cache for use downstream
-                referenceCache.get(refRow.getSampleId()).add(refRow);
-
-                // if this is for the requested sample, return the value
-                if (refRow.getSampleId() == sampleId) {
-                    return refRow;
-                }
-            }
-
-            // we are now past the position, put this one entry in the cache and return the inferred state
-            if (refRow.getLocation() > location) {
-                referenceCache.get(refRow.getSampleId()).add(refRow);
-                return inferredReferenceRecord;
-            }
-        }
-
-        // if we are still here... use the inferred state
-        return inferredReferenceRecord;
     }
 
     private static Allele getReferenceAllele(final ReferenceDataSource refSource, final long location) {
