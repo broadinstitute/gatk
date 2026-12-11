@@ -6,7 +6,7 @@ version 1.0
 # those keys their VAT VIDs and builds, in the given dataset:
 #
 #   <table_prefix>_sets                  one row per VDS locus: its no-call set as sample indices or as a bitmap
-#   <table_prefix>_samples               sample index, name and default ploidy on non-PAR chrX
+#   <table_prefix>_samples               sample index, name and default ploidy on non-PAR chrX (used for chrY too)
 #   <table_prefix>_vid_overrides         for each VID that is not at its VDS locus, where to look it up and which
 #                                        carriers to count as called there
 #   <table_prefix>_vid_override_detail   how each override was derived
@@ -560,7 +560,9 @@ task CreateNoCallTables {
                 SELECT 4 * DIV(COUNT(*) + 31, 32) AS bitmap_bytes FROM `~{fq_dataset}.~{samples_table}`
             ),
             ploidy_groups AS (
-                -- The cohort split by default ploidy on non-PAR chrX. Everywhere else every group is diploid.
+                -- The cohort split by default ploidy on non-PAR chrX, which is also each sample's ploidy on non-PAR
+                -- chrY: the VDS gives a sample's reference blocks its ploidy from sample_chromosome_ploidy on both,
+                -- and on Foxtrot the two agree for every sample. Everywhere else every group is diploid.
                 SELECT chrx_default_ploidy AS chrx_ploidy, COUNT(*) AS n, ARRAY_AGG(sample_idx) AS idxs
                 FROM `~{fq_dataset}.~{samples_table}`
                 -- A join, not `sample_name IN UNNEST(sample_names)`, which scans the array once per sample.
@@ -582,9 +584,11 @@ task CreateNoCallTables {
             ),
             requested AS (
                 SELECT vid,
-                       -- hg38 PAR1 and PAR2.
-                       contig_index = 23 AND NOT (position BETWEEN 10001 AND 2781479
-                                                  OR position BETWEEN 155701383 AND 156030895) AS x_nonpar,
+                       -- hg38 PAR1 and PAR2, on chrX and on chrY, as Hail's in_autosome_or_par has them.
+                       (contig_index = 23 AND NOT (position BETWEEN 10001 AND 2781479
+                                                   OR position BETWEEN 155701383 AND 156030895))
+                       OR (contig_index = 24 AND NOT (position BETWEEN 10001 AND 2781479
+                                                      OR position BETWEEN 56887903 AND 57217415)) AS xy_nonpar,
                        contig_index * 1000000000000 + position AS own_location
                 FROM (
                     SELECT vid,
@@ -599,7 +603,7 @@ task CreateNoCallTables {
                    c.cohort_size,
                    -- NULL when there is no no-call set to look the VID up in.
                    IF(ns.location IS NULL, NULL, IFNULL((
-                       SELECT SUM(IF(r.x_nonpar, g.chrx_ploidy, 2) * (g.n
+                       SELECT SUM(IF(r.xy_nonpar, g.chrx_ploidy, 2) * (g.n
                            -- Membership is a bit test on the group's bitmap, not `id IN UNNEST(<cohort indexes>)`,
                            -- which scans the cohort once per index.
                            - IF(ns.is_sparse,

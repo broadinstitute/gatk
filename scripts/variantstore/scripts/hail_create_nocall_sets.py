@@ -14,7 +14,9 @@ A sample's index is its position in the dense MatrixTable's columns, written to 
 GVS sample_ids, so mapping indices to them is left to whatever loads the output.
 
 The sets say who is called, not with what ploidy. A lookup assumes each called sample contributes a default: 2,
-or on non-PAR chrX the ploidy most of that sample's calls there have (chrx_default_ploidy in samples.tsv).
+or on non-PAR chrX and chrY the ploidy most of that sample's non-PAR chrX calls have (chrx_default_ploidy in
+samples.tsv). chrY takes the chrX value because the VDS gives a sample's reference blocks its ploidy from
+sample_chromosome_ploidy on both, and on Foxtrot the two agree for every sample.
 n_nondefault_ploidy counts the called samples at a locus for which that is wrong, and should be 0 wherever the
 lookup is to be exact.
 
@@ -142,7 +144,7 @@ def nocall_sets(mt, n_samples, cohorts=None, chrx_default_ploidy=None):
     default_ploidy = hl.literal(2)
     if chrx_default_ploidy is not None:
         mt = mt.annotate_cols(_chrx_ploidy=hl.literal(chrx_default_ploidy)[mt._idx])
-        default_ploidy = hl.if_else(mt.locus.in_x_nonpar(), mt._chrx_ploidy, 2)
+        default_ploidy = hl.if_else(mt.locus.in_x_nonpar() | mt.locus.in_y_nonpar(), mt._chrx_ploidy, 2)
     is_nocall = hl.is_missing(mt.GT)
     # Bits within a word run from the most significant down, so that printing each word as eight hex digits gives
     # the bitmap's bytes in order.

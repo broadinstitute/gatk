@@ -72,7 +72,7 @@ One row per distinct VID you sent, in no particular order:
 | `af`          | `ac / an`                                                                |
 
 - **Check `cohort_size`.** An ID that is not in the callset is ignored without an error, so compare `cohort_size` with the number of IDs you sent. It is the same on every row.
-- **`an` counts only participants with a call at the VID's site.** A participant with a no-call there adds nothing. A called participant adds 2, except on chrX outside the pseudoautosomal regions, where a participant adds 1 or 2 according to their ploidy there. For the whole callset as the cohort, `an` and `ac` equal `gvs_all_an` and `gvs_all_ac` in the VAT, with the exception in the last bullet.
+- **`an` counts only participants with a call at the VID's site.** A participant with a no-call there adds nothing. A called participant adds 2, except on chrX and chrY outside the pseudoautosomal regions, where a participant adds 1 or 2 according to their ploidy there. For the whole callset as the cohort, `an` and `ac` equal `gvs_all_an` and `gvs_all_ac` in the VAT, with the exception in the last bullet.
 - **`ac` is 0** when nobody in the cohort carries the allele.
 - **`an` is 0, and `af` is NULL,** when nobody in the cohort has a call at the site.
 - **`an` and `af` can be NULL** for a VID for which the callset has no AN. This is rare. It happens for an indel that was not left-aligned in the input data and whose left-aligned position is at a filtered site or has no data. `ac` can still be above 0 for such a VID.
