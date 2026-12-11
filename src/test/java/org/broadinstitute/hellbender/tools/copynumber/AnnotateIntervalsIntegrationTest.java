@@ -1,6 +1,10 @@
 package org.broadinstitute.hellbender.tools.copynumber;
 
 import htsjdk.samtools.SAMSequenceDictionary;
+import htsjdk.tribble.Tribble;
+import htsjdk.tribble.bed.BEDCodec;
+import htsjdk.tribble.index.Index;
+import htsjdk.tribble.index.IndexFactory;
 import org.apache.commons.lang3.tuple.Pair;
 import org.broadinstitute.hellbender.CommandLineProgramTest;
 import org.broadinstitute.hellbender.cmdline.StandardArgumentDefinitions;
@@ -22,6 +26,8 @@ import org.testng.Assert;
 import org.testng.annotations.Test;
 
 import java.io.File;
+import java.io.IOException;
+import java.nio.file.Files;
 import java.util.Arrays;
 import java.util.Collections;
 
@@ -164,6 +170,31 @@ public final class AnnotateIntervalsIntegrationTest extends CommandLineProgramTe
         final AnnotatedIntervalCollection expected = EXPECTED_ALL_ANNOTATIONS;
         Assert.assertEquals(result, expected);
         Assert.assertNotSame(result, expected);
+    }
+
+    /**
+     * Test case checks that a BED feature lying within an interval contributes all of its bases;
+     * the BED line 1000099-1000199 covers the 100 bases 1000100-1000199 of the 1000-base interval.
+     */
+    @Test
+    public void testMappabilityFeatureWithinInterval() throws IOException {
+        final File trackFile = createTempFile("annotate-intervals-test", ".bed");
+        Files.write(trackFile.toPath(), Collections.singletonList("20\t1000099\t1000199\tfeature\t1.0"));
+        final File indexFile = Tribble.indexFile(trackFile);
+        indexFile.deleteOnExit();
+        final Index index = IndexFactory.createDynamicIndex(trackFile, new BEDCodec());
+        index.write(indexFile);
+        final File outputFile = createTempFile("annotate-intervals-test", ".tsv");
+        final ArgumentsBuilder argsBuilder = new ArgumentsBuilder()
+                .addReference(REFERENCE_FILE)
+                .add(AnnotateIntervals.MAPPABILITY_TRACK_PATH_LONG_NAME, trackFile)
+                .add(StandardArgumentDefinitions.INTERVALS_LONG_NAME, "20:1000001-1001000")
+                .add(IntervalArgumentCollection.INTERVAL_MERGING_RULE_LONG_NAME, IntervalMergingRule.OVERLAPPING_ONLY.toString())
+                .addOutput(outputFile);
+        runCommandLine(argsBuilder);
+        final AnnotatedIntervalCollection result = new AnnotatedIntervalCollection(outputFile);
+        Assert.assertEquals(result.getRecords().size(), 1);
+        Assert.assertEquals(result.getRecords().get(0).getAnnotationMap().getValue(CopyNumberAnnotations.MAPPABILITY), 0.1);
     }
 
     @Test(expectedExceptions = UserException.BadInput.class)
