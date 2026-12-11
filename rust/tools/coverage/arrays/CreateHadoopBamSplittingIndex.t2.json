@@ -1,0 +1,320 @@
+{
+  "tool": "CreateHadoopBamSplittingIndex",
+  "origin": "gatk",
+  "t": 2,
+  "numeric_policy": "strict",
+  "arguments_total": 17,
+  "arguments_in_array": 7,
+  "arguments_excluded": 10,
+  "excluded": [
+    {
+      "argument": "--arguments_file",
+      "type": "List[File]",
+      "reason": "excluded by the repository: expands into the command line itself, which is measured by the barclay-arguments-file suite instead",
+      "held_at": null,
+      "source": "none"
+    },
+    {
+      "argument": "--gatk-config-file",
+      "type": "String",
+      "reason": "excluded by the repository: a configuration file the corpus does not carry; varying it would measure the config loader",
+      "held_at": null,
+      "source": "none"
+    },
+    {
+      "argument": "--gcs-max-retries",
+      "type": "int",
+      "reason": "excluded by the repository: reaches nothing without a cloud path in the row",
+      "held_at": null,
+      "source": "none"
+    },
+    {
+      "argument": "--gcs-project-for-requester-pays",
+      "type": "String",
+      "reason": "excluded by the repository: reaches nothing without a cloud path in the row",
+      "held_at": null,
+      "source": "none"
+    },
+    {
+      "argument": "--help",
+      "type": "boolean",
+      "reason": "excluded by the repository: prints the usage and returns; the row would measure the argument parser rather than the tool",
+      "held_at": null,
+      "source": "none"
+    },
+    {
+      "argument": "--QUIET",
+      "type": "Boolean",
+      "reason": "excluded by the repository: suppresses the log on stderr, and what is compared is stdout and the output file",
+      "held_at": null,
+      "source": "none"
+    },
+    {
+      "argument": "--showHidden",
+      "type": "boolean",
+      "reason": "excluded by the repository: changes the usage text only",
+      "held_at": null,
+      "source": "none"
+    },
+    {
+      "argument": "--use-jdk-inflater",
+      "type": "boolean",
+      "reason": "excluded by the repository: chooses an inflater, and the input is read the same way either way",
+      "held_at": null,
+      "source": "none"
+    },
+    {
+      "argument": "--verbosity",
+      "type": "LogLevel",
+      "reason": "excluded by the repository: log level on stderr, same reason",
+      "held_at": null,
+      "source": "none"
+    },
+    {
+      "argument": "--version",
+      "type": "boolean",
+      "reason": "excluded by the repository: prints the version and returns, same reason",
+      "held_at": null,
+      "source": "none"
+    }
+  ],
+  "rows": 11,
+  "tuples_total": 109,
+  "tuples_covered": 109,
+  "tuples_forbidden": 0,
+  "constraint_notes": [],
+  "coverage": 1.0,
+  "array": [
+    {
+      "row": 0,
+      "labels": {
+        "--create-bai": "true",
+        "--input": "fixture[0]",
+        "--output": "fixture[0]",
+        "--read-validation-stringency": "STRICT",
+        "--splitting-index-granularity": "fixture[0]",
+        "--tmp-dir": "fixture[0]",
+        "--use-jdk-deflater": "true"
+      },
+      "arguments": [
+        "--create-bai=true",
+        "--input=/work/fixtures/reads.bam",
+        "--output=/work/out/reads.bam.sbi",
+        "--read-validation-stringency=STRICT",
+        "--splitting-index-granularity=4096",
+        "--tmp-dir=/work/tmp",
+        "--use-jdk-deflater=true"
+      ]
+    },
+    {
+      "row": 1,
+      "labels": {
+        "--create-bai": "true",
+        "--input": "fixture[1]",
+        "--output": "fixture[1]",
+        "--read-validation-stringency": "LENIENT",
+        "--splitting-index-granularity": "fixture[1]",
+        "--tmp-dir": "fixture[1]",
+        "--use-jdk-deflater": "false"
+      },
+      "arguments": [
+        "--create-bai=true",
+        "--input=/work/fixtures/reads2.bam",
+        "--output=/work/out/elsewhere.sbi",
+        "--read-validation-stringency=LENIENT",
+        "--splitting-index-granularity=1024",
+        "--tmp-dir=/work/tmp2",
+        "--use-jdk-deflater=false"
+      ]
+    },
+    {
+      "row": 2,
+      "labels": {
+        "--create-bai": "true",
+        "--input": "fixture[2]",
+        "--output": "fixture[0]",
+        "--read-validation-stringency": "SILENT",
+        "--splitting-index-granularity": "fixture[1]",
+        "--tmp-dir": "fixture[0]",
+        "--use-jdk-deflater": "false"
+      },
+      "arguments": [
+        "--create-bai=true",
+        "--input=/work/fixtures/reads.vcf",
+        "--output=/work/out/reads.bam.sbi",
+        "--read-validation-stringency=SILENT",
+        "--splitting-index-granularity=1024",
+        "--tmp-dir=/work/tmp",
+        "--use-jdk-deflater=false"
+      ]
+    },
+    {
+      "row": 3,
+      "labels": {
+        "--create-bai": "false",
+        "--input": "fixture[0]",
+        "--output": "fixture[1]",
+        "--read-validation-stringency": "SILENT",
+        "--splitting-index-granularity": "fixture[0]",
+        "--tmp-dir": "fixture[1]",
+        "--use-jdk-deflater": "true"
+      },
+      "arguments": [
+        "--create-bai=false",
+        "--input=/work/fixtures/reads.bam",
+        "--output=/work/out/elsewhere.sbi",
+        "--read-validation-stringency=SILENT",
+        "--splitting-index-granularity=4096",
+        "--tmp-dir=/work/tmp2",
+        "--use-jdk-deflater=true"
+      ]
+    },
+    {
+      "row": 4,
+      "labels": {
+        "--create-bai": "false",
+        "--input": "fixture[1]",
+        "--output": "fixture[0]",
+        "--read-validation-stringency": "STRICT",
+        "--splitting-index-granularity": "fixture[1]",
+        "--tmp-dir": "fixture[0]",
+        "--use-jdk-deflater": "true"
+      },
+      "arguments": [
+        "--create-bai=false",
+        "--input=/work/fixtures/reads2.bam",
+        "--output=/work/out/reads.bam.sbi",
+        "--read-validation-stringency=STRICT",
+        "--splitting-index-granularity=1024",
+        "--tmp-dir=/work/tmp",
+        "--use-jdk-deflater=true"
+      ]
+    },
+    {
+      "row": 5,
+      "labels": {
+        "--create-bai": "false",
+        "--input": "fixture[2]",
+        "--output": "fixture[1]",
+        "--read-validation-stringency": "STRICT",
+        "--splitting-index-granularity": "fixture[0]",
+        "--tmp-dir": "fixture[1]",
+        "--use-jdk-deflater": "false"
+      },
+      "arguments": [
+        "--create-bai=false",
+        "--input=/work/fixtures/reads.vcf",
+        "--output=/work/out/elsewhere.sbi",
+        "--read-validation-stringency=STRICT",
+        "--splitting-index-granularity=4096",
+        "--tmp-dir=/work/tmp2",
+        "--use-jdk-deflater=false"
+      ]
+    },
+    {
+      "row": 6,
+      "labels": {
+        "--create-bai": "false",
+        "--input": "fixture[0]",
+        "--output": "fixture[0]",
+        "--read-validation-stringency": "LENIENT",
+        "--splitting-index-granularity": "fixture[0]",
+        "--tmp-dir": "fixture[0]",
+        "--use-jdk-deflater": "true"
+      },
+      "arguments": [
+        "--create-bai=false",
+        "--input=/work/fixtures/reads.bam",
+        "--output=/work/out/reads.bam.sbi",
+        "--read-validation-stringency=LENIENT",
+        "--splitting-index-granularity=4096",
+        "--tmp-dir=/work/tmp",
+        "--use-jdk-deflater=true"
+      ]
+    },
+    {
+      "row": 7,
+      "labels": {
+        "--create-bai": "true",
+        "--input": "fixture[1]",
+        "--output": "fixture[1]",
+        "--read-validation-stringency": "SILENT",
+        "--splitting-index-granularity": "fixture[0]",
+        "--tmp-dir": "fixture[0]",
+        "--use-jdk-deflater": "true"
+      },
+      "arguments": [
+        "--create-bai=true",
+        "--input=/work/fixtures/reads2.bam",
+        "--output=/work/out/elsewhere.sbi",
+        "--read-validation-stringency=SILENT",
+        "--splitting-index-granularity=4096",
+        "--tmp-dir=/work/tmp",
+        "--use-jdk-deflater=true"
+      ]
+    },
+    {
+      "row": 8,
+      "labels": {
+        "--create-bai": "true",
+        "--input": "fixture[2]",
+        "--output": "fixture[0]",
+        "--read-validation-stringency": "LENIENT",
+        "--splitting-index-granularity": "fixture[0]",
+        "--tmp-dir": "fixture[0]",
+        "--use-jdk-deflater": "true"
+      },
+      "arguments": [
+        "--create-bai=true",
+        "--input=/work/fixtures/reads.vcf",
+        "--output=/work/out/reads.bam.sbi",
+        "--read-validation-stringency=LENIENT",
+        "--splitting-index-granularity=4096",
+        "--tmp-dir=/work/tmp",
+        "--use-jdk-deflater=true"
+      ]
+    },
+    {
+      "row": 9,
+      "labels": {
+        "--create-bai": "true",
+        "--input": "fixture[0]",
+        "--output": "fixture[0]",
+        "--read-validation-stringency": "STRICT",
+        "--splitting-index-granularity": "fixture[1]",
+        "--tmp-dir": "fixture[0]",
+        "--use-jdk-deflater": "false"
+      },
+      "arguments": [
+        "--create-bai=true",
+        "--input=/work/fixtures/reads.bam",
+        "--output=/work/out/reads.bam.sbi",
+        "--read-validation-stringency=STRICT",
+        "--splitting-index-granularity=1024",
+        "--tmp-dir=/work/tmp",
+        "--use-jdk-deflater=false"
+      ]
+    },
+    {
+      "row": 10,
+      "labels": {
+        "--create-bai": "true",
+        "--input": "fixture[0]",
+        "--output": "fixture[0]",
+        "--read-validation-stringency": "STRICT",
+        "--splitting-index-granularity": "fixture[0]",
+        "--tmp-dir": "fixture[1]",
+        "--use-jdk-deflater": "true"
+      },
+      "arguments": [
+        "--create-bai=true",
+        "--input=/work/fixtures/reads.bam",
+        "--output=/work/out/reads.bam.sbi",
+        "--read-validation-stringency=STRICT",
+        "--splitting-index-granularity=4096",
+        "--tmp-dir=/work/tmp2",
+        "--use-jdk-deflater=true"
+      ]
+    }
+  ]
+}
