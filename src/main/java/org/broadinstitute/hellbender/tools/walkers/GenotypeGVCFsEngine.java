@@ -15,6 +15,7 @@ import org.broadinstitute.hellbender.utils.dragstr.DragstrParams;
 import org.broadinstitute.hellbender.tools.walkers.annotator.*;
 import org.broadinstitute.hellbender.tools.walkers.annotator.allelespecific.AS_RMSMappingQuality;
 import org.broadinstitute.hellbender.tools.walkers.genotyper.*;
+import org.broadinstitute.hellbender.tools.walkers.variantutils.ReblockGVCF;
 import org.broadinstitute.hellbender.utils.SimpleInterval;
 import org.broadinstitute.hellbender.utils.Utils;
 import org.broadinstitute.hellbender.utils.genotyper.IndexedSampleList;
@@ -126,6 +127,12 @@ public class GenotypeGVCFsEngine
                                      double sqThreshold, double afTolerance, final boolean outputNonVariants) //do work for apply
     {
         final List<VariantContext> variantsToProcess = getVariantSubsetToProcess(loc, variants);
+
+        // Reference blocks alone merge to a monomorphic site, which is only output when non-variant sites are requested,
+        // so skip the merge (most of the work at such loci) when they are not
+        if (!outputNonVariants && !somaticInput && variantsToProcess.stream().allMatch(ReblockGVCF::isHomRefBlock)) {
+            return null;
+        }
 
         if (dragStrParams == null || genotypeArgs.dontUseDragstrPriors) {
             ref.setWindow(10, 10); //TODO this matches the gatk3 behavior but may be unnecessary

@@ -411,6 +411,20 @@ public class GenotypeGVCFsIntegrationTest extends CommandLineProgramTest {
         Assert.assertFalse(g.hasPL());
     }
 
+    @Test
+    public void testReferenceBlocksOnly() {
+        // 20:10000000-10000116 holds 117 reference blocks and no variant; the next record is a SNP at 20:10000117
+        final String input = getTestFile(BASE_PAIR_GVCF).getAbsolutePath();
+        final String refOnly = " -L 20:10000000-10000116";
+
+        Assert.assertEquals(VariantContextTestUtils.readEntireVCFIntoMemory(
+                runGenotypeGVCFS(input, null, Collections.singletonList(refOnly), b37_reference_20_21).getAbsolutePath()).getRight().size(), 0);
+        Assert.assertEquals(VariantContextTestUtils.readEntireVCFIntoMemory(
+                runGenotypeGVCFS(input, null, Collections.singletonList(refOnly + " --" + GenotypeGVCFs.ALL_SITES_LONG_NAME), b37_reference_20_21).getAbsolutePath()).getRight().size(), 117);
+        Assert.assertEquals(VariantContextTestUtils.readEntireVCFIntoMemory(
+                runGenotypeGVCFS(input, null, Collections.singletonList(" -L 20:10000000-10000117"), b37_reference_20_21).getAbsolutePath()).getRight().size(), 1);
+    }
+
     private void runAndCheckGenomicsDBOutput(final ArgumentsBuilder args, final File expected, final File output) {
         Utils.resetRandomGenerator();
         runCommandLine(args);
