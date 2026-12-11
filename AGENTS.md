@@ -161,9 +161,9 @@ artifacts without accounting for them is a recurring source of bugs.
   therefore a property of the site's allele set, not of the variant: the same
   variant is written differently at a site with different neighbours.
 - **The VAT, and therefore vids,** hold alleles that are minimized *and*
-  left-aligned, via `bcftools norm -f` in `GvsCreateVATFromVDS.wdl:731`.
+  left-aligned, via `bcftools norm -f` in `GvsCreateVATFromVDS.wdl:781`.
 
-Five consequences worth knowing before writing anything that joins across these:
+Six consequences worth knowing before writing anything that joins across these:
 
 1. Minimize before comparing. `hl.min_rep`, or trimming by hand, reduces a VDS
    allele to the intrinsic form that `alt_allele` stores.
@@ -182,7 +182,20 @@ Five consequences worth knowing before writing anything that joins across these:
    The retired synonym search keyed on it as bcftools `ILEN` over a 200bp
    window rightward from the vid's position, left-aligned being the leftmost
    equivalent form.
-5. `vet.alt` keeps the spanning-deletion `*`. `VetFieldEnum.alt` drops only
+5. An indel can also be stored without its anchor base: a deletion whose ALT
+   is REF's *last* base, not its first. Minimizing leaves such a key alone,
+   and its position is not the variant's, because `bcftools norm` re-anchors
+   it to the left. The AnVIL 3K VDS has 279 of them, all deletions of more
+   than 200 bases, which moved between 1 and 442 bases (VS-2054). `key_class`
+   in `hail_create_participant_mapping_inputs.py` calls the class
+   `unanchored`, and that script fails on it by design, so
+   `GvsCreateParticipantMappingFromVDS` would fail on AnVIL 3K. It ran
+   genome-wide on Foxtrot, which therefore has none. Anything that maps VDS
+   keys to vids has to normalize this class along with the shiftable ones.
+   Treating them as ordinary keys put 179 vids at the wrong locus in the
+   VS-2054 prototype, and only a comparison against the VAT's AN showed it.
+
+6. `vet.alt` keeps the spanning-deletion `*`. `VetFieldEnum.alt` drops only
    `<NON_REF>` (and `<*>`), and ingest skips a row only when `*` is its sole
    real ALT (the `SPAN_DEL` check in `CreateVariantIngestFiles.apply`), so `*` reaches `vet`
    beside a real ALT, as in `T,*`. Any per-ALT array stored next to
@@ -196,6 +209,75 @@ Five consequences worth knowing before writing anything that joins across these:
    `vrs_allele_ids` is REPEATED. `alt_allele_positions.sql` reads
    `SPLIT(alt, ',')[OFFSET(allele_pos - 1)]`, so anything copied from such an
    array into `alt_allele` must use the same offset (VS-2058, VS-2061).
+
+### A gap in `ref_ranges` is not a no-call
+
+AoU datasets drop GQ0 reference blocks at ingest (`drop_state` ZERO), so it is
+tempting to read "no reference block at this location" as "no-call". A sample
+lacks a reference block at a location for three reasons, and only the first
+fits that reading:
+
+1. a GQ0 block was dropped there;
+2. the sample has a `vet` row there, which is a call unless it has GQ 0 or
+   fails the filter;
+3. the sample's own upstream deletion spans the location. No reference block
+   is written under the deletion, so the sample is a no-call there in the VDS
+   and in the VCF extract.
+
+AN in the VAT is `hl.agg.call_stats` over the densified VDS
+(`hail_create_vat_inputs.py`), after sites are hard filtered and FT-failing
+genotypes are set to no-call. Per sample at a site, the first match applies:
+
+| Sample at the site                           | Contribution to AN                  |
+|----------------------------------------------|-------------------------------------|
+| Variant call with GQ 0 (`import_gvs.py:262`) | 0                                   |
+| Variant call failing FT                      | 0                                   |
+| Any other variant call                       | ploidy of the stored genotype       |
+| No variant call, a reference block covers it | ploidy from the ploidy table (2, 1) |
+| Neither                                      | 0                                   |
+
+So SQL over `ref_ranges_%` alone cannot reproduce the VAT's AN, and SQL over
+`ref_ranges_%` and `vet_%` would also need the per-genotype FT rule. The
+tables and a given VDS can differ as well: a VDS with dropouts has no-calls
+that the tables do not. Derive per-sample call status from the VDS the VAT was
+built from (VS-2054).
+
+A row in `alt_allele` at a locus does not mean the VAT's dense MatrixTable
+has one there. `alt_allele` holds variants regardless of site filters, while
+the VAT's Hail pass, and `GvsCreateNoCallSetsFromVDS` with it, drops rows
+that have a site filter or more than 100 alleles before densifying. In
+VS-2054, `alt_allele` had rows at the left-aligned locus of every Foxtrot vid
+from several non-left-aligned keys, which was read as "the VDS has a row
+there". A chr21 run found 8 of 36 such vids with no lookup location. All
+eight loci were hard filtered: six `ExcessHet`, one `EXCESS_ALLELES` and one
+`LowQual,NO_HQ_GENOTYPES`. So before inferring from the tables that a locus
+has AN, check `filter_set_sites` for the filter set the VDS was built with.
+The exact count is `no_lookup_location` in the workflow's override summary.
+
+### Ploidy on chrX and chrY is per sample, and AnVIL 3K cannot test it
+
+In the VDS, a reference block outside the autosomes and PARs takes its
+ploidy from the sample's row in `sample_chromosome_ploidy`
+(`update_reference_data_ploidy` in `import_gvs_ploidy.py`). That holds on
+non-PAR chrY as on non-PAR chrX. A variant call keeps the ploidy of its
+stored genotype. On Foxtrot every sample's chrY ploidy equals its chrX
+ploidy: 329,079 samples at 2 and 206,583 at 1. So a haploid-X sample adds 1
+to AN at a non-PAR chrY locus, and anything that counts each called sample
+as 2 there overstates AN about twofold. The first `cohort_an` function did
+this, and the run summary showed it: `all_default_ploidy` equaled `loci` on
+every autosome and on chrX, but on only 176 of 2.9 million chrY loci
+(VS-2054).
+
+Hail's `in_x_nonpar()` and `in_y_nonpar()` treat positions below 10,001 as
+non-PAR. PAR1 is 10,001 to 2,781,479 on both. PAR2 is 155,701,383 to
+156,030,895 on chrX and 56,887,903 to 57,217,415 on chrY. SQL that
+reimplements the test has to use the same bounds.
+
+AnVIL 3K cannot test ploidy handling. Every one of its 3,202 samples has
+ploidy 2 on chrX and on chrY in `sample_chromosome_ploidy`, so code that is
+right and code that assumes diploid give the same output there. Run the
+ploidy cross-tabulation on a dataset before proposing it as a test of a
+ploidy change. Foxtrot is the only callset so far with haploid samples.
 
 ### Removing samples from a VDS does not shorten `alleles[0]`
 
@@ -240,7 +322,6 @@ To compute IDs with vrs-python without SeqRepo, serve those NCBI sequences from
 a small in-memory `_DataProxy`, as `VrsPythonConcordance/generate_expected.py`
 does. Its `AlleleTranslator` needs `ga4gh.vrs[extras]`; the base package fails
 on `import hgvs`.
-
 
 # High-Level Architecture (WDLs, BigQuery, Terra)
 
@@ -678,6 +759,79 @@ differs from the raw count by at most the site's carriers. For a rare variant
 that is negligible against an AN of a million or so, and a call rate computed
 from the VAT's AN is then effectively exact.
 
+### A Jasix JSON error in `AnnotateVCF` is a quoted ClinVar trait name
+
+Nirvana writes ClinVar phenotype strings into its JSON without escaping
+double quotes. A trait name that contains them, such as `"See Cases"` on
+VCV001344805 at chr2:20447683, comes out as `""See Cases""`. Nirvana itself
+finishes, and so does Jasix `--section genes`. Jasix `--section positions`
+then fails:
+
+    ERROR: After parsing a value an unexpected character was encountered: S.
+    Path 'variants[0].clinvar[0].phenotypes[0]', line 1, position 601.
+
+The character it names is the first letter of the trait. The failure is
+deterministic, so only the shards holding such a position fail, identically
+on every attempt, and `maxRetries` does not help. It does not depend on
+`use_manual_clinvar_update`: the same position failed in June 2025 with the
+bundled ClinVar and in VS-2054 with the 2025-07 build.
+
+The workaround is the `sites_to_exclude` input (VS-1676), a file with one
+bcftools-style region per line. It drops every allele at each listed
+position before annotation, so the VAT has no row there. AnVIL 3K needs
+`chr2:20447683` excluded on every VAT run. The underlying bug is unfixed, so
+a callset with a variant at any other ClinVar position with a quoted trait
+name fails the same way.
+
+To find the position, download the failed shard's partial positions JSON and
+take its last `"position"`. The culprit is the next row of the shard's input
+VCF. Before treating the failure as new, grep the WDL for that position:
+the `sites_to_exclude` help text names the one already known.
+
+### A VAT run's AC and AN outlive an `AnnotateVCF` failure
+
+`StripCustomAnnotationsFromSitesOnlyVCF` runs before `AnnotateVCF` and
+writes one `*.custom_annotations.tsv` per shard, after normalization and
+deduplication. Its `AC`, `AN` and `AF` columns are what the VAT would report
+as `gvs_all_ac`, `gvs_all_an` and `gvs_all_af`, followed by the same for each
+subpopulation. So a run that fails in annotation still supports any
+comparison that needs only those values, with no rerun. In VS-2054, 523
+shards gave 125 million vids this way.
+
+One `bq load` takes all the shards, with a wildcard over
+`call-StripCustomAnnotationsFromSitesOnlyVCF/shard-*/*.custom_annotations.tsv`,
+`--skip_leading_rows=7` for the header block and `--quote=''`. Load the
+subpopulation columns as STRING and `SAFE_CAST` them: a subpopulation's AF
+is `.` where its AN is 0, which fails a typed load with "Unable to parse".
+The files can also hold a few exact duplicate rows (20 in VS-2054), so use
+`SELECT DISTINCT` before joining on the vid.
+
+### A vid from several VDS rows reports one row's AC and AN
+
+`vet_%` alleles are not left-aligned, so the same indel can sit at different
+positions in different samples and occupy several VDS rows. `bcftools norm`
+brings those rows to one vid. `RemoveDuplicatesFromSitesOnlyVCF` in
+`GvsCreateVATfromVDS.wdl` then keeps the row with the highest AC and drops the
+others, so that the vid is reported at all. For such a vid, `gvs_all_ac`,
+`gvs_all_an` and `gvs_all_af` describe one representation, not the variant.
+The participant mapping takes carriers from every row, so its carrier count
+can exceed what the VAT's AC implies. Do not treat the VAT's value as ground
+truth when validating anything computed across all of a vid's rows; restrict
+such comparisons to vids that come from a single VDS row.
+
+A VDS key can also have no carriers at all, when every genotype carrying it
+has GQ 0 or fails FT. On the AnVIL 3K VDS that was 38 of the 113 vids that
+non-left-aligned keys normalize to (VS-2054). An inner join from keys to
+carriers drops such a key, and with it a vid whose only keys have none. So
+when building anything per key or per vid, start from the keys and LEFT JOIN
+the carriers. The participant mapping's `_realigned_inputs` table lists only
+keys with carriers, so it undercounts keys for the same reason.
+
+Only the VAT's Hail pass densifies the VDS (`hl.vds.to_dense_mt` in
+`hail_create_vat_inputs.py`). The participant mapping pass reads variant data
+only, so anything that needs reference calls has to go in the VAT's pass or
+densify again.
+
 # Data Handling
 
 ## Redact participant IDs from anything committed to this repo
@@ -825,6 +979,132 @@ only when the task runs, and neither error message names its cause.
    script using `CREATE TABLE` rather than `CREATE OR REPLACE` then fails on
    rerun until they are dropped. Create the view in a separate `bq query` call.
 
+## `ARRAY_LENGTH` bills the whole array
+
+BigQuery bills an array column in full for any expression that touches it,
+`ARRAY_LENGTH` included. So counting carriers in the participant mapping's
+`_base` table (`het_ids`, `hom_ids`, `hemi_ids`) reads nearly all of that
+table's bytes, however few rows the rest of the query keeps. In VS-2054 a
+query that looked like a scan of two vid columns was estimated at 18.75 TB
+on Foxtrot for this reason.
+
+A filter only reduces the bill if it lets BigQuery skip blocks. `_base` is
+clustered by `vid`, so that means a filter on `vid` itself against
+constants:
+
+- `WHERE vid IN (SELECT ...)`, `IN UNNEST(ARRAY(SELECT ...))`, a range
+  between two scalar subqueries and a join on `vid` are not pruned. Collect
+  the vids first and pass them as a script variable:
+  `SET vids = (SELECT ARRAY_AGG(vid) FROM ...)`, then
+  `WHERE vid IN UNNEST(vids)`.
+- `IN UNNEST(<variable>)` prunes only for a short list. On a table
+  clustered by an INT64 `location`, 2,000 values pruned and 5,000 did not.
+  A range taken from the ends of a sorted array still prunes at 60,000
+  values: `location BETWEEN locs[OFFSET(0)] AND
+  locs[ORDINAL(ARRAY_LENGTH(locs))]`. The same range written over
+  `UNNEST(locs)` in scalar subqueries does not.
+- A script variable holds at most 1,048,576 bytes: 65,536 INT64 values, and
+  fewer than 20,000 vids. Past that the script fails with `Script variable
+  X exceeded the size limit`, so split the work by region.
+- A filter on an expression over the column, such as
+  `SPLIT(vid, '-')[OFFSET(0)] = '21'`, prunes nothing. The chr21 run of the
+  VS-2054 query scanned the VAT's whole `vid` column.
+
+Pruning is by block, not by row. Ten locations scattered through a 56
+million row table billed 6% of it, 100 billed 56%, and 1,000 billed all of
+it, while 1,000 locations within a 56,000 row span billed under 1%. So
+batch lookups by region.
+
+So do the cheap narrowing first, on columns that are small, and go to the
+array columns only for the rows that survive. Rewritten that way, the
+VS-2054 query billed 283 GB genome-wide. The same pattern probed
+`alt_allele`, which is clustered by `location`, at 1,053 locations for about
+57 GB.
+
+A dry run cannot see clustering pruning: for a clustered table, and for a
+script over one, the console's estimate is an upper bound. When suggesting
+such a query, have the user run it with `bq query
+--maximum_bytes_billed=<bytes>`, so a query that fails to prune stops
+without charge. On a script the flag is a budget for the whole script:
+each statement gets what the earlier ones left. Do not rely on the
+console's settings for this. In VS-2054 neither the per-query "Maximum
+bytes billed" nor the user setting "Limit the number of query bytes
+processed" reached the job: one run billed 407.57 GB under a 50 GiB cap,
+and another 1.45 GB under a 100 MB cap. `bq show -j --format=json <job>`
+shows `maximumBytesBilled` in the configuration of a job that had a cap.
+Then ask for the bytes billed afterward, since that is the only evidence
+the pruning worked.
+
+## A table function cannot prune on a join, so pass it the locations
+
+A table function that joins its argument to a clustered table reads the
+whole table on every call, because a join on the clustering column does
+not prune. The first `<prefix>_cohort_an` of
+`GvsCreateNoCallSetsFromVDS.wdl` did this. A check of 77,021 chrX loci
+billed 407.57 GB, the whole chr21 and chrX table, after a prediction of
+2 to 3 GB (VS-2054).
+
+The filter has to be on the clustering column against an argument, and the
+caller has to pass that argument as a literal or a script variable. A
+subquery in its place, including an inline call to a helper function,
+reads everything. So the function takes a `lookup_locations` array, and
+`<prefix>_lookup_locations(vids)` computes it for the caller to put in a
+variable first. Inside the function the filter is the range from the
+array's ends, plus `IN UNNEST` when the array has at most 2,000 entries.
+With that, the same check billed 1.45 GB.
+
+Before sending such a query to a dataset you cannot reach, such as an AoU
+one, measure it on a synthetic copy:
+
+1. Build the copy with the real clustering, and wide enough that pruning
+   shows: BigQuery prunes by block, so a table of one block always reads
+   in full.
+2. Read the job's `totalBytesBilled`, not a dry run's estimate.
+3. Measure with a query that reads the wide columns. `SELECT COUNT(*)`
+   over the function touches no array or bitmap column, so it bills
+   little whether or not the scan was pruned. Use `SUM(an)`, or write the
+   result to a table.
+
+Two things make the function slow, not costly, for a large cohort.
+`sample_name IN UNNEST(<array>)` scans the array once per row, so join to
+`(SELECT DISTINCT name FROM UNNEST(sample_names) AS name)` instead. And a
+cross join of large BYTES values followed by a `GROUP BY` took minutes at
+535,000 samples, where one row holding an array of structs, read in a
+correlated subquery, took seconds.
+
+## Passing a large array to a BigQuery script: three limits
+
+A caller that hands a cohort of several hundred thousand IDs to a query meets
+three limits, and each rules out one way of passing it (VS-2054):
+
+1. **A script variable holds at most 1,048,576 bytes, and a procedure argument
+   is a script variable.** A procedure taking `sample_names ARRAY<STRING>`
+   passed with 10,000 seven-character names and failed with 20,000: `Script
+   variable sample_names exceeded the size limit of 1048576 bytes`. A subquery
+   or a variable as the `CALL` argument fails the same way, with `Script
+   expression exceeded evaluation limit`. So a procedure cannot take a large
+   cohort as an array. It can take the text of a query that returns the cohort
+   and run it with `EXECUTE IMMEDIATE`.
+2. **Query parameters are not subject to that limit, but the request is.** An
+   `ARRAY<INT64>` parameter of 267,831 IDs worked. One of 535,662 made a request
+   of about 11.8 MB, and the connection was dropped while it was being sent,
+   with a broken pipe and no error message. That is consistent with BigQuery's
+   10 MB request limit, which was not confirmed. Each array element costs
+   about 20 bytes of JSON.
+3. **One STRING parameter holding the IDs joined with commas is the form that
+   scales.** 600,000 seven-digit IDs made a 4.8 MB request, and
+   `UNNEST(SPLIT(@ids_csv))` in the query turns it back into rows. An empty
+   string or a value that is not an integer then fails at the cast, with `Bad
+   int64 value`.
+
+A named query parameter prunes a clustered table as a script variable does,
+both directly (`WHERE vid IN UNNEST(@vids)`) and inside `EXECUTE IMMEDIATE ...
+USING`. On synthetic tables, 50 neighboring vids billed 1.04 GB where 50
+scattered over four contigs billed 5.48 GB. So a client can send one
+parameterized script and needs no wrapper procedure:
+`scripts/variantstore/docs/aou/COHORT_AN.md` has the worked example. A `CALL`
+through the REST API returns the rows of the procedure's last `SELECT`.
+
 ## A `bq load` wildcard over Spark output also reads `_temporary/`
 
 A `*` in a BigQuery source URI matches across `/`, so `gs://.../out.parquet/*.parquet`
@@ -846,6 +1126,20 @@ matching nothing fails the load. `LoadMappingInputs` in
 the same way: DuckDB pointed at `out.parquet/**/*.parquet` reads the partial file
 too.
 
+Output that is not partitioned has its part files directly in the directory,
+so there are no subdirectories to name. List the files with gcloud instead,
+whose `*` does not cross `/`:
+
+    gcloud storage objects list "<dir>/part-*.parquet" --format='value(name)'
+
+This skips `_temporary/`, and it exits 0 with empty output when nothing
+matches, so an empty result can be told from an error. The names come back
+without `gs://<bucket>/`, so prepend it. Do not use `value(storage_url)`,
+which appends `#<generation>`. A wide table has too many parts to pass one
+URI each, so collapse them to one wildcard per part-number prefix
+(`part-00*.parquet`, `part-01*.parquet`, and so on). `LoadNoCallSets` in
+`GvsCreateNoCallSetsFromVDS.wdl` does this.
+
 ## Hail and Dataproc: load the `gvs-hail-dataproc` skill
 
 Load the `gvs-hail-dataproc` skill before writing or changing a Hail script or
@@ -864,7 +1158,22 @@ version, and before comparing cluster runs. It covers:
 - a GVS module imported by a Hail script but missing from
   `--secondary-script-path-list`, which fails on the cluster with
   `ModuleNotFoundError` after every local check passes. Moving code into a
-  shared module is the usual way this happens.
+  shared module is the usual way this happens;
+- running a one-off Hail script through `GvsRunHailScript.wdl`, with no new
+  WDL and no image rebuild;
+- a dense MatrixTable's missing entries, which entry aggregations skip, so a
+  no-call count comes out far too low while AN still ties out;
+- a row filter after `hl.vds.to_dense_mt`, which does not limit what Hail
+  reads, so a pass that looks cheap with `contigs` set densifies the whole
+  VDS without it;
+- a cluster stuck in `CREATING` with every VM running, which is a datanode
+  that started before the master and needs an abort, a manual delete and a
+  relaunch;
+- diskless C4D secondaries, worker-hours that the autoscaler log overstates
+  under a quota, and `dataproc-cluster-report`, which gathers a cluster's
+  figures after it is gone;
+- testing a Hail aggregation locally on a synthetic MatrixTable, and the
+  implicit `hl.init` that makes an explicit one fail.
 
 ## Interpolated multi-line text defeats both heredoc conventions
 
@@ -1267,6 +1576,45 @@ Where two call sites must agree on a predicate, a single mutation should break
 tests covering both. If it breaks only one, either the coverage is incomplete
 or the predicate is still duplicated.
 
+## Run a task's `bq` commands locally before its first Terra run
+
+`womtool validate` and `check-wdl-heredocs` treat a command block as a
+string, so a wrong query in a task that only runs `bq` and `gcloud` is found
+on its first run in Terra. Such a task needs no cluster, so its command can
+be run from a laptop first. Extract the block, dedent it, substitute each
+`~{...}` with a real value, and run it with bash against a scratch table
+prefix in a dataset that expires. A dozen lines of Python do the extraction:
+slice from `task <name> {` to `command <<<` and `>>>`, apply
+`textwrap.dedent`, then `re.sub` over a dictionary of values, and assert
+that no `~{` is left.
+
+Strip `--apilog=false` from the rendered script, for the reason given in
+"`bq --apilog=false` writes a file named `false`". Then compare the tables
+it builds with ones built another way, since a query that runs is not
+thereby correct. In VS-2054 this found a table function that fell back to a
+vid's own location where it should have returned NULL, before the workflow
+had run anywhere.
+
+This exercises the command only. Input localization, call wiring,
+conditionals and the runtime block are still untested until Cromwell runs
+the workflow, so say that when reporting.
+
+## `bcftools norm` can read the reference over https
+
+A task that normalizes against the reference, such as `NormalizeKeys` in
+`GvsCreateParticipantMappingFromVDS.wdl`, can be reproduced on a laptop
+without downloading the 3 GB fasta. bcftools reads it and its `.fai` by
+range request from the public bucket:
+
+    REF=https://storage.googleapis.com/gcp-public-data--broad-references/hg38/v0/Homo_sapiens_assembly38.fasta
+    bcftools norm -m- --check-ref w -f "${REF}" keys.vcf.bgz -O v -o normalized.vcf
+
+Use the `https://storage.googleapis.com/` form, not `gs://`, which needs
+credentials and an htslib built with GCS support. In VS-2054 this normalized
+395 keys from the AnVIL 3K VDS in seconds (bcftools 1.23.1 from Homebrew).
+Check the `Lines total/split/joined/realigned` summary on stderr: the total
+should equal the input's row count, with nothing removed or skipped.
+
 ## `./gradlew test -Dfoo=bar` does not reach the test
 
 The test JVM is a separate process from Gradle's, and it sees only the system
@@ -1331,6 +1679,62 @@ that contains the script name and reports a process that does not exist.
 
 More generally: when a check returns the answer you were hoping for
 suspiciously early, spend one command confirming it means what you think.
+
+The same holds for a report that a Terra run has finished. Check the
+submission's status, and the timestamps of its tasks' `rc` files, before
+verifying its outputs. In VS-2054 a run reported as finished was still
+creating its Dataproc cluster; the finished one was a different submission.
+
+A BigQuery table's creation time does not show that a rerun rebuilt it.
+`bq load --replace` keeps the creation time of the table it replaces, while
+`CREATE OR REPLACE TABLE` sets a new one, so after one rerun some of a
+workflow's tables look new and others old. Check the last-modified time. The
+console also lists functions and table functions under Routines, not with
+the tables, so a function missing from the table list may well exist. In
+VS-2054, a rerun of `GvsCreateNoCallSetsFromVDS` with
+`use_existing_hail_outputs` left `_samples` showing the first run's creation
+date beside a `_sets` created that day, and both of its functions were under
+Routines. That input also needs `nocall_sets_path` set, even to the default
+path, or the workflow stops at `ExistingOutputsNeedAPath`.
+
+## Test a resume by damaging a finished run
+
+A job that resumes from its own outputs decides what to redo from the
+files it finds. So its resume can be tested without catching a run
+partway: let a small run finish, make its output look interrupted, and
+resubmit. Nobody has to watch the first run, and no fail-on-purpose code
+goes into the script.
+
+`hail_create_nocall_sets.py` skips a contig only when its table under
+`nocall_sets_by_contig/` has a `_SUCCESS` file. In VS-2054 the test was a
+two-contig run on AnVIL 3K:
+
+1. Run to completion, then copy the final BigQuery tables under another
+   name, since the second run replaces them.
+2. Delete one contig table's `_SUCCESS` and some of its part files, so it
+   looks like a table that died while being written.
+3. Resubmit with identical inputs and call caching off. The first run
+   succeeded, so with caching on the Hail task is a cache hit and no
+   cluster starts.
+4. Check the object timestamps: the untouched contig's files and
+   `samples.tsv` keep the first run's times, and every file of the damaged
+   table is from the second. Then compare the rebuilt tables with the
+   copies row for row, for example by joining on
+   `FARM_FINGERPRINT(TO_JSON_STRING(t))` in both directions, which covers
+   array and BYTES columns.
+
+That run reused chr21, rewrote chrX and rebuilt identical tables. It does
+not cover a real cluster death, whose leftover files may differ from ones
+deleted by hand, or Cromwell's handling of a failed task. Say so when
+reporting the result.
+
+When suggesting the test, have the user send the inputs JSON first, and
+check that the table prefix has no tables and no resume state already.
+What an earlier run with the same prefix left at the default path depends
+on its parameters. If its VDS, contigs and test cohorts match, its outputs
+are reused as if they belonged to this run, so the first run does no
+work and tests nothing. If they differ, the script fails with `holds
+outputs of a run with other parameters`.
 
 ## Check repository state before reporting it
 

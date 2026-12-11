@@ -1,0 +1,310 @@
+#!/usr/bin/env python3
+"""Report how a Dataproc cluster's Spot secondary workers behaved, from logs that outlive it.
+
+Usage:
+  dataproc-cluster-report <project> <cluster name> [--freshness 3d] [--out DIR]
+                          [--cores-per-worker 8] [--skip-disk-io] [--reuse]
+
+  e.g. dataproc-cluster-report my-terra-project nocall-sets-1234abcd-5678
+
+Runs with the caller's gcloud credentials and only reads. It fetches:
+
+  autoscaler.json  the cluster's Dataproc autoscaler log (Cloud Logging, 30 days)
+  inserts.json     Compute Engine audit entries for secondary worker creates
+  preempted.json   Compute Engine audit entries for Spot preemptions
+  disk_io.json     per-worker disk bytes written and read (Cloud Monitoring, six weeks)
+
+and writes report.txt beside them, which is also printed. The raw files name the project, so keep
+them out of anything public. report.txt names the cluster but not the project.
+
+--reuse skips any fetch whose file already exists in the output directory.
+
+What the report covers, and why each part is there:
+
+  * Cluster size over time and secondary worker-hours. The autoscaler's own worker count is the
+    size Dataproc asked for, not the number of VMs running. The two diverge when creates fail on
+    quota, so worker-hours are also computed from YARN's capacity (allocated plus available
+    cores). When their peaks disagree, trust YARN.
+  * Creates by machine type, zone and provisioning model, because a ranked list of secondary
+    types is a preference and Dataproc falls back down it.
+  * Create failures by cause, to tell a quota limit (QUOTA_EXCEEDED) from a stockout.
+  * Preemptions, in total and by 10-minute bucket.
+  * Disk I/O per worker and disk type, to see whether the job uses local disk at all.
+
+This file is deliberately extensionless: the Dockerfile in this directory does `COPY *.py /app/`,
+so the name keeps this dev-only helper out of the Variants image. Do not rename it.
+"""
+import argparse
+import collections
+import datetime as dt
+import json
+import os
+import re
+import statistics
+import subprocess
+import sys
+import urllib.parse
+import urllib.request
+
+
+def parse_time(s):
+    return dt.datetime.fromisoformat(s.replace('Z', '+00:00'))
+
+
+def rfc3339(t):
+    return t.astimezone(dt.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
+
+
+def logging_read(project, log_filter, freshness, path, reuse):
+    if reuse and os.path.exists(path):
+        return json.load(open(path))
+    out = subprocess.check_output(
+        ['gcloud', 'logging', 'read', log_filter, '--project', project,
+         '--freshness', freshness, '--format', 'json'], text=True)
+    with open(path, 'w') as f:
+        f.write(out)
+    return json.loads(out or '[]')
+
+
+def monitoring_series(project, cluster, metric, start, end, token):
+    out, page = [], ''
+    while True:
+        params = {
+            'filter': f'metric.type="{metric}" AND '
+                      f'metric.labels.instance_name=starts_with("{cluster}-sw")',
+            'interval.startTime': start, 'interval.endTime': end,
+            'aggregation.alignmentPeriod': '86400s', 'aggregation.perSeriesAligner': 'ALIGN_SUM',
+            'pageSize': '1000'}
+        if page:
+            params['pageToken'] = page
+        request = urllib.request.Request(
+            f'https://monitoring.googleapis.com/v3/projects/{project}/timeSeries?'
+            + urllib.parse.urlencode(params), headers={'Authorization': 'Bearer ' + token})
+        body = json.load(urllib.request.urlopen(request))
+        out += body.get('timeSeries', [])
+        page = body.get('nextPageToken', '')
+        if not page:
+            return out
+
+
+def scrub(message):
+    """Collapse names and numbers so that like errors group together."""
+    message = re.sub(r"'[^']*'", '#', message)
+    message = re.sub(r'projects/\S+', '#', message)
+    message = re.sub(r'Cluster\([^)]*\)', 'Cluster(#)', message)
+    message = re.sub(r'\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b', '#', message)
+    return re.sub(r'\d+(\.\d+)?', '#', message)[:150]
+
+
+def autoscaler_section(entries, cores_per_worker, emit):
+    entries = sorted(entries, key=lambda e: e['timestamp'])
+    if not entries:
+        emit('No autoscaler log entries. Check the cluster name and --freshness.')
+        return None, None
+    first, last = parse_time(entries[0]['timestamp']), parse_time(entries[-1]['timestamp'])
+    recs = []
+    for e in entries:
+        r = e['jsonPayload'].get('recommendation')
+        if not r:
+            continue
+        size = r['inputs']['currentClusterSize']
+        metrics = r['inputs']['clusterMetrics']
+        cores = lambda k: float(metrics.get(f'avg-yarn-{k}-cores', 0))
+        capacity = cores('allocated') + cores('available')
+        primaries = int(size.get('primaryWorkerCount', 0))
+        recs.append(dict(
+            t=parse_time(e['timestamp']),
+            asked=int(size.get('secondaryWorkerCount', 0)),
+            yarn=max(0.0, capacity / cores_per_worker - primaries),
+            capacity=capacity, pending=cores('pending'), allocated=cores('allocated'),
+            decision=r['outputs'].get('decision', '?')))
+
+    emit(f'Autoscaler log: {rfc3339(first)} to {rfc3339(last)}, '
+         f'{(last - first).total_seconds() / 3600:.2f} h, {len(recs)} recommendations')
+    if not recs:
+        return first, last
+
+    def integrate(key):
+        hours = sum(a[key] * (b['t'] - a['t']).total_seconds() / 3600
+                    for a, b in zip(recs, recs[1:]))
+        return hours + recs[-1][key] * (last - recs[-1]['t']).total_seconds() / 3600
+
+    peak_asked = max(r['asked'] for r in recs)
+    peak_capacity = max(r['capacity'] for r in recs)
+    emit(f'Secondary worker-hours, from the size Dataproc asked for: {integrate("asked"):8.1f}'
+         f'   (peak {peak_asked} workers)')
+    emit(f'Secondary worker-hours, from YARN capacity:               {integrate("yarn"):8.1f}'
+         f'   (peak {peak_capacity:.0f} cores = {peak_capacity / cores_per_worker:.1f} nodes'
+         f' of {cores_per_worker} cores, primaries included)')
+    for r in recs:
+        r['busy'] = r['allocated'] / cores_per_worker
+        r['backlog'] = 1.0 if r['pending'] > 0 else 0.0
+    emit(f'Worker-hours of allocated cores (work done, primaries included): {integrate("busy"):8.1f}')
+    emit(f'Hours with a backlog pending: {integrate("backlog"):.2f}')
+    emit('  Allocated cores measure the work done, whatever the cluster width, so they are the')
+    emit('  figure to compare between runs. The gap up to the worker-hours above is idle capacity.')
+    emit('  YARN lags while workers boot and after preemptions, so it reads a little low. If its')
+    emit('  peak node count is well short of the peak asked for, creates were failing: trust YARN,')
+    emit('  and read the create failures below.')
+    full = [r for r in recs if r['asked'] == peak_asked and r['pending'] > 0]
+    if full:
+        emit(f'Fully allocated with a backlog: {len(full)} of {len(recs)} recommendations, '
+             f'{rfc3339(full[0]["t"])} to {rfc3339(full[-1]["t"])}')
+
+    emit('')
+    emit('Timeline (UTC; one line per change, or every 10th recommendation):')
+    emit('  time      asked  yarn-nodes  alloc-cores  pending-cores  decision')
+    previous = None
+    for i, r in enumerate(recs):
+        key = (r['asked'], r['decision'])
+        if key != previous or i % 10 == 0 or i == len(recs) - 1:
+            emit(f'  {r["t"].strftime("%d %H:%M")}  {r["asked"]:5}  {r["yarn"]:10.1f}  '
+                 f'{r["allocated"]:11.0f}  {r["pending"]:13.0f}  {r["decision"]}')
+        previous = key
+
+    statuses = collections.Counter()
+    for e in entries:
+        if 'recommendation' not in e['jsonPayload']:
+            s = e['jsonPayload'].get('status', {})
+            statuses[(s.get('state'), scrub(s.get('details', '')))] += 1
+    if statuses:
+        emit('')
+        emit('Other autoscaler entries:')
+        for (state, details), n in statuses.most_common():
+            emit(f'  {n:5}  {state}: {details}')
+    return first, last
+
+
+def inserts_section(entries, emit):
+    entries = sorted(entries, key=lambda e: e['timestamp'])
+    shapes, zones, failures = collections.Counter(), collections.Counter(), collections.Counter()
+    names, completed_ok = set(), 0
+    for e in entries:
+        pp = e.get('protoPayload', {})
+        resource = pp.get('resourceName', '')
+        names.add(resource.split('/')[-1])
+        request = pp.get('request', {})
+        if request.get('machineType'):  # the first of each create's two entries
+            disks = '+'.join(
+                f"{d.get('initializeParams', {}).get('diskType', '').split('/')[-1] or 'local-ssd'}"
+                f":{d.get('initializeParams', {}).get('diskSizeGb', '?')}"
+                for d in request.get('disks', []))
+            shapes[(request['machineType'].split('/')[-1],
+                    request.get('scheduling', {}).get('provisioningModel', 'STANDARD'), disks)] += 1
+            zone = re.search(r'zones/([^/]+)', resource)
+            zones[zone.group(1) if zone else '?'] += 1
+        status = pp.get('status', {})
+        if status.get('code') or status.get('message'):
+            failures[scrub(status.get('message', str(status.get('code'))))] += 1
+        elif e.get('operation', {}).get('last'):
+            completed_ok += 1
+    emit(f'Secondary worker creates: {sum(shapes.values())} requested under {len(names)} names, '
+         f'{completed_ok} completed, {sum(failures.values())} failed')
+    emit('  (a replacement for a preempted worker reuses its name)')
+    for (machine, model, disks), n in shapes.most_common():
+        emit(f'  {n:5}  {machine}  {model}  disks {disks}')
+    emit('By zone: ' + ', '.join(f'{z} {n}' for z, n in zones.most_common()))
+    if failures:
+        emit('Create failures by cause:')
+        for message, n in failures.most_common():
+            emit(f'  {n:5}  {message}')
+    else:
+        emit('No failed creates in the audit log.')
+
+
+def preempted_section(entries, emit):
+    times = sorted(parse_time(e['timestamp']) for e in entries)
+    names = {e.get('protoPayload', {}).get('resourceName', '').split('/')[-1] for e in entries}
+    emit(f'Preemptions: {len(times)}, across {len(names)} instance names')
+    buckets = collections.Counter(
+        t.replace(minute=t.minute // 10 * 10, second=0, microsecond=0) for t in times)
+    for bucket in sorted(buckets):
+        emit(f'  {bucket.strftime("%d %H:%M")}  {buckets[bucket]:4}  {"#" * min(buckets[bucket], 60)}')
+
+
+def disk_section(project, cluster, first, last, path, reuse, emit):
+    if reuse and os.path.exists(path):
+        data = json.load(open(path))
+    else:
+        token = subprocess.check_output(['gcloud', 'auth', 'print-access-token'], text=True).strip()
+        pad = dt.timedelta(minutes=15)
+        start, end = rfc3339(first - pad), rfc3339(last + pad)
+        data = {direction: monitoring_series(
+            project, cluster, f'compute.googleapis.com/instance/disk/{direction}_bytes_count',
+            start, end, token) for direction in ('write', 'read')}
+        with open(path, 'w') as f:
+            json.dump(data, f)
+    emit('Disk I/O per secondary worker (cumulative; bytes written bound peak use from above):')
+    for direction in ('write', 'read'):
+        per_disk = collections.defaultdict(lambda: collections.defaultdict(float))
+        for ts in data[direction]:
+            labels = ts['metric']['labels']
+            disk = f"{labels.get('device_type', '?')}/{labels.get('storage_type', '?')}"
+            per_disk[disk][labels['instance_name']] += sum(
+                float(p['value'].get('int64Value', p['value'].get('doubleValue', 0)))
+                for p in ts['points'])
+        for disk, by_instance in sorted(per_disk.items()):
+            values = sorted(by_instance.values())
+            emit(f'  {direction:5} {disk:30} instances {len(values):4}  '
+                 f'total {sum(values) / 1e9:9.1f} GB  median {statistics.median(values) / 1e9:7.2f} GB'
+                 f'  max {values[-1] / 1e9:7.2f} GB')
+    if not any(data.values()):
+        emit('  No disk series found for this cluster in the window.')
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__.split('\n')[0])
+    parser.add_argument('project')
+    parser.add_argument('cluster')
+    parser.add_argument('--freshness', default='3d',
+                        help='How far back to search the logs, as gcloud takes it (default 3d).')
+    parser.add_argument('--out', default=None, help='Output directory (default ./<cluster>-report).')
+    parser.add_argument('--cores-per-worker', type=int, default=8,
+                        help='YARN cores per worker node, for sizing the cluster from YARN capacity.')
+    parser.add_argument('--skip-disk-io', action='store_true')
+    parser.add_argument('--reuse', action='store_true',
+                        help='Reuse fetched files already in the output directory.')
+    args = parser.parse_args()
+
+    out = args.out or f'{args.cluster}-report'
+    os.makedirs(out, exist_ok=True)
+    lines = []
+
+    def emit(line=''):
+        print(line)
+        lines.append(line)
+
+    def fetch(name, log_filter):
+        print(f'... fetching {name}', file=sys.stderr)
+        return logging_read(args.project, log_filter, args.freshness,
+                            os.path.join(out, name), args.reuse)
+
+    emit(f'Cluster {args.cluster}')
+    emit('')
+    first, last = autoscaler_section(fetch(
+        'autoscaler.json',
+        f'logName="projects/{args.project}/logs/dataproc.googleapis.com%2Fautoscaler" '
+        f'AND resource.labels.cluster_name="{args.cluster}"'), args.cores_per_worker, emit)
+    emit('')
+    inserts_section(fetch(
+        'inserts.json',
+        f'protoPayload.methodName:"compute.instances.insert" '
+        f'AND protoPayload.resourceName:"{args.cluster}-sw"'), emit)
+    emit('')
+    preempted_section(fetch(
+        'preempted.json',
+        f'protoPayload.methodName="compute.instances.preempted" '
+        f'AND protoPayload.resourceName:"{args.cluster}"'), emit)
+    if not args.skip_disk_io and first:
+        emit('')
+        print('... fetching disk_io.json', file=sys.stderr)
+        disk_section(args.project, args.cluster, first, last,
+                     os.path.join(out, 'disk_io.json'), args.reuse, emit)
+
+    with open(os.path.join(out, 'report.txt'), 'w') as f:
+        f.write('\n'.join(lines) + '\n')
+    print(f'\nWrote {os.path.join(out, "report.txt")}', file=sys.stderr)
+
+
+if __name__ == '__main__':
+    main()

@@ -215,6 +215,68 @@ N4D as a drop-in replacement for an SSD-backed type. Treat them as untested
 until a benchmark has sized the boot disk and its Hyperdisk throughput for
 shuffle.
 
+C4D's advantage over n2d has been measured on two different Hail jobs, with
+similar results. On AnVIL 3K VDS creation, C4D Spot secondaries ran about 1.7
+times as fast per task as n2d-highmem-8 (VS-2067). On the genome-wide no-call
+sets pass, which densifies the same VDS, they used 17.0 secondary worker-hours
+against n2d's 28.4, a factor of 1.67 (VS-2054). Each figure is from one run
+per configuration, so treat it as an estimate (see "Compare cluster
+configurations over repeated runs" below). C4 has only the VS-2067
+measurement, about 1.5 times n2d.
+
+A saving in worker-hours is a saving in cost only at the prices of the day.
+Google can change Spot prices as often as daily, so do not carry a price
+ratio between families forward from an earlier write-up. Look up the "Spot
+Preemptible <family> Instance Core" and "Instance Ram" SKUs in the Cloud
+Billing Catalog API (`cloudbilling.googleapis.com/v1/services/6F81-5844-456A/skus`,
+filtered to those whose `serviceRegions` include the cluster's region) and
+price a whole worker, with its local SSD or boot disk. On 2026-12-01 in
+us-central1, a `c4d-highmem-8` cost about 10% less per hour than an
+n2d-highmem-8 with one local SSD in its `-lssd` shape and about 20% less
+without local SSD, while a `c4-highmem-8` cost about 45% more than the same
+C4D shape.
+
+A C4D secondary does not need the `-lssd` shape for a job that does not
+shuffle to disk. Plain `c4d-highmem-8` secondaries have no local SSD, so they
+do not count against the quota above, and YARN's local directories go on the
+Hyperdisk boot disk. hailctl 0.2.134 makes that disk 40 GB, and
+`run_in_hail_cluster.py` sets no size. On the AnVIL 3K no-call sets pass
+they used 18.0 secondary worker-hours against 17.3 for `c4d-highmem-8-lssd`,
+with identical output, and no worker wrote more than 2.4 GB to its boot disk
+(VS-2054). The same held on Foxtrot chr21, with 535,662 samples: all six
+output tables matched the `-lssd` run's, the work done was 172 worker-hours
+of allocated cores against 185, and no worker wrote more than 4.0 GB. That
+run peaked at 175 secondaries in us-central1-b with 40 creates lost to
+stockout, so it does not show that 200 can be had.
+
+To size the disk for a larger job before running it diskless, read what an
+earlier `-lssd` run of the same job did to its disks. Cloud Monitoring keeps
+`compute.googleapis.com/instance/disk/write_bytes_count` and
+`read_bytes_count` per instance and disk for six weeks, so this works after
+the cluster is gone, and `dataproc-cluster-report` (described under "Compare
+cluster configurations over repeated runs" below) prints them per disk type.
+Read the local SSD's read count first. The `-lssd`
+workers in VS-2054 wrote a median of 7.5 GB to their local SSD but read back
+almost nothing, and the diskless workers wrote no such data anywhere, so
+those writes were not shuffle data. The Foxtrot chr21 `-lssd` run showed the
+same median write and at most 0.05 GB read back per worker, so the job does
+not use local disk at AoU scale either.
+
+A ranked list is a preference, not a guarantee: Dataproc falls back to the
+next type on a stockout or the quota above. So before reading a run as a
+benchmark of one family, check which types its secondaries actually were, from
+the Compute Engine audit log:
+
+    gcloud logging read 'protoPayload.methodName:"compute.instances.insert"
+      AND protoPayload.resourceName:"<cluster name>-sw"' \
+      --project <project> --freshness=2d \
+      --format='value(protoPayload.resourceName,protoPayload.request.machineType)'
+
+Each create is logged twice, and only the first entry carries the machine
+type, so drop the lines without one. A replacement for a preempted worker
+reuses its name, so creates can outnumber instance names. In the VS-2054 run
+there were 54 creates under 51 names, all `c4d-highmem-8-lssd`.
+
 ## Compare cluster configurations over repeated runs
 
 Two identical runs of the same Hail job can differ by more than the
@@ -239,6 +301,56 @@ Local Storage attached to Spot Preemptible VMs", at about 60% of the on-demand
 rate. Pricing it on demand overstated the SSD's share of the VS-2055 costs by
 about 80%. Rates change, so look them up in the Cloud Billing Catalog API
 rather than reusing figures from an earlier write-up.
+
+Worker-hours come from integrating the secondary worker count in the
+autoscaler log's recommendation entries (`currentClusterSize`). That count is
+the size Dataproc has asked for, not the number of VMs running. The two agree
+when creates succeed, and diverge when they fail on quota. In the VS-2054
+Foxtrot chr21 run, C4D-only secondaries were held at 80 by the local SSD
+quota while the log's count reached 181, so integrating it gave 299
+worker-hours against a true figure of about 200. YARN shows the real size:
+`avg-yarn-allocated-cores` plus `avg-yarn-available-cores` in the same entries
+never exceeded 656, which is 82 eight-core nodes. So before integrating,
+compare the log's peak count with YARN's peak cores. If they disagree,
+integrate YARN's capacity instead, or cap the count at the quota, and report
+the result as a range.
+
+Neither figure measures the work done when the two runs differ in width.
+A wider cluster on a job that runs in bursts sits idle between them, so it
+pays for more worker-hours and gains little wall-clock time, whatever its
+per-core speed. Integrate `avg-yarn-allocated-cores` instead: allocated cores
+count only the capacity that tasks were using. In VS-2054, Foxtrot chr21 on up
+to 175 diskless C4D secondaries paid for 263 to 300 secondary worker-hours and
+took 2.16 hours, against about 200 and 2.70 hours on 80 `-lssd` ones. Read
+alone, that says the diskless run cost a third more. Its allocated cores came
+to 172 worker-hours against 185, so the work per task was the same, and the
+difference was about 95 idle worker-hours against 19. The job had a backlog
+pending for only 0.83 of its hours. So compare per-task cost by allocated
+cores, and report idle capacity separately as a cost of the width. A single
+chromosome overstates that idle share for a genome-wide run, which keeps a
+backlog for longer.
+
+YARN's capacity also reads low while nodes are being decommissioned. Late in
+that run it fell to about 95 nodes while Dataproc still counted 155 workers.
+The likely cause is that a decommissioning node leaves YARN's count before its
+VM stops, which has not been confirmed. Treat the true paid figure as lying
+between the two.
+
+`scripts/variantstore/scripts/dataproc-cluster-report <project> <cluster
+name>` gathers all of this for one cluster: the autoscaler log, the audit
+entries for secondary creates and preemptions, and each worker's disk I/O. It
+reports the three worker-hour figures, the hours with a backlog, creates by
+machine type, zone and boot disk, create failures by cause, preemptions in
+10-minute buckets and bytes written and read per disk type. It only reads, and
+the logs outlive the cluster, so it works after the cluster is deleted. Its
+`report.txt` names the cluster but not the project. The raw JSON it saves
+beside the report does name the project, so keep those files out of the repo.
+For a project you cannot reach, such as an AoU one, ask the user to run it and
+send `report.txt`. Its quota-failure path has not been exercised: no run it
+has been used on had a `QUOTA_EXCEEDED` create. Like `reflow-md`, the script
+is deliberately extensionless so that the Dockerfile's `COPY *.py /app/`
+leaves it out of the Variants image. Do not rename it to
+`dataproc_cluster_report.py`.
 
 ## A Hail script's own imports must be shipped to the cluster
 
@@ -266,3 +378,141 @@ Allow for leading whitespace, as above: `hail_gvs_import.py` imports `import_gvs
 inside a function. The list is transitive, so `GvsCreateVDS` ships `import_gvs_ploidy`
 because `import_gvs` imports it. `GvsCreateVDS` and `GvsMergeAndRescoreVDSes` ship
 their modules correctly and are the examples to copy.
+
+## Running a one-off Hail script needs no WDL and no image rebuild
+
+`GvsRunHailScript.wdl` takes its `script` and `secondary_scripts` as GCS
+paths and runs them on a Dataproc cluster through `run_in_hail_cluster.py`.
+A prototype or one-off analysis therefore needs only its files copied to the
+workspace bucket, including any GVS module it imports (see the section
+above). Nothing comes from the Variants image, so there is no rebuild and no
+tag bump. `script_arguments` is a `Map[String, String]` rendered as
+`--key value`. So every argument needs a value, a key cannot repeat, and a
+list has to be passed as one comma-separated value. In VS-2054 this ran the
+no-call set prototype on the AnVIL 3K VDS without a new workflow.
+
+The workflow reads the script when the task starts, so re-upload after
+editing. A stale copy in the bucket runs without complaint.
+
+## A dense MatrixTable has missing entries, and aggregations skip them
+
+`hl.vds.to_dense_mt` gives a sample a missing *entry*, not an entry with a
+missing `GT`, wherever it has neither a variant call nor a covering
+reference block. Hail leaves missing entries out of entry aggregations, as
+it does filtered ones. So `hl.agg.count_where(hl.is_missing(mt.GT))` counts
+only the samples whose entry exists with a missing `GT`, such as a call
+failing FT, and silently omits most no-calls. `call_stats` is unaffected,
+because a missing entry contributes nothing to AN either way, so AN still
+ties out while the no-call count is far too low. In VS-2054 a site reported
+15 no-calls before the fix, against a true count several times that.
+
+Call `mt.unfilter_entries()` before aggregating over anything that must see
+every sample. To test such an aggregation, compare it against a model that
+enumerates samples, not against another Hail aggregation over the same
+MatrixTable.
+
+## A row filter after `to_dense_mt` does not limit what Hail reads
+
+`hl.vds.to_dense_mt(vds)` followed by `mt.filter_rows(...)` on a locus
+condition densifies the whole VDS and then discards rows. The filter does
+not prune partitions. To restrict the work, restrict the VDS first:
+
+    chrx = hl.vds.filter_intervals(
+        vds, [hl.parse_locus_interval('chrX', reference_genome='GRCh38')])
+    mt = hl.vds.to_dense_mt(chrx)
+
+In VS-2054 the sample-table pass of `hail_create_nocall_sets.py` needed only
+chrX outside the pseudoautosomal regions, and filtered to it after
+densifying. Every test run had passed `contigs`, which restricts the VDS
+before the script's `main` sees it, so the pass was cheap and the defect
+invisible. The first genome-wide Foxtrot run left `contigs` unset and spent
+12 hours densifying all 119,189 partitions before starting chr1. The sign
+was a stage whose task total equaled the VDS's partition count while the
+output path held nothing but `run_parameters.json`. After the fix, a chr21
+and chrX run on AnVIL 3K rebuilt every table identical to the earlier run's.
+
+So when a script has an optional restriction such as `contigs`, check each
+pass for what it reads when the restriction is unset. A test run with the
+restriction set says nothing about that path.
+
+Two things make such a stall easier to see. Python block-buffers `print`
+when stdout is not a terminal, so a Dataproc job's progress lines can sit
+unwritten for hours: use `print(..., flush=True)`. And the output bucket is a
+better progress indicator than the log. For the no-call sets job,
+`samples.tsv` appears first, then one
+`nocall_sets_by_contig/<contig>.ht/_SUCCESS` per contig.
+
+## A cluster stuck in `CREATING` with every VM running
+
+A Dataproc create can hang with the master and both primary workers
+running, when a worker's HDFS datanode starts before the master VM exists.
+The datanode cannot resolve the master's hostname, and it never recovers
+once the master is up. The Dataproc agent then waits for a datanode that
+will not register. In VS-2054 a worker was created at 13:17:05 UTC and the
+master at 13:20:29; the worker's datanode started at 13:20:17. The cluster
+was still in `CREATING` 20 minutes later, with nothing new in the task's
+stderr after the `hailctl dataproc start` line. `run_in_hail_cluster.py`
+moves to its next create attempt only when hailctl returns, so the zone
+list does not help here. This is not a stockout or a quota failure, and the
+relaunch created its cluster normally.
+
+To tell it from a slow create, check three things, in the Terra project
+named by `--project` in the hailctl line:
+
+    gcloud dataproc clusters list --project <project> --region <region>
+    gcloud compute instances list --project <project> --filter='name~^<cluster>'
+    gcloud logging read 'resource.labels.cluster_name="<cluster>"
+      AND severity>=WARNING' --project <project> --freshness=1h --limit 20
+
+A create normally finishes in about five minutes. The signature of this
+failure is `Only 1 out of 2 minimum required datanodes running` from
+`google.dataproc.agent`, once a second, and `Problem connecting to server:
+<cluster>-m:8051` from one worker's `hadoop-hdfs-datanode` log every five
+seconds. Compare the VMs' creation times to confirm the order.
+
+The remedy is to abort the submission, delete the cluster and relaunch. An
+aborted task cannot delete its own cluster, so delete it by hand:
+
+    gcloud dataproc clusters delete <cluster> --project <project> --region <region>
+
+Terra can show the submission as `Aborting`, and the task as running, for
+several minutes after the VMs are gone. The Batch job's own state is the
+one to trust. In that run it went from
+`CANCELLATION_IN_PROGRESS` to `CANCELLED` <!-- check-us-spelling: ok -->
+in under three minutes, while Terra took longer to catch up.
+
+## Test a Hail aggregation locally on a synthetic MatrixTable
+
+A change to a row or entry aggregation can be checked under real Hail on a
+laptop, with no cluster and no image. CI has no Hail and the unit tests
+stub it, so this is a check to run by hand, not a test to commit.
+
+    python3 -m venv ~/.cache/hail-0.2.134-venv
+    ~/.cache/hail-0.2.134-venv/bin/pip install hail==0.2.134 \
+        google-cloud-storage google-cloud-bigquery
+
+The Google packages are there because `hail_create_vat_inputs` imports
+them. pip reports a protobuf conflict with Hail, which did no harm. Java 17
+works.
+
+Build the input as one row per locus and sample with `Table.parallelize`,
+then `to_matrix_table(row_key=['locus', 'alleles'], col_key=['s'])`. A
+`GT` of `None` gives a missing entry, as a dense MatrixTable has for a
+no-call. Compute the expected values in plain Python from the same rows.
+
+Three traps:
+
+1. Call `hl.init` before constructing any `hl.Locus`. Constructing one
+   starts Hail implicitly, and the explicit `hl.init` then fails with
+   `IllegalArgumentException: requirement failed` and nothing else.
+2. Hail writes `hail-<date>-<version>.log` into the working directory. Run
+   from outside the repo, or delete the logs before building an image or
+   committing.
+3. Run the same check against the script from `HEAD`
+   (`git show HEAD:<path>` into its own directory, first on `sys.path`) and
+   confirm it fails where the change should matter. Choose inputs where
+   old and new differ.
+
+In VS-2054 this checked `n_nondefault_ploidy` in `nocall_sets` on 8 samples
+and 10 loci: the changed script matched everywhere, and the old one failed
+the four non-PAR chrY loci.
