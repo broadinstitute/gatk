@@ -13,7 +13,7 @@ env:
   HELLBENDER_TEST_INPUTS: gs://hellbender-ci-input/
   HELLBENDER_TEST_STAGING: gs://hellbender-ci-test-logs/staging/
   HELLBENDER_TEST_LOGS: /hellbender-ci-test-logs/build_reports/
-  HELLBENDER_TEST_PROJECT: broad-dsde-dev
+  HELLBENDER_TEST_PROJECT: gatk-ci
   TEST_VERBOSITY: minimal
   REGISTRY: ghcr.io
   IMAGE_NAME: ${{ github.repository }}
