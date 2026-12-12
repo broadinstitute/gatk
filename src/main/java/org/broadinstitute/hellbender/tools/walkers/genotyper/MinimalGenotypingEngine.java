@@ -43,8 +43,7 @@ public final class MinimalGenotypingEngine extends GenotypingEngine<StandardCall
      * @param doAlleleSpecificCalcs Whether to calculate genotyping annotations needed for allele specific annotations
      */
     public MinimalGenotypingEngine(final StandardCallerArgumentCollection configuration, final SampleList samples, boolean doAlleleSpecificCalcs ) {
-        super(configuration, samples, doAlleleSpecificCalcs);
-        dragstrParams = null;
+        this(configuration, samples, doAlleleSpecificCalcs, null);
     }
 
     /**
@@ -55,7 +54,14 @@ public final class MinimalGenotypingEngine extends GenotypingEngine<StandardCall
      * @param doAlleleSpecificCalcs Whether to calculate genotyping annotations needed for allele specific annotations
      */
     public MinimalGenotypingEngine(final StandardCallerArgumentCollection configuration, final SampleList samples, boolean doAlleleSpecificCalcs, final DragstrParams dragstrParams) {
-        super(configuration, samples, doAlleleSpecificCalcs);
+        this(configuration, samples, doAlleleSpecificCalcs, dragstrParams, null);
+    }
+
+    /** Share deletion history with another engine in the same coordinate-ordered traversal. */
+    public MinimalGenotypingEngine(final StandardCallerArgumentCollection configuration, final SampleList samples,
+                                   final boolean doAlleleSpecificCalcs, final DragstrParams dragstrParams,
+                                   final MinimalGenotypingEngine deletionHistorySource) {
+        super(configuration, samples, doAlleleSpecificCalcs, deletionHistorySource);
         this.dragstrParams = dragstrParams;
     }
 
