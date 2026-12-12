@@ -341,7 +341,7 @@ public abstract class SamFileTester implements CommandLineProgramTester {
     private File createInputFile() {
         // Create the input file
         final File input = new File(outputDir, "input.bam");
-        try (final SAMFileWriter writer = new SAMFileWriterFactory().setCreateIndex(true).makeBAMWriter(samRecordSetBuilder.getHeader(), true, input)) {
+        try (final SAMFileWriter writer = new SAMFileWriterFactory().setCreateIndex(true).makeBAMWriter(samRecordSetBuilder.getHeader(), true, input.toPath())) {
             samRecordSetBuilder.getRecords().forEach(writer::addAlignment);
         }
         return input;

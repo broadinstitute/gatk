@@ -1114,11 +1114,7 @@ public class HaplotypeCallerEngine implements AssemblyRegionEvaluator {
         haplotypeBAMWriter.ifPresent(HaplotypeBAMWriter::close);
         assembledEventMapVcfOutputWriter.ifPresent(writer -> {assembledEventMapVariants.get().forEach(event -> writer.add(event)); writer.close();});
         if ( referenceReader != null) {
-            try {
-                referenceReader.close();
-            } catch (IOException e) {
-                throw new RuntimeIOException(e);
-            }
+            referenceReader.close();
         }
 
         if (assemblyDebugOutStream != null) {

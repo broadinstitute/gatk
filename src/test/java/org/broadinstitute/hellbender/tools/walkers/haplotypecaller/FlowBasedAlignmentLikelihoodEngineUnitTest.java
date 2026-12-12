@@ -28,7 +28,7 @@ public class FlowBasedAlignmentLikelihoodEngineUnitTest extends GATKBaseTest {
 
         // create engine, reads
         final Path                          inputFile = FileSystems.getDefault().getPath(inputDir, "sample.bam");
-        final SamReader                     reader = SamReaderFactory.makeDefault().open(new File(inputFile.toString()));
+        final SamReader                     reader = SamReaderFactory.makeDefault().open(new File(inputFile.toString()).toPath());
         final List<GATKRead>                reads = getTestReads(reader);
 
         // build test data

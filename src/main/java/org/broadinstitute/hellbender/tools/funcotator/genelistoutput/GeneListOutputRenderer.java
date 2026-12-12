@@ -100,7 +100,7 @@ public class GeneListOutputRenderer extends OutputRenderer {
         Utils.nonNull(excludedOutputFields);
         Utils.nonNull(toolVersion);
         Utils.nonNull(outputFilePath);
-        IOUtil.assertFileIsWritable(outputFilePath.toFile());
+        IOUtil.assertFileIsWritable(outputFilePath);
 
         geneExonToVariantFuncotationMap = new TreeMap<>(new PairedSimpleNaturalComparator<>());
 

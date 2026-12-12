@@ -86,7 +86,7 @@ public class GATKSVVCFUtilsUnitTest extends GATKBaseTest {
 
     @Test(dataProvider = "svVcfFiles", groups = "sv")
     public void checkTestVcfFiles(final Path svVCFFilePath) {
-        try (final VCFFileReader reader = new VCFFileReader(svVCFFilePath.toFile(), false)) {
+        try (final VCFFileReader reader = new VCFFileReader(svVCFFilePath.toFile().toPath(), false)) {
             final VCFHeader fileHeader = reader.getFileHeader();
             Assert.assertNotNull(fileHeader.getSequenceDictionary());
 

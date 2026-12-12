@@ -207,7 +207,7 @@ public final class MultiVariantDataSourceUnitTest extends GATKBaseTest {
         featureInputs.add(new FeatureInput<>(vcf2.getAbsolutePath(), "interleavedVariants_2"));
 
         final Map<String, String> variantToSource = new HashMap<>();
-        try (VCFFileReader reader = new VCFFileReader(vcf1)) {
+        try (VCFFileReader reader = new VCFFileReader(vcf1.toPath())) {
             reader.iterator().stream().forEach(vc -> {
                 String key = getKey(vc);
                 Assert.assertFalse(variantToSource.containsKey(key));
@@ -215,7 +215,7 @@ public final class MultiVariantDataSourceUnitTest extends GATKBaseTest {
             });
         }
 
-        try (VCFFileReader reader = new VCFFileReader(vcf2)) {
+        try (VCFFileReader reader = new VCFFileReader(vcf2.toPath())) {
             reader.iterator().stream().forEach(vc -> {
                 String key = getKey(vc);
                 Assert.assertFalse(variantToSource.containsKey(key));

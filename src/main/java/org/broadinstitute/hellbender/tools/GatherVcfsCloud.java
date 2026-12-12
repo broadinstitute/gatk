@@ -155,7 +155,7 @@ public final class GatherVcfsCloud extends CommandLineProgram {
             }
         }
 
-        IOUtil.assertFileIsWritable(output);
+        IOUtil.assertFileIsWritable(output.toPath());
 
         final SAMSequenceDictionary sequenceDictionary = getHeader(inputPaths.get(0)).getSequenceDictionary();
 
@@ -306,7 +306,7 @@ public final class GatherVcfsCloud extends CommandLineProgram {
                                              final int progressLoggerFrequency) {
         final EnumSet<Options> options = EnumSet.copyOf(VariantContextWriterBuilder.DEFAULT_OPTIONS);
         if (createIndex) options.add(Options.INDEX_ON_THE_FLY); else options.remove(Options.INDEX_ON_THE_FLY);
-        try (final VariantContextWriter out = new VariantContextWriterBuilder().setOutputFile(outputFile)
+        try (final VariantContextWriter out = new VariantContextWriterBuilder().setOutputPath(outputFile.toPath())
                 .setReferenceDictionary(sequenceDictionary).setOptions(options).build()) {
 
             final ProgressLogger progress = new ProgressLogger(log, progressLoggerFrequency);

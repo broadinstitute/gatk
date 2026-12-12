@@ -292,7 +292,7 @@ public final class FilterIntervals extends CommandLineProgram {
         logger.info(String.format("Writing filtered intervals to %s...", outputFilteredIntervalsFile.getAbsolutePath()));
         final IntervalList filteredIntervalList = new IntervalList(filteredIntervals.getMetadata().getSequenceDictionary());
         filteredIntervals.getIntervals().forEach(i -> filteredIntervalList.add(new Interval(i)));
-        filteredIntervalList.write(outputFilteredIntervalsFile);
+        filteredIntervalList.write(outputFilteredIntervalsFile.toPath());
 
         logger.info(String.format("%s complete.", getClass().getSimpleName()));
 

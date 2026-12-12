@@ -20,7 +20,7 @@ public class FlowBasedReadUtilsUnitTest extends GATKBaseTest{
         final String inputDir = testResourceDir + "/input/";
 
         final Path inputFile = FileSystems.getDefault().getPath(inputDir, "sample_mc.bam");
-        final SamReader reader = SamReaderFactory.makeDefault().open(new File(inputFile.toString()));
+        final SamReader reader = SamReaderFactory.makeDefault().open(new File(inputFile.toString()).toPath());
         SAMFileHeader header = reader.getFileHeader();
         SAMReadGroupRecord rg1 = header.getReadGroup("UGAv3-72");
         FlowBasedReadUtils.ReadGroupInfo frg1 = new FlowBasedReadUtils.ReadGroupInfo(rg1);
@@ -51,7 +51,7 @@ public class FlowBasedReadUtilsUnitTest extends GATKBaseTest{
         final String inputDir = testResourceDir + "/input/";
 
         final Path inputFile = FileSystems.getDefault().getPath(inputDir, "non_flow_reads_with_tp.bam");
-        final SamReader reader = SamReaderFactory.makeDefault().open(new File(inputFile.toString()));
+        final SamReader reader = SamReaderFactory.makeDefault().open(new File(inputFile.toString()).toPath());
         SAMFileHeader header = reader.getFileHeader();
         SAMRecord read = reader.iterator().next();
         GATKRead gread = new SAMRecordToGATKReadAdapter(read);

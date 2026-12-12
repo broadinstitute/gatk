@@ -3598,9 +3598,9 @@ public class GencodeGtfCodecUnitTest extends GATKBaseTest {
         Files.copy(originalTestFile.toPath(), testFile.toPath(), StandardCopyOption.REPLACE_EXISTING);
 
         // Create our Index:
-        final File indexFile = Tribble.indexFile(testFile);
-        final Index index = IndexFactory.createDynamicIndex(testFile, codec, IndexFactory.IndexBalanceApproach.FOR_SEEK_TIME);
-        index.write(indexFile);
+        final File indexFile = new File(Tribble.indexFile(testFile.getAbsolutePath()));
+        final Index index = IndexFactory.createDynamicIndex(testFile.toPath(), codec, IndexFactory.IndexBalanceApproach.FOR_SEEK_TIME);
+        index.write(indexFile.toPath());
 
         // Make sure it works:
         testIndexHelper(contig, start, end, numExpectedGenes, testFile);

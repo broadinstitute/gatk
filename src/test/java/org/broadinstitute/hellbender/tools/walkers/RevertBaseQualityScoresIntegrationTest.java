@@ -28,7 +28,7 @@ public class RevertBaseQualityScoresIntegrationTest extends CommandLineProgramTe
     }
 
     private static boolean hasOriginalQualScores( final File bam ) throws IOException {
-        try ( final SamReader reader = SamReaderFactory.makeDefault().open(bam) ) {
+        try ( final SamReader reader = SamReaderFactory.makeDefault().open(bam.toPath()) ) {
             for ( SAMRecord read : reader ) {
                 final byte[] originalBaseQualities = read.getOriginalBaseQualities();
                 Assert.assertNotNull(originalBaseQualities);

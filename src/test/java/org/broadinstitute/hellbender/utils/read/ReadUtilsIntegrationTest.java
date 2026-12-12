@@ -1,5 +1,6 @@
 package org.broadinstitute.hellbender.utils.read;
 
+import htsjdk.samtools.util.IOUtil;
 import htsjdk.samtools.SAMFileHeader;
 import htsjdk.samtools.SAMFileWriter;
 import htsjdk.samtools.SAMRecord;
@@ -54,7 +55,7 @@ public class ReadUtilsIntegrationTest extends GATKBaseTest {
     final Path md5Path = BucketUtils.getPathOnGcs(outputPathName + ".md5");
     final Path referencePath = referenceFile == null ? null : referenceFile.toPath();
 
-    try (final SamReader samReader = SamReaderFactory.makeDefault().referenceSequence(referenceFile).open(bamFile)) {
+    try (final SamReader samReader = SamReaderFactory.makeDefault().referenceSequence(IOUtil.toPath(referenceFile)).open(bamFile.toPath())) {
 
       final SAMFileHeader header = samReader.getFileHeader();
       if (expectIndex) { // ensure test condition
@@ -76,8 +77,8 @@ public class ReadUtilsIntegrationTest extends GATKBaseTest {
     // Check the written reads round-trip back to the original SAM. htsjdk 5.0.0 (htslib-compatible)
     // regenerates NM/MD and recomputes TLEN when reading CRAM, so those derived fields are normalized
     // before comparison; everything else must survive the round-trip unchanged.
-    try (final SamReader samReader = SamReaderFactory.makeDefault().referenceSequence(referenceFile).open(bamFile);
-        final SamReader outputReader = SamReaderFactory.makeDefault().referenceSequence(referenceFile).open(outputPath)) {
+    try (final SamReader samReader = SamReaderFactory.makeDefault().referenceSequence(IOUtil.toPath(referenceFile)).open(bamFile.toPath());
+        final SamReader outputReader = SamReaderFactory.makeDefault().referenceSequence(IOUtil.toPath(referenceFile)).open(outputPath)) {
       final Iterator<SAMRecord> expectedIt = samReader.iterator();
       final Iterator<SAMRecord> actualIt = outputReader.iterator();
       while (expectedIt.hasNext() && actualIt.hasNext()) {

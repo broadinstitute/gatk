@@ -51,7 +51,7 @@ public class CollectF1R2CountsIntegrationTest extends CommandLineProgramTest {
         final File refHistogramFile = F1R2CountsCollector.getRefHistogramsFromExtractedTar(extractedDir).stream().findFirst().get();
 
         final MetricsFile<?, Integer> referenceSiteMetrics = new MetricsFile<>();
-        final Reader in = IOUtil.openFileForBufferedReading(refHistogramFile);
+        final Reader in = IOUtil.openFileForBufferedReading(refHistogramFile.toPath());
         referenceSiteMetrics.read(in);
         CloserUtil.close(in);
 
@@ -156,12 +156,12 @@ public class CollectF1R2CountsIntegrationTest extends CommandLineProgramTest {
         final File altHistogramFile = F1R2CountsCollector.getAltHistogramsFromExtractedTar(extractedDir).stream().findFirst().get();
 
         final MetricsFile<?, Integer> referenceSiteMetrics = new MetricsFile<>();
-        final Reader in = IOUtil.openFileForBufferedReading(altHistogramFile);
+        final Reader in = IOUtil.openFileForBufferedReading(altHistogramFile.toPath());
         referenceSiteMetrics.read(in);
         CloserUtil.close(in);
 
         final MetricsFile<?, Integer> altSiteMetrics = new MetricsFile<>();
-        final Reader altMetricsReader = IOUtil.openFileForBufferedReading(altHistogramFile);
+        final Reader altMetricsReader = IOUtil.openFileForBufferedReading(altHistogramFile.toPath());
         altSiteMetrics.read(altMetricsReader);
         CloserUtil.close(altMetricsReader);
 
