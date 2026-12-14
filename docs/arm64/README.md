@@ -60,7 +60,8 @@ architectures (only `StrictMath.*` is, and GATK uses `Math.*`). So:
       produced a valid BGZF BAM natively (pure-Java `JdkDeflater` path, no Rosetta).
 - [~] **Track B — native library rebuilds** (scripts in `scripts/arm64/`, jars in mavenLocal,
       enabled with `-DuseArm64Natives=true`):
-  - [x] **MUMmer** — bundled arm64 binaries, bit-identical (`MummerExecutorUnitTest` 4/4).
+  - [ ] **MUMmer** — not bundled: an arm64 build is bit-identical (`MummerExecutorUnitTest` 4/4),
+        but this PR does not add a binary zip to the repository; see `native-libs.md`.
   - [x] **gatk-bwamem-jni** `1.0.4-arm64` (sse2neon) — bit-identical alignments (7/7).
   - [x] **gatk-fermilite-jni** `1.2.0-arm64` (sse2neon) — bit-identical assembly (2/2).
   - [x] **GKL** `0.9.1-arm64` — NEON PairHMM (SIMDe). **Default = speed** (per user); matches x86

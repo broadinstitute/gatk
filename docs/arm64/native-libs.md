@@ -128,10 +128,12 @@ crash) when a CNV tool calls that specific `H5*` function. So it must be built s
 Robust alternative: build the **CISD jhdf5 2.11.0** source directly (it produces exactly these
 `ncsa` symbols), then repackage — heavier build but no signature-matching guesswork.
 
-## MUMmer 4.0.0rc1 (bundled in GATK, not a jar)
-Compile from source on arm64-mac, zip `nucmer`/`delta-filter`/`show-snps` with the same layout
-as the existing x86 zip, and drop it at
-`src/main/resources/org/broadinstitute/hellbender/utils/alignment/MUMmer-4.0.0rc1_mac_aarch64.zip`.
-`MummerExecutor` already selects it on arm64 once present.
+## MUMmer 4.0.0rc1 (not bundled for arm64)
+This PR does not commit an arm64 MUMmer zip. On arm64 macOS, `CompareReferences --mode
+FULL_ALIGNMENT` fails with a message saying so, and every other tool is unaffected. To run it
+locally, compile MUMmer 4.0.0rc1 from source, zip `nucmer`/`delta-filter`/`show-snps` with the
+same layout as the existing x86 zip, and put it on the classpath as
+`org/broadinstitute/hellbender/utils/alignment/MUMmer-4.0.0rc1_mac_aarch64.zip`;
+`MummerExecutor` selects it when present. How GATK should ship MUMmer is a separate question.
 
 Verify: `CompareReferences --mode FULL_ALIGNMENT` on two small references.

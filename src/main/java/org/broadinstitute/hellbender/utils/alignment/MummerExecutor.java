@@ -59,7 +59,7 @@ public final class MummerExecutor {
                 return MUMMER_AARCH64_MAC_BINARIES_ZIPFILE;
             }
             throw new UserException("Unable to run MUMmer aligner: a native aarch64 (Apple Silicon) MUMmer " +
-                    "distribution has not yet been bundled with GATK. Build it as described in docs/arm64/native-libs.md " +
+                    "distribution is not bundled with GATK. Build it as described in docs/arm64/native-libs.md " +
                     "and place " + MUMMER_AARCH64_MAC_BINARIES_ZIPFILE + " on the classpath, or run GATK under x86_64 " +
                     "Rosetta emulation for CompareReferences --mode FULL_ALIGNMENT.");
         }
