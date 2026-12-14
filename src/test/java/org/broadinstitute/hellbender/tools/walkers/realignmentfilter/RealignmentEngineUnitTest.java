@@ -12,6 +12,7 @@ import org.broadinstitute.hellbender.utils.read.GATKRead;
 import org.testng.Assert;
 import org.testng.annotations.Test;
 
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.List;
@@ -99,6 +100,38 @@ public class RealignmentEngineUnitTest {
         final List<BwaMemAlignment> mateAlignments3 = Arrays.asList(aln3, aln4, aln7, aln8, aln10);
         final List<Pair<BwaMemAlignment, BwaMemAlignment>> pairs3 = findPlausiblePairs(readAlignments3, mateAlignments3, maxFragmentLength);
         Assert.assertEquals(pairs3.size(),4);
+    }
+
+    // BwaMemAlignment hashes by identity, so each repeat gives the hash sets another order, and the result must not follow it
+    @Test
+    public void testFindJointAlignmentsIsDeterministic() {
+        final int maxFragmentLength = 1000;
+        final int repeats = 50;
+
+        for (int n = 0; n < repeats; n++) {
+            // three alignments of the first unitig, far apart, each within a fragment length of two alignments of the second
+            // unitig that have the same score: the one that starts first is chosen
+            final List<BwaMemAlignment> firstUnitig = Arrays.asList(makeAlignment(0, 90, 50000, false),
+                    makeAlignment(1, 90, 10000, false), makeAlignment(0, 90, 10000, false));
+            final List<BwaMemAlignment> expectedMates = Arrays.asList(makeAlignment(0, 80, 50100, false),
+                    makeAlignment(1, 80, 10100, false), makeAlignment(0, 80, 10100, false));
+            final List<BwaMemAlignment> secondUnitig = new ArrayList<>();
+            for (final BwaMemAlignment mate : expectedMates) {
+                secondUnitig.add(makeAlignment(mate.getRefId(), 80, mate.getRefStart() + 200, false));
+                secondUnitig.add(mate);
+                secondUnitig.add(makeAlignment(mate.getRefId(), 70, mate.getRefStart() - 50, false));
+            }
+
+            final List<List<BwaMemAlignment>> jointAlignments =
+                    RealignmentEngine.findJointAlignments(Arrays.asList(secondUnitig, firstUnitig), maxFragmentLength);
+
+            // the joint alignments are in the order of the alignments of the unitig with the fewest alignments
+            Assert.assertEquals(jointAlignments.size(), firstUnitig.size());
+            for (int i = 0; i < firstUnitig.size(); i++) {
+                Assert.assertSame(jointAlignments.get(i).get(0), firstUnitig.get(i));
+                Assert.assertSame(jointAlignments.get(i).get(1), expectedMates.get(i));
+            }
+        }
     }
 
     private GATKRead makeRead(final String name, final int alignmentStart, final String baseString, final String cigar ) {
