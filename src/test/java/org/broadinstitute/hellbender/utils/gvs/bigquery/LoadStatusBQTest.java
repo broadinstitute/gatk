@@ -13,7 +13,7 @@ import java.util.UUID;
 
 public class LoadStatusBQTest extends GATKBaseTest {
 
-    private static final String BIGQUERY_TEST_PROJECT = "broad-dsde-dev";
+    private static final String BIGQUERY_TEST_PROJECT = "gatk-ci";
     private static final String BIGQUERY_TEST_DATASET = "gatk_bigquery_test_dataset";
 
     private static final String uuid =  UUID.randomUUID().toString().replace('-', '_');
