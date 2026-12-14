@@ -187,6 +187,7 @@ public final class ReferenceConfidenceVariantContextMerger {
             addReferenceConfidenceAttributes(vcWithNewAlleles, annotationMap);
         }
 
+        removeStaleGqSummaries(vcs, loc, genotypes, samplesAreUniquified, annotationMap);
         final Map<String, Object> attributes = mergeAttributes(depth, allelesList, annotationMap);
 
         final String ID = rsIDs.isEmpty() ? VCFConstants.EMPTY_ID_FIELD : String.join(",", rsIDs);
@@ -357,6 +358,38 @@ public final class ReferenceConfidenceVariantContextMerger {
             return vc.getGenotypes().stream()
                     .mapToInt(ReferenceConfidenceVariantContextMerger::getBestDepthValue)
                     .sum();
+        }
+    }
+
+    private static void removeStaleGqSummaries(final List<VariantContext> inputs, final Locatable loc,
+                                              final GenotypesContext genotypes, final boolean uniquifySamples,
+                                              final Map<String, List<?>> annotationMap) {
+        final String mean = GATKVCFConstants.GQ_MEAN_KEY;
+        final String deviation = GATKVCFConstants.GQ_STDEV_KEY;
+        if (!annotationMap.containsKey(mean) && !annotationMap.containsKey(deviation)) {
+            return;
+        }
+        // Only exact-start records contribute INFO, while spanning records can also contribute GQs.
+        final String missing = VCFConstants.MISSING_VALUE_v4;
+        final List<VariantContext> sources = inputs.stream().filter(vc -> vc.getStart() == loc.getStart())
+                .filter(vc -> !missing.equals(vc.getAttribute(mean, missing))
+                        || !missing.equals(vc.getAttribute(deviation, missing))).limit(2).toList();
+        final VariantContext source = sources.size() == 1 ? sources.get(0) : null;
+        final long count = genotypes.stream().filter(Genotype::hasGQ).count();
+        if (source == null || count == 0 || count != source.getGenotypes().stream().filter(Genotype::hasGQ).count()
+                || source.getGenotypes().stream().filter(Genotype::hasGQ).anyMatch(g -> {
+                    final Genotype merged = genotypes.get(mergedSampleName(g, source, uniquifySamples));
+                    return merged == null || merged.getGQ() != g.getGQ();
+                })) {
+            annotationMap.remove(mean);
+            annotationMap.remove(deviation);
+            return;
+        }
+        if (annotationMap.getOrDefault(mean, Collections.emptyList()).size() != 1) {
+            annotationMap.remove(mean);
+        }
+        if (count < 2 || annotationMap.getOrDefault(deviation, Collections.emptyList()).size() != 1) {
+            annotationMap.remove(deviation);
         }
     }
 
@@ -550,6 +583,10 @@ public final class ReferenceConfidenceVariantContextMerger {
     }
 
 
+    private static String mergedSampleName(final Genotype genotype, final VariantContext source, final boolean uniquifySamples) {
+        return uniquifySamples ? genotype.getSampleName() + "." + source.getSource() : genotype.getSampleName();
+    }
+
     /**
      * Merge into the context a new genotype represented by the given VariantContext for the provided list of target alleles.
      * This method assumes that none of the alleles in the VC overlaps with any of the alleles in the set.
@@ -571,12 +608,7 @@ public final class ReferenceConfidenceVariantContextMerger {
         final int[][] genotypeIndexMapsByPloidy = new int[maximumPloidy + 1][];
 
         for ( final Genotype g : vc.getGenotypes() ) {
-            final String name;
-            if (samplesAreUniquified) {
-                name = g.getSampleName() + "." + vc.getSource();
-            } else {
-                name = g.getSampleName();
-            }
+            final String name = mergedSampleName(g, vc, samplesAreUniquified);
             final int ploidy = g.getPloidy();
             final GenotypeBuilder genotypeBuilder = new GenotypeBuilder(g);
             if (!doSomaticMerge) {

@@ -2,6 +2,7 @@ package org.broadinstitute.hellbender.tools.walkers;
 
 import htsjdk.samtools.util.Locatable;
 import htsjdk.variant.variantcontext.*;
+import htsjdk.variant.vcf.VCFConstants;
 import htsjdk.variant.vcf.VCFHeader;
 import org.broadinstitute.hellbender.exceptions.UserException;
 import org.broadinstitute.hellbender.tools.walkers.annotator.VariantAnnotatorEngine;
@@ -42,6 +43,61 @@ public class ReferenceConfidenceVariantContextMergerUnitTest extends GATKBaseTes
 
     private static VariantAnnotatorEngine getAnnotationEngine() {
         return new VariantAnnotatorEngine(VariantContextTestUtils.getAllAnnotations(), null, Collections.emptyList(), false, false);
+    }
+
+    @Test
+    public void testGqSummariesRequireAllMergedContributors() {
+        final String mean = GATKVCFConstants.GQ_MEAN_KEY;
+        final String deviation = GATKVCFConstants.GQ_STDEV_KEY;
+        final VCFHeader header = new VCFHeader();
+        header.addMetaDataLine(GATKVCFHeaderLines.getInfoLine(mean));
+        header.addMetaDataLine(GATKVCFHeaderLines.getInfoLine(deviation));
+        final ReferenceConfidenceVariantContextMerger merger = new ReferenceConfidenceVariantContextMerger(getAnnotationEngine(), header);
+        final SimpleInterval locus = new SimpleInterval("fabricated", 65, 65);
+        final Genotype a = new GenotypeBuilder("a", List.of(Aref, C)).GQ(80).make();
+        final Genotype b = new GenotypeBuilder("b", List.of(Aref, Aref)).GQ(90).make();
+        final VariantContext exact = new VariantContextBuilder("exact", "fabricated", 65, 65, List.of(Aref, C, Allele.NON_REF_ALLELE))
+                .genotypes(a).attribute(mean, 80.0).make();
+        final VariantContext spanning = new VariantContextBuilder("spanning", "fabricated", 60, 65, List.of(Aref, Allele.NON_REF_ALLELE))
+                .genotypes(b).attribute("END", 65).make();
+
+        final VariantContext overlap = merger.merge(List.of(exact, spanning), locus, (byte) 'A', true, false);
+        Assert.assertEquals(overlap.getGenotype("a").getGQ(), 80);
+        Assert.assertEquals(overlap.getGenotype("b").getGQ(), 90);
+        Assert.assertFalse(overlap.hasAttribute(mean), "A partial-source GQ mean survived the merge");
+
+        final VariantContext sameStart = new VariantContextBuilder(spanning).start(65).rmAttribute("END").attribute(mean, 90.0).make();
+        Assert.assertFalse(merger.merge(List.of(exact, sameStart), locus, (byte) 'A', true, false).hasAttribute(mean),
+                "Multiple summary sources must not be combined by median");
+
+        final VariantContext noGq = new VariantContextBuilder(spanning).genotypes(new GenotypeBuilder(b).noGQ().make()).make();
+        final VariantContext oneContributor = merger.merge(List.of(exact, noGq), locus, (byte) 'A', true, false);
+        Assert.assertEquals(oneContributor.getAttributeAsDouble(mean, -1), 80.0);
+        Assert.assertFalse(oneContributor.hasAttribute(deviation));
+
+        final VariantContext noGqAtLocus = new VariantContextBuilder(noGq).start(65).rmAttribute("END").make();
+        final VariantContext missingMean = new VariantContextBuilder(noGqAtLocus)
+                .attribute(mean, VCFConstants.MISSING_VALUE_v4).make();
+        final VariantContext retainedMean = merger.merge(List.of(exact, missingMean), locus, (byte) 'A', true, false);
+        Assert.assertEquals(retainedMean.getAttributeAsDouble(mean, -1), 80.0, "A missing mean is not a summary source");
+        Assert.assertFalse(retainedMean.hasAttribute(deviation));
+        final VariantContext missingMeanWithGq = new VariantContextBuilder(missingMean).genotypes(b).make();
+        Assert.assertFalse(merger.merge(List.of(exact, missingMeanWithGq), locus, (byte) 'A', true, false).hasAttribute(mean));
+
+        final VariantContext complete = new VariantContextBuilder(exact).genotypes(a, b)
+                .attribute(mean, 85.0).attribute(deviation, 7.07).make();
+        final Genotype c = new GenotypeBuilder("c", List.of(Allele.NO_CALL, Allele.NO_CALL)).make();
+        final VariantContext missingDeviation = new VariantContextBuilder(noGqAtLocus).genotypes(c)
+                .attribute(deviation, VCFConstants.MISSING_VALUE_v4).make();
+        final VariantContext retainedSummaries = merger.merge(List.of(complete, missingDeviation), locus, (byte) 'A', true, false);
+        Assert.assertEquals(retainedSummaries.getAttributeAsDouble(mean, -1), 85.0);
+        Assert.assertEquals(retainedSummaries.getAttributeAsDouble(deviation, -1), 7.07);
+
+        final VariantContext renamed = merger.merge(List.of(complete), locus, (byte) 'A', true, true);
+        Assert.assertEquals(renamed.getGenotype("a.exact").getGQ(), 80);
+        Assert.assertEquals(renamed.getGenotype("b.exact").getGQ(), 90);
+        Assert.assertEquals(renamed.getAttributeAsDouble(mean, -1), 85.0);
+        Assert.assertEquals(renamed.getAttributeAsDouble(deviation, -1), 7.07);
     }
 
     @Test(dataProvider = "referenceConfidenceMergeData")
