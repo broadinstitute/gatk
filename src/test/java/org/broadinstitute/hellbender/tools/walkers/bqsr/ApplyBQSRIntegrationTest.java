@@ -201,7 +201,7 @@ public final class ApplyBQSRIntegrationTest extends CommandLineProgramTest {
         argsForGATKRecalibrator.add("read-filter", "ReadGroupBlackListReadFilter");
         argsForGATKRecalibrator.add(ReadFilterArgumentDefinitions.READ_GROUP_BLACK_LIST_LONG_NAME, "PU:" + readGroupToFilterOut);
         argsForGATKRecalibrator.add(BaseRecalibrator.KNOWN_SITES_ARG_FULL_NAME,  knownSites);
-        argsForGATKRecalibrator.addReference(GCS_b37_CHR20_21_REFERENCE);
+        argsForGATKRecalibrator.addReference(b37_reference_20_21);
         argsForGATKRecalibrator.add(ApplyBQSRArgumentCollection.USE_ORIGINAL_QUALITIES_LONG_NAME, true);
         runCommandLine(argsForGATKRecalibrator, BaseRecalibrator.class.getSimpleName());
 
