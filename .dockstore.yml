@@ -91,8 +91,6 @@ workflows:
    - name: GvsAssignIds
      subclass: WDL
      primaryDescriptorPath: /scripts/variantstore/wdl/GvsAssignIds.wdl
-     testParameterFiles:
-         - /scripts/variantstore/wdl/GvsAssignIds.example.inputs.json
      filters:
          branches:
              - master
@@ -120,8 +118,6 @@ workflows:
    - name: GvsCreateFilterSet
      subclass: WDL
      primaryDescriptorPath: /scripts/variantstore/wdl/GvsCreateFilterSet.wdl
-     testParameterFiles:
-         - /scripts/variantstore/wdl/GvsCreateFilterSet.example.inputs.json
      filters:
          branches:
              - master
@@ -140,8 +136,6 @@ workflows:
    - name: GvsCreateTables
      subclass: WDL
      primaryDescriptorPath: /scripts/variantstore/wdl/GvsCreateTables.wdl
-     testParameterFiles:
-         - /scripts/variantstore/wdl/GvsCreateTables.example.inputs.json
      filters:
          branches:
              - master
@@ -242,8 +236,6 @@ workflows:
    - name: GvsPrepareRangesCallset
      subclass: WDL
      primaryDescriptorPath: /scripts/variantstore/wdl/GvsPrepareRangesCallset.wdl
-     testParameterFiles:
-         - /scripts/variantstore/wdl/GvsPrepareRangesCallset.example.inputs.json
      filters:
          branches:
              - master
@@ -273,7 +265,7 @@ workflows:
      subclass: WDL
      primaryDescriptorPath: /scripts/variantstore/variant-annotations-table/GvsValidateVAT.wdl
      testParameterFiles:
-         - /scripts/variantstore/variant-annotations-table/GvsValidateVat.example.inputs.json
+         - /scripts/variantstore/variant-annotations-table/GvsValidateVAT.example.inputs.json
      filters:
          branches:
              - master
