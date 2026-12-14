@@ -3,7 +3,9 @@ package org.broadinstitute.hellbender.tools.reference;
 import org.broadinstitute.hellbender.CommandLineProgramTest;
 import org.broadinstitute.hellbender.exceptions.UserException;
 import org.broadinstitute.hellbender.testutils.IntegrationTestSpec;
+import org.broadinstitute.hellbender.utils.NativeUtils;
 import org.broadinstitute.hellbender.utils.io.IOUtils;
+import org.testng.SkipException;
 import org.testng.annotations.DataProvider;
 import org.testng.annotations.Test;
 
@@ -284,6 +286,9 @@ public class CompareReferencesIntegrationTest extends CommandLineProgramTest {
 
     @Test(dataProvider = "fullAlignmentData")
     public void testFullAlignmentMode(File ref1, File ref2, String actualOutputFileName, File expectedOutput) throws IOException{
+        if (!NativeUtils.runningOn64BitX86Architecture()) {
+            throw new SkipException("MUMmer is bundled for x86_64 only");
+        }
         final File output = IOUtils.createTempDir("tempDirFullAlignment");
 
         final String[] args = new String[] {"-R", ref1.getAbsolutePath() , "-refcomp", ref2.getAbsolutePath(), "-base-comparison", "FULL_ALIGNMENT", "-base-comparison-output", output.getAbsolutePath()};
