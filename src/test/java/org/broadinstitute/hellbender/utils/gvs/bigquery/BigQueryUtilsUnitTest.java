@@ -12,7 +12,7 @@ import java.util.*;
  */
 public class BigQueryUtilsUnitTest extends GATKBaseTest {
 
-    private static final String BIGQUERY_TEST_PROJECT = "broad-dsde-dev";
+    private static final String BIGQUERY_TEST_PROJECT = "gatk-ci";
     private static final String BIGQUERY_TEST_DATASET = "gatk_bigquery_test_dataset";
     private static final String BIGQUERY_TEST_TABLE = "gatk_bigquery_test_table1";
     private static final String BIGQUERY_FULLY_QUALIFIED_TABLE = String.format("%s.%s.%s",
