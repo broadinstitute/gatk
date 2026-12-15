@@ -43,7 +43,7 @@ workflow GvsCreateVrsIdTable {
             help: "A vid is public, and gets a row, when its gvs_all_sc is greater than this. Set it explicitly on AoU runs: it decides what the public artifact contains, and the DRC sets it (VS-2060)."
         }
         output_table_name: {
-            help: "The BigQuery table to create in `project_id`.`dataset_name`. It must not already exist; the run checks this before computing anything. Two working tables are created beside it: `<output_table_name>_public_vids`, which expires after a day, and `<output_table_name>_load`, which the IDs are loaded and checked in and which is copied to `output_table_name` only after every check and upload has passed. A failed run therefore leaves no `output_table_name` to block a rerun; it may leave `<output_table_name>_load`, which a rerun replaces."
+            help: "The BigQuery table to create in `project_id`.`dataset_name`. It must not already exist; the run checks this before computing anything. Two working tables are created beside it: `<output_table_name>_public_vids`, which expires after a day, and `<output_table_name>_load`, which the IDs are loaded and checked in and which is copied to `output_table_name` only after every check and upload has passed. A run that fails before the copy therefore leaves no `output_table_name` to block a rerun; if a run fails with \"already exists\", compare the table's description with `<output_file_basename>.metadata.json`; if they match, the table is complete. A failed run may leave `<output_table_name>_load`, which a rerun replaces."
         }
         output_gcs_dir: {
             help: "GCS directory for the public TSV and its metadata sidecar. Each run writes its per-contig vid lists under a new `public_vids/<run id>/` subdirectory, so reruns into the same directory never read another run's lists."
@@ -477,7 +477,9 @@ task LoadAndExport {
             echo "~{bq_table} is not the table this run loaded: its description or row count differs." >&2
             exit 1
         fi
-        bq --apilog=false rm -f -t --project_id=~{project_id} ~{bq_load_table}
+        # The table is published, so a leftover working table is only clutter. Do not fail the task over it.
+        bq --apilog=false rm -f -t --project_id=~{project_id} ~{bq_load_table} \
+            || echo "Warning: could not remove ~{bq_load_table}; drop it manually." >&2
     >>>
 
     runtime {
