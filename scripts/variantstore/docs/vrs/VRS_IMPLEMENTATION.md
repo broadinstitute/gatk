@@ -51,15 +51,16 @@ This enables downstream queries to identify and retrieve specific alleles across
 
 ## WDL Integration
 
-VRS ID flow is wired through five WDL workflows. `ResolveEnableVrsIds` (`GvsUtils.wdl`) makes the decision: each ingest runs it, and `GvsPopulateAltAllele` runs it with the flag unset:
+VRS ID flow is wired through six WDL workflows. `ResolveEnableVrsIds` (`GvsUtils.wdl`) makes the decision: each ingest runs it, and `GvsPopulateAltAllele` runs it with the flag unset:
 
-| Workflow                     | Role                                                                                                                                                                                                                                                                                              |
-|------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| **GvsCreateTables.wdl**      | Creates the vet_* tables, with `vrs_allele_ids` only when VRS IDs are on, and ref_ranges; the VRS tables are created in GvsAssignIds                                                                                                                                                              |
-| **GvsAssignIds.wdl**         | Orchestrates sample ID assignment; resolves `enable_vrs_ids` against the dataset before assigning any sample ID, failing on a contradiction, then creates the vet tables to match and, with VRS on, the vrs_allele_scratch and vrs_allele tables. Outputs the resolved value                      |
-| **GvsImportGenomes.wdl**     | Main ingestion engine; resolves `enable_vrs_ids` again before loading, so a direct run is checked too, and passes the result to the ingest tool. With VRS on, uploads vrs_allele_scratch parquet files, includes them in parquet discovery, loading and verification, then runs ProcessVrsAlleles |
-| **GvsBulkIngestGenomes.wdl** | High-level bulk orchestrator; passes an optional `enable_vrs_ids` to GvsAssignIds, and the value GvsAssignIds resolved to the data pass of GvsImportGenomes                                                                                                                                       |
-| **GvsPopulateAltAllele.wdl** | Reads the dataset's VRS state with `ResolveEnableVrsIds` (flag unset), creates `alt_allele` with `vrs_allele_id` only when the vet tables have `vrs_allele_ids`, fails if an existing `alt_allele` disagrees, and fills the column (see alt_allele below)                                         |
+| Workflow                      | Role                                                                                                                                                                                                                                                                                              |
+|-------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| **GvsCreateTables.wdl**       | Creates the vet_* tables, with `vrs_allele_ids` only when VRS IDs are on, and ref_ranges; the VRS tables are created in GvsAssignIds                                                                                                                                                              |
+| **GvsAssignIds.wdl**          | Orchestrates sample ID assignment; resolves `enable_vrs_ids` against the dataset before assigning any sample ID, failing on a contradiction, then creates the vet tables to match and, with VRS on, the vrs_allele_scratch and vrs_allele tables. Outputs the resolved value                      |
+| **GvsImportGenomes.wdl**      | Main ingestion engine; resolves `enable_vrs_ids` again before loading, so a direct run is checked too, and passes the result to the ingest tool. With VRS on, uploads vrs_allele_scratch parquet files, includes them in parquet discovery, loading and verification, then runs ProcessVrsAlleles |
+| **GvsBulkIngestGenomes.wdl**  | High-level bulk orchestrator; passes an optional `enable_vrs_ids` to GvsAssignIds, and the value GvsAssignIds resolved to the data pass of GvsImportGenomes                                                                                                                                       |
+| **GvsPopulateAltAllele.wdl**  | Reads the dataset's VRS state with `ResolveEnableVrsIds` (flag unset), creates `alt_allele` with `vrs_allele_id` only when the vet tables have `vrs_allele_ids`, fails if an existing `alt_allele` disagrees, and fills the column (see alt_allele below)                                         |
+| **GvsAddVrsIdsToDataset.wdl** | Adds `vrs_allele_ids` to the vet tables of a dataset ingested without VRS IDs, and fills `vrs_allele` (see Adding VRS IDs to an existing dataset)                                                                                                                                                 |
 
 With VRS IDs on, the parquet discovery logic includes the `vrs_allele_scratch` prefix, ensuring those files are discovered, loaded into BigQuery and verified.
 
@@ -104,16 +105,16 @@ java ... CreateVariantIngestFiles --enable-vrs-ids true -R Homo_sapiens_assembly
 
 The Java tool fails at startup if `--enable-vrs-ids` is set without a reference, or without `--ref-version 38`: the refget accessions are GRCh38 only, as is GVS. The WDL always passes both when the flag is on.
 
-Whether an ingest computes VRS IDs follows the dataset. Its vet tables record it: an ingest with VRS IDs on creates them with the `vrs_allele_ids` column, and one with them off creates them without it. So no dataset has a column of empty arrays, and every sample in a dataset has IDs or none does. `ResolveEnableVrsIds` reads the vet tables and decides:
+Whether an ingest computes VRS IDs follows the dataset. Its vet tables record it: an ingest with VRS IDs on creates them with the `vrs_allele_ids` column, and one with them off creates them without it. So no dataset has a column of empty arrays, and every sample in a dataset has IDs or none does. `ResolveEnableVrsIds` reads the vet tables and decides, for each value of `enable_vrs_ids`:
 
-| Dataset                            | `enable_vrs_ids` unset | `true`          | `false` |
-|------------------------------------|------------------------|-----------------|---------|
-| New: no vet tables yet             | off                    | on              | off     |
-| Vet tables with `vrs_allele_ids`   | on                     | on              | fails   |
-| Vet tables without it              | off                    | fails (VS-2064) | off     |
-| Some vet tables with, some without | fails                  | fails           | fails   |
+| Dataset                            | unset             | `true` | `false` |
+|------------------------------------|-------------------|--------|---------|
+| New: no vet tables yet             | off (the default) | on     | off     |
+| Vet tables with `vrs_allele_ids`   | on                | on     | fails   |
+| Vet tables without it              | off               | fails  | off     |
+| Some vet tables with, some without | fails             | fails  | fails   |
 
-A contradiction fails rather than being overridden, so an operator never gets the opposite of what they asked for without noticing. The error names the dataset and the tables. Off into a VRS dataset would otherwise load silently, with empty `vrs_allele_ids`. On into a dataset without the column would fail at the Parquet load, which cannot add it. Adding the column and computing IDs for an existing dataset is a separate workflow, not yet written (VS-2064), so to get VRS IDs, ingest into a new dataset.
+A contradiction fails rather than being overridden, so an operator never gets the opposite of what they asked for without noticing. The error names the dataset and the tables. Off into a VRS dataset would otherwise load silently, with empty `vrs_allele_ids`. On into a dataset without the column would fail at the Parquet load, which cannot add it. To get VRS IDs for an existing dataset, run `GvsAddVrsIdsToDataset` (see Adding VRS IDs to an existing dataset), or ingest into a new one.
 
 `GvsAssignIds` resolves before assigning any sample ID, and outputs the result, which `GvsBulkIngestGenomes` passes on rather than its own input. `GvsImportGenomes` resolves again before loading, so a direct run of it is held to the same rule.
 
@@ -140,9 +141,26 @@ These load into BigQuery as:
 
 `alt_allele` has one row per allele, so each row takes one entry of `vet.vrs_allele_ids`: the entry at `allele_pos - 1`, the offset `alt_allele_positions.sql` uses for `alt`. The empty-string placeholder becomes NULL, so a `*` row, or a row on a contig with no refget accession, has a NULL ID. Every non-NULL ID has a `vrs_allele` row.
 
-An existing `alt_allele` that disagrees with the vet tables fails the workflow before anything is written: one built before the dataset had VRS IDs lacks the column, and the column would be empty if it were added. `alt_allele` is built entirely from the vet tables, so the recovery the error gives is to drop it and rerun `GvsPopulateAltAllele`. Converting an existing dataset to VRS IDs (VS-2064) has to fill `alt_allele.vrs_allele_id` as well as `vet.vrs_allele_ids`, or the dataset fails this check afterwards.
+An existing `alt_allele` that disagrees with the vet tables fails the workflow before anything is written: one built before the dataset had VRS IDs lacks the column, and the column would be empty if it were added. `alt_allele` is built entirely from the vet tables, so the recovery the error gives is to drop it and rerun `GvsPopulateAltAllele`. Adding VRS IDs to an existing dataset leaves its `alt_allele` in exactly that state (see the next section).
 
 The ID does not depend on where the caller placed an indel, so it can join `alt_allele` directly to any VRS-keyed source. That could replace the windowed synonym search that maps left-aligned vids to `alt_allele` rows (`GvsMapUnmappedVIDs`), which is not part of VS-2061.
+
+### Adding VRS IDs to an existing dataset
+
+`GvsAddVrsIdsToDataset` (VS-2064) leaves a dataset ingested without VRS IDs as an ingest with `enable_vrs_ids = true` would have: every vet table has `vrs_allele_ids`, with one ID or placeholder per ALT, and `vrs_allele` holds every allele they reference. Later ingests then compute IDs, since `ResolveEnableVrsIds` follows the vet tables.
+
+1. It refuses a dataset with no vet tables, and one whose vet tables all have the column already. It also refuses one with an `alt_allele` table, unless `fail_on_alt_allele` is false.
+2. It collects the distinct `(location, ref, alt)` rows of every vet table, one statement per table, into the working table `vrs_backfill_alleles`. It then exports them under `working_gcs_dir` in contiguous location ranges of about `rows_per_shard` rows.
+3. A scatter runs `CreateVrsAlleleIds` on each range. This is the code ingest runs, so the IDs are the ones ingest would have written.
+4. It loads the IDs, requires exactly one per ALT of every collected row, and merges the new alleles into `vrs_allele` with the conflict and duplicate checks `ProcessVrsAlleles` makes.
+5. For each vet table, it adds the column with `ALTER TABLE` and fills it with an in-place `UPDATE`. It then checks that every row has one entry per ALT, and that every ID has a `vrs_allele` row.
+6. It confirms that every vet table has the column, then drops its working tables. With `fail_on_alt_allele` false, it drops `alt_allele` last, so a run that fails earlier leaves it in place.
+
+The workflow does not fill `alt_allele.vrs_allele_id`. An existing `alt_allele` has no such column, and once the vet tables have `vrs_allele_ids` it fails `GvsPopulateAltAllele`'s check (see alt_allele above). So the workflow refuses a dataset with `alt_allele` by default. Set `fail_on_alt_allele` to false to have it drop `alt_allele` as its last step, then rerun `GvsPopulateAltAllele` if the dataset still needs the table.
+
+A rerun resumes. While `vrs_backfill_alleles` exists, the check allows vet tables that already have the column, the export is reused so the scatter is a call-cache hit, and the `UPDATE` skips rows already filled. Do not ingest while it runs. Once every vet table has the column, ingest treats the dataset as carrying VRS IDs, even if an `UPDATE` has not finished.
+
+Adding the column costs nothing, but filling it does: BigQuery bills an `UPDATE` for the full size of every partition it changes, whatever columns it sets. Step 5 therefore costs about one full scan of the vet tables, and step 2 reads their `location`, `ref` and `alt` columns. Dry-run the `UPDATE` on one vet table to estimate before running it on a large dataset.
 
 ### Handling Heterozygous Variants
 

@@ -1179,7 +1179,7 @@ task IsUsingCompressedReferences {
 #   - no vet tables yet (a new dataset): the flag decides, and unset means off;
 #   - vet tables with the column: VRS is on. An unset flag follows the dataset; false fails;
 #   - vet tables without the column: VRS is off. An unset flag follows the dataset; true fails,
-#     since the Parquet load cannot add the column (adding IDs to an existing dataset is VS-2064);
+#     since the Parquet load cannot add the column (GvsAddVrsIdsToDataset adds IDs to an existing dataset);
 #   - vet tables that disagree with each other: fails.
 # Failing on a contradiction, rather than overriding it, keeps an operator from getting the opposite of
 # what they asked for without noticing: VRS-off rows loaded into a VRS dataset would load silently, with
@@ -1258,7 +1258,7 @@ task ResolveEnableVrsIds {
         echo "ERROR: enable_vrs_ids is true, but the vet tables in ${where} have no vrs_allele_ids column," >&2
         echo "so this dataset was ingested without VRS IDs:" >&2
         sed 's/^/    /' without_column.txt >&2
-        echo "Adding VRS IDs to an existing dataset is not supported yet (VS-2064). Ingest into a new dataset," >&2
+        echo "To add VRS IDs to this dataset, run GvsAddVrsIdsToDataset, then ingest. Otherwise ingest into a new dataset," >&2
         echo "or leave enable_vrs_ids unset to follow this one." >&2
         exit 1
       fi

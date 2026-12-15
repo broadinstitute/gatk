@@ -133,6 +133,16 @@ workflows:
              - ah_var_store
          tags:
              - /.*/
+   - name: GvsAddVrsIdsToDataset
+     subclass: WDL
+     primaryDescriptorPath: /scripts/variantstore/wdl/GvsAddVrsIdsToDataset.wdl
+     filters:
+         branches:
+             - master
+             - ah_var_store
+             - ng_vs_2064_vrs_backfill
+         tags:
+             - /.*/
    - name: GvsCreateTables
      subclass: WDL
      primaryDescriptorPath: /scripts/variantstore/wdl/GvsCreateTables.wdl
@@ -231,6 +241,7 @@ workflows:
        branches:
          - master
          - ah_var_store
+         - ng_vs_2064_vrs_backfill
        tags:
          - /.*/
    - name: GvsPrepareRangesCallset
@@ -353,6 +364,7 @@ workflows:
          branches:
              - master
              - ah_var_store
+             - ng_vs_2064_vrs_backfill
          tags:
              - /.*/
    - name: GvsIngestTieout
