@@ -16,11 +16,13 @@ import org.broadinstitute.hellbender.cmdline.CommandLineProgram;
 import org.broadinstitute.hellbender.exceptions.GATKException;
 import org.broadinstitute.hellbender.exceptions.UserException;
 import org.broadinstitute.hellbender.tools.genomicsdb.GenomicsDBOptions;
+import org.broadinstitute.hellbender.utils.ClassIndex;
 import org.broadinstitute.hellbender.utils.SimpleInterval;
 import org.broadinstitute.hellbender.utils.Utils;
 import org.broadinstitute.hellbender.utils.config.ConfigFactory;
 import org.broadinstitute.hellbender.utils.config.GATKConfig;
 
+import java.io.IOException;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.ParameterizedType;
 import java.lang.reflect.Type;
@@ -72,12 +74,59 @@ public final class FeatureManager implements AutoCloseable {
         // Get our configuration:
         final GATKConfig config = ConfigFactory.getInstance().getGATKConfig();
 
+        // Scanning the packages loads every class in them, so use the index written at build time when it was written
+        // for the configured packages
+        final Set<Class<?>> indexedCodecs = readCodecIndex(config.codec_packages());
+        DISCOVERED_CODECS = Collections.unmodifiableSet(indexedCodecs != null ? indexedCodecs : findCodecs(config.codec_packages()));
+    }
+
+    /**
+     * Name of the index of the codecs in the default codec packages, a resource next to this class written at build
+     * time (see {@link ClassIndex}): one codec class name per line, in the order the package scan finds them.
+     */
+    private static final String CODEC_INDEX = "feature-codecs.tsv";
+
+    /**
+     * @return the concrete {@link FeatureCodec} classes in the given packages, in the order the package scan finds them
+     */
+    @VisibleForTesting
+    static Set<Class<?>> findCodecs(final List<String> codecPackages) {
         final ClassFinder finder = new ClassFinder();
-        for ( final String codecPackage : config.codec_packages() ) {
+        for ( final String codecPackage : codecPackages ) {
             finder.find(codecPackage, CODEC_BASE_CLASS);
         }
         // Exclude abstract classes and interfaces from the list of discovered codec classes
-        DISCOVERED_CODECS = Collections.unmodifiableSet(finder.getConcreteClasses());
+        return finder.getConcreteClasses();
+    }
+
+    /**
+     * @return the codec classes in the index written for {@code codecPackages}, or {@code null} if there is no such
+     * index or one of its classes cannot be loaded
+     */
+    @VisibleForTesting
+    static Set<Class<?>> readCodecIndex(final List<String> codecPackages) {
+        final List<String> classNames = ClassIndex.read(FeatureManager.class, CODEC_INDEX, codecPackages);
+        if (classNames == null) {
+            return null;
+        }
+        final Set<Class<?>> codecs = new LinkedHashSet<>();
+        for (final String className : classNames) {
+            final Class<?> codec = ClassIndex.load(className);
+            if (codec == null) {
+                return null;
+            }
+            codecs.add(codec);
+        }
+        return codecs;
+    }
+
+    /**
+     * Writes the index of the codecs in the default codec packages under the resource root {@code resourceRoot}.
+     */
+    public static void writeCodecIndex(final Path resourceRoot) throws IOException {
+        final List<String> codecPackages = ConfigFactory.getInstance().getGATKConfig().codec_packages();
+        ClassIndex.write(resourceRoot, FeatureManager.class, CODEC_INDEX, codecPackages,
+                findCodecs(codecPackages).stream().map(Class::getName).collect(Collectors.toList()));
     }
 
     /**

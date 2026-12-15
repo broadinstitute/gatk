@@ -503,10 +503,10 @@ processResources {
     from("gatk")
 }
 
-// Main reads this index of tools instead of scanning the classpath for them, which loads every class in the scanned packages
+// Main (tools) and FeatureManager (codecs) read these indexes instead of scanning the classpath, which loads every class in the scanned packages
 final classIndexDir = layout.buildDirectory.dir("generated/classIndexes")
 tasks.register('generateClassIndexes', JavaExec) {
-    description = "Writes the index of tools that Main reads at startup instead of scanning the classpath"
+    description = "Writes the indexes of tools and feature codecs that GATK reads at startup instead of scanning the classpath"
     dependsOn compileJava, processResources
     classpath = files(sourceSets.main.output.classesDirs, sourceSets.main.output.resourcesDir) + configurations.runtimeClasspath
     mainClass = 'org.broadinstitute.hellbender.utils.ClassIndex'

@@ -1,6 +1,7 @@
 package org.broadinstitute.hellbender.utils;
 
 import org.broadinstitute.hellbender.Main;
+import org.broadinstitute.hellbender.engine.FeatureManager;
 
 import java.io.BufferedReader;
 import java.io.IOException;
@@ -19,8 +20,8 @@ import java.util.List;
  * resources at build time (gradle task {@code generateClassIndexes}).
  *
  * Scanning a package loads every class in it, and reads every entry of the jar, so it is most of the time it takes to
- * start a tool. {@link Main} reads its index of command line programs instead, and scans only when the index is
- * missing or was written for other packages.
+ * start a tool. {@link Main} (command line programs) and {@link FeatureManager} (feature codecs) read their index
+ * instead, and scan only when the index is missing or was written for other packages.
  *
  * An index is a text resource: a line {@code #packages<TAB>p1,p2,...} naming the packages that were scanned, then one
  * entry per line.
@@ -32,8 +33,8 @@ public final class ClassIndex {
     private ClassIndex() {}
 
     /**
-     * Writes the index of {@link Main}.
-     * @param args a single argument: the resource root directory to write the index under
+     * Writes the indexes of {@link Main} and {@link FeatureManager}.
+     * @param args a single argument: the resource root directory to write the indexes under
      */
     public static void main(final String[] args) throws IOException {
         if (args.length != 1) {
@@ -41,6 +42,7 @@ public final class ClassIndex {
         }
         final Path root = Paths.get(args[0]);
         Main.writeCommandLineProgramIndex(root);
+        FeatureManager.writeCodecIndex(root);
     }
 
     /**

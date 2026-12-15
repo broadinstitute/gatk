@@ -20,6 +20,7 @@ import org.broadinstitute.hellbender.exceptions.GATKException;
 import org.broadinstitute.hellbender.exceptions.UserException;
 import org.broadinstitute.hellbender.utils.SimpleInterval;
 import org.broadinstitute.hellbender.utils.Utils;
+import org.broadinstitute.hellbender.utils.config.ConfigFactory;
 import org.broadinstitute.hellbender.utils.codecs.table.TableCodec;
 import org.broadinstitute.hellbender.GATKBaseTest;
 import org.testng.Assert;
@@ -27,6 +28,7 @@ import org.testng.annotations.DataProvider;
 import org.testng.annotations.Test;
 
 import java.io.File;
+import java.net.URL;
 import java.util.*;
 import java.util.stream.Collectors;
 
@@ -300,5 +302,28 @@ public final class FeatureManagerUnitTest extends GATKBaseTest {
         // Requests for FeatureInputs not declared in the tool's class hierarchy (or associated ArgumentCollections)
         // should throw an exception
         manager.getFeatures(new FeatureInput<>("featureInputNotDeclaredInTool"), new SimpleInterval("1", 1, 1));
+    }
+
+    private static URL codeSource(final Class<?> clazz) {
+        return clazz.getProtectionDomain().getCodeSource().getLocation();
+    }
+
+    @Test
+    public void testCodecIndexMatchesClasspathScan() {
+        final List<String> codecPackages = ConfigFactory.getInstance().getGATKConfig().codec_packages();
+        final Set<Class<?>> indexed = FeatureManager.readCodecIndex(codecPackages);
+        Assert.assertNotNull(indexed, "no feature codec index on the classpath: run the gradle task generateClassIndexes");
+
+        // the scan also finds the codecs on the test classpath, which the index, written from the main classes, does not hold
+        final Set<URL> mainCodeSources = Set.of(codeSource(FeatureManager.class), codeSource(FeatureCodec.class));
+        final List<Class<?>> scanned = FeatureManager.findCodecs(codecPackages).stream()
+                .filter(codec -> mainCodeSources.contains(codeSource(codec)))
+                .collect(Collectors.toList());
+        // the same codecs, in the same order
+        Assert.assertEquals(new ArrayList<>(indexed), scanned);
+        Assert.assertTrue(indexed.containsAll(Arrays.asList(VCFCodec.class, BCF2Codec.class, BEDCodec.class, TableCodec.class)));
+
+        // the index is used only for the packages it was written for
+        Assert.assertNull(FeatureManager.readCodecIndex(Collections.singletonList("htsjdk.variant")));
     }
 }
