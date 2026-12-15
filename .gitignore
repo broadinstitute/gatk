@@ -54,7 +54,8 @@ test*.dot
 venv
 .headroom_data*
 .serena
-.claude
+.claude/*
+!.claude/skills
 
 # Emacs backup / autosave / lock files
 *~
