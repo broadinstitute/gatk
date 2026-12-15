@@ -341,8 +341,9 @@ public final class BucketUtils {
                 ).sum();
             }
             // local file or HDFS case
-            Path hadoopPath = new Path(pathSpecifier.getURIString());
-            FileSystem fs = new Path(pathSpecifier.getURIString()).getFileSystem(new Configuration());
+            // Path(URI), not Path(String): the URI string is percent-encoded, and Path(String) would not decode it
+            Path hadoopPath = new Path(pathSpecifier.getURI());
+            FileSystem fs = hadoopPath.getFileSystem(new Configuration());
             FileStatus status = fs.getFileStatus(hadoopPath);
             if (status == null) {
                 throw new UserException.CouldNotReadInputFile(pathSpecifier.getRawInputString(), "File not found.");
