@@ -105,19 +105,8 @@ public final class FeatureManager implements AutoCloseable {
      */
     @VisibleForTesting
     static Set<Class<?>> readCodecIndex(final List<String> codecPackages) {
-        final List<String> classNames = ClassIndex.read(FeatureManager.class, CODEC_INDEX, codecPackages);
-        if (classNames == null) {
-            return null;
-        }
-        final Set<Class<?>> codecs = new LinkedHashSet<>();
-        for (final String className : classNames) {
-            final Class<?> codec = ClassIndex.load(className);
-            if (codec == null) {
-                return null;
-            }
-            codecs.add(codec);
-        }
-        return codecs;
+        final List<Class<?>> codecs = ClassIndex.readClasses(FeatureManager.class, CODEC_INDEX, codecPackages);
+        return codecs == null ? null : new LinkedHashSet<>(codecs);
     }
 
     /**

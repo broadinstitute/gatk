@@ -1,6 +1,10 @@
 package org.broadinstitute.hellbender.utils;
 
+import org.broadinstitute.barclay.argparser.ClassFinder;
+import org.broadinstitute.barclay.argparser.CommandLinePluginDescriptor;
 import org.broadinstitute.hellbender.Main;
+import org.broadinstitute.hellbender.cmdline.GATKPlugin.GATKAnnotationPluginDescriptor;
+import org.broadinstitute.hellbender.cmdline.GATKPlugin.GATKReadFilterPluginDescriptor;
 import org.broadinstitute.hellbender.engine.FeatureManager;
 
 import java.io.BufferedReader;
@@ -13,15 +17,18 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
+import java.util.stream.Collectors;
 
 /**
  * Lists of classes that GATK would otherwise find at startup by scanning packages of the classpath, written to
  * resources at build time (gradle task {@code generateClassIndexes}).
  *
  * Scanning a package loads every class in it, and reads every entry of the jar, so it is most of the time it takes to
- * start a tool. {@link Main} (command line programs) and {@link FeatureManager} (feature codecs) read their index
- * instead, and scan only when the index is missing or was written for other packages.
+ * start a tool. {@link Main} (command line programs), {@link FeatureManager} (feature codecs) and the read filter and
+ * annotation plugin descriptors read their index instead, and scan only when the index is missing or was written for
+ * other packages.
  *
  * An index is a text resource: a line {@code #packages<TAB>p1,p2,...} naming the packages that were scanned, then one
  * entry per line.
@@ -33,7 +40,7 @@ public final class ClassIndex {
     private ClassIndex() {}
 
     /**
-     * Writes the indexes of {@link Main} and {@link FeatureManager}.
+     * Writes the indexes of {@link Main}, {@link FeatureManager} and the read filter and annotation plugin descriptors.
      * @param args a single argument: the resource root directory to write the indexes under
      */
     public static void main(final String[] args) throws IOException {
@@ -43,6 +50,53 @@ public final class ClassIndex {
         final Path root = Paths.get(args[0]);
         Main.writeCommandLineProgramIndex(root);
         FeatureManager.writeCodecIndex(root);
+        writePluginIndex(root, new GATKReadFilterPluginDescriptor(Collections.emptyList()));
+        writePluginIndex(root, new GATKAnnotationPluginDescriptor(Collections.emptyList(), Collections.emptyList()));
+    }
+
+    /**
+     * Writes the index of the plugin classes of {@code descriptor}: the classes the command line parser finds when it
+     * scans the descriptor's packages, in the order it finds them.
+     */
+    private static void writePluginIndex(final Path root, final CommandLinePluginDescriptor<?> descriptor) throws IOException {
+        final ClassFinder finder = new ClassFinder();
+        descriptor.getPackageNames().forEach(p -> finder.find(p, descriptor.getPluginBaseClass()));
+        write(root, descriptor.getClass(), pluginIndexName(descriptor), descriptor.getPackageNames(),
+                finder.getClasses().stream().map(Class::getName).collect(Collectors.toList()));
+    }
+
+    /**
+     * For {@link CommandLinePluginDescriptor#getPluginClasses}: the plugin classes of {@code descriptor} from its index,
+     * or {@code null} (scan the packages) if there is no index for this descriptor class and its packages, or one of
+     * its classes cannot be loaded.
+     */
+    public static List<Class<?>> readPluginClasses(final CommandLinePluginDescriptor<?> descriptor) {
+        return readClasses(descriptor.getClass(), pluginIndexName(descriptor), descriptor.getPackageNames());
+    }
+
+    private static String pluginIndexName(final CommandLinePluginDescriptor<?> descriptor) {
+        return descriptor.getClass().getSimpleName() + "-plugins.tsv";
+    }
+
+    /**
+     * @return the classes named in the index resource {@code resourceName} next to {@code anchor}, in index order, or
+     * {@code null} if there is no such resource, it was written for packages other than {@code packages}, or one of its
+     * classes cannot be loaded
+     */
+    public static List<Class<?>> readClasses(final Class<?> anchor, final String resourceName, final List<String> packages) {
+        final List<String> classNames = read(anchor, resourceName, packages);
+        if (classNames == null) {
+            return null;
+        }
+        final List<Class<?>> classes = new ArrayList<>(classNames.size());
+        for (final String className : classNames) {
+            final Class<?> c = load(className);
+            if (c == null) {
+                return null;
+            }
+            classes.add(c);
+        }
+        return classes;
     }
 
     /**
