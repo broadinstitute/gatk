@@ -25,14 +25,16 @@ This enables downstream queries to identify and retrieve specific alleles across
 
 ### Java Components (`src/main/java/org/broadinstitute/hellbender/tools/gvs/`)
 
-| Class                        | Purpose                                                                                                                                                                     |
-|------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| **CreateVariantIngestFiles** | Entry point for variant ingest; accepts `--enable-vrs-ids` flag (default: false); instantiates VrsAlleleCreator when enabled                                                |
-| **VetCreator**               | Extracts variants and computes VRS IDs via `VrsNormalizer` and `VrsIdComputer` during `apply()`; stores IDs in VET table and delegates allele records to `VrsAlleleCreator` |
-| **VrsAlleleCreator**         | Orchestrates writing of VrsAlleleRecord objects, tagged with the sample id, to vrs_allele_scratch output (Parquet or BigQuery); one instance per sample                     |
-| **VrsNormalizer**            | Implements VRS 2.0.1 normalization steps (trimming, rolling, expansion, state resolution) to produce canonical allele representation                                        |
-| **VrsIdComputer**            | Generates ga4gh:VA.* and ga4gh:SL.* identifiers from normalized alleles using RFC 8785 canonical JSON + SHA-512 digest                                                      |
-| **VrsAlleleRecord**          | One `vrs_allele` row: the allele and location IDs, refget accession, normalized start and end, and the state                                                                |
+| Class                        | Purpose                                                                                                                                                                 |
+|------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| **CreateVariantIngestFiles** | Entry point for variant ingest; accepts `--enable-vrs-ids` flag (default: false); instantiates VrsAlleleCreator when enabled                                            |
+| **VetCreator**               | Extracts variants and computes their VRS IDs with `VrsAlleleRecorder` during `apply()`; stores IDs in VET table and delegates allele records to `VrsAlleleCreator`      |
+| **VrsAlleleRecorder**        | Computes the VRS records for one vet row's ALTs, with a null for each ALT that has no ID; the one implementation that ingest and `CreateVrsAlleleIds` share             |
+| **CreateVrsAlleleIds**       | Computes VRS IDs for `location, ref, alt` rows that are already in BigQuery (VS-2064) or in a VAT, without a gVCF; one output row per ALT with its `vrs_allele` columns |
+| **VrsAlleleCreator**         | Orchestrates writing of VrsAlleleRecord objects, tagged with the sample id, to vrs_allele_scratch output (Parquet or BigQuery); one instance per sample                 |
+| **VrsNormalizer**            | Implements VRS 2.0.1 normalization steps (trimming, rolling, expansion, state resolution) to produce canonical allele representation                                    |
+| **VrsIdComputer**            | Generates ga4gh:VA.* and ga4gh:SL.* identifiers from normalized alleles using RFC 8785 canonical JSON + SHA-512 digest                                                  |
+| **VrsAlleleRecord**          | One `vrs_allele` row: the allele and location IDs, refget accession, normalized start and end, and the state                                                            |
 
 ### Test Classes
 
@@ -42,6 +44,7 @@ This enables downstream queries to identify and retrieve specific alleles across
 - `VrsPythonConcordanceUnitTest`: compares allele ID, location ID, normalized start and end, and state with vrs-python 2.3.3 for an SNV, an MNV, insertions of new and of repeated sequence, deletions inside and outside a repeat, a right-shifted deletion, repeat insertions and deletions of several units (including one longer than its repeat, one rotated into the run, one of a partial unit, and the whole repeat deleted), a delins inside a repeat with a shorter and with a longer ALT, a multi-allelic site with `*`, and two SNVs in a region chr21 N-masks. The expected values are in `VrsPythonConcordance/expected.tsv` under the test resources, beside `generate_expected.py`, which wrote them against the RefSeq sequences. One case differs on purpose: an ALT equal to the masked RefSeq base is a reference allele to vrs-python, while GVS reads N and sees a substitution (VS-2059)
 - `VrsAlleleRecordTest`, `RefGetAccessionProviderTest`
 - `VetCreatorUnitTest`: a spanning-deletion `*` ALT, and every ALT on a contig with no refget accession, gets the placeholder and keeps `vrs_allele_ids` aligned with `alt`
+- `CreateVrsAlleleIdsIntegrationTest`: runs ingest with VRS IDs on, feeds the tool the vet rows ingest wrote, and requires the same `vrs_allele_ids` arrays and `vrs_allele` records. It also runs the vrs-python concordance cases through the tool, since the ingest gVCF has no `*`, delins or long repeat
 - `CreateVariantIngestFilesIntegrationTest`: end-to-end VRS ID computation from a gVCF, against the checked-in chr20/21 subset of hg38.
 
 ---
@@ -69,7 +72,7 @@ With VRS IDs on, the parquet discovery logic includes the `vrs_allele_scratch` p
 3. `ProcessVrsAlleles` (`process_vrs_alleles.py`) then works on the samples in the scratch table:
    - It fails if any `vrs_allele_id` has rows that disagree on location or state, before merging anything.
    - It inserts the distinct alleles not already in `vrs_allele`. This is idempotent, so a re-run inserts nothing new.
-   - It fails if any `vrs_allele_ids` entry in those samples' vet rows has no `vrs_allele` row, or if `vrs_allele` holds an id more than once. The empty-string placeholder (see Output Files) is exempt.
+   - It fails if any `vrs_allele_ids` entry in those samples' vet rows has no `vrs_allele` row, or if `vrs_allele` holds an id more than once. The empty-string placeholder (see Output Files) is exempt. The vet check names the tables that hold those samples, at most 10 per query, rather than using a `vet_*` wildcard. A wildcard fails in a dataset that has other tables named `vet_...`, such as Foxtrot's unpartitioned `vet_001_weight_10k`, and a single query over Foxtrot's 136 vet tables fails on partition metadata.
    - Only then does it delete those samples' scratch rows, so a failed check leaves them for inspection.
 4. `SetIsLoadedColumn` waits for `ProcessVrsAlleles`.
 
