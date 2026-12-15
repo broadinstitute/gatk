@@ -213,6 +213,41 @@ To create a BigQuery table of variant annotations, you may follow the instructio
 [process to create variant annotations table](../../variant-annotations-table/README.md)
 The pipeline takes in the VDS and outputs a variant annotations table in BigQuery. The same instructions cover the VID to participant ID mapping table built from the VAT and the VDS with `GvsCreateParticipantMappingFromVDS`.
 
+## The public VRS ID table
+
+`GvsCreateVrsIdTable` publishes a GA4GH VRS Allele ID for every variant in the VAT that is common enough to make public (VS-2060). It runs after the VAT is built and validated, and reads only the VAT.
+
+### What the table contains
+
+These are the working assumptions, to be confirmed by the DRC. Until then, nothing built under them should be delivered.
+
+1. **Which variants are public.** A vid is public when its `gvs_all_sc` is greater than the `sample_count_threshold` input. We propose 20, so a variant must be carried by at least 21 participants. `gvs_all_sc` counts carriers, whether het, hom or hemi (`AC - Hom`). It counts only genotypes that pass FT, so it can undercount carriers, never overcount them. A failing genotype can only keep a variant out of the public set, never let one in.
+2. **Strict rather than inclusive.** We use `>` rather than `>=` until the DRC decides. Loosening the rule in a later release only adds rows, while tightening it would retract IDs already published.
+3. **Whose data.** The VAT is built from the release's VDS, so the counts cover the participants in that release. They exclude controls and withdrawn participants, whom `GvsExtractAvroFilesForHail` leaves out of the VDS.
+4. **What each row holds.** Each row holds the VRS identifiers and the source vid, and nothing else: no frequencies, counts or annotations. The VRS columns are those of the `vrs_allele` table that GVS ingest writes, so the IDs can be joined to it.
+5. **How IDs are computed.** IDs follow VRS 2.0.1. They are computed by GATK's `CreateVrsAlleleIds`, the same code ingest uses, against the GVS hg38 reference. That reference is the GRCh38 analysis set, which masks some sequence with N, such as the false duplications on chr21. The `refget_accession` values still name the RefSeq sequences. So near masked sequence, an ID can differ from one computed against RefSeq, for example by vrs-python with SeqRepo. The team accepted this so that every GVS artifact carries the same IDs (VS-2059).
+6. **Stability.** An ID is stable across releases only while the VRS version is unchanged, so the metadata records that version.
+
+### Outputs
+
+- A bgzipped TSV, `<output_file_basename>.tsv.bgz`, with one header line and the columns `vrs_allele_id`, `vrs_location_id`, `refget_accession`, `ref_genome_coord_start`, `ref_genome_coord_end`, `state_type`, `state_sequence`, `state_length`, `state_repeat_subunit_length` and `vid`. Null fields are empty. Coordinates are VRS's 0-based interbase coordinates after normalization, so for an indel in a repeat they span the repeat and differ from the vid's position.
+- `<output_file_basename>.metadata.json` beside it. It records the source VAT and callset version, the public rule, the row count, the VRS version, the GATK image, the reference and its MD5, the git hash, and the TSV's path and MD5.
+- A BigQuery table with the same columns, clustered on `vrs_allele_id`, whose description holds the same metadata.
+
+Name the file following the version convention, taking the next patch number in the release's shared sequence, e.g. `aou_srwgs_short_variants_v9_r2_p6_vrs_ids`.
+
+### Running it
+
+- Set these inputs explicitly, even where a default would do, so the configuration records them:
+  - `sample_count_threshold`, which has no default;
+  - `project_id`, `dataset_name` and `vat_table_name`, naming the VAT the release delivers;
+  - `output_table_name`, `output_gcs_dir` and `output_file_basename`;
+  - `callset_version`, e.g. `v9_r2_p5`, the version of the source VAT.
+- Set `git_branch_or_tag` to the release branch, and select that branch's version in Terra.
+- Leave `gatk_override` unset, since the metadata records the `gatk_docker` image either way.
+- Select Terra's "Use reference disks" option. Each per-contig shard otherwise downloads the 3.2 GB reference FASTA.
+- The run refuses to overwrite an existing `output_table_name`, and checks this before computing anything. A failed run leaves no `output_table_name`. It may leave `<output_table_name>_load`, which a rerun replaces, and `<output_table_name>_public_vids`, which expires after a day. So rerun with the same inputs. Call caching does not save work here: each run writes its vid lists to a new directory, so every shard is recomputed.
+
 ## Additional Deliverables
 
 ### Smaller Interval Lists

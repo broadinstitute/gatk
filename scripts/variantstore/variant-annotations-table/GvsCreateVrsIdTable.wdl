@@ -485,6 +485,7 @@ task LoadAndExport {
         memory: "3 GB"
         disks: "local-disk 100 HDD"
         preemptible: 0
+        maxRetries: 3
         cpu: 1
     }
 
