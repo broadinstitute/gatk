@@ -86,8 +86,8 @@ public class CRAMIssue8768DetectorIntegrationTest extends CommandLineProgramTest
                 // cloud file test
                 {
                         // 0 bad containers
-                        "gs://hellbender/test/resources/large/CEUTrio.HiSeq.WGS.b37.NA12878.20.21.cram",
-                        "gs://hellbender/test/resources/large/human_g1k_v37.20.21.fasta",
+                        "gs://hellbender-ci-input/large/CEUTrio.HiSeq.WGS.b37.NA12878.20.21.cram",
+                        "gs://hellbender-ci-input/large/human_g1k_v37.20.21.fasta",
                         List.of(Pair.of(CRAMIssue8768Detector.VERBOSE_ARG_NAME, "false")),
                         "src/test/resources/filediagnostics/CEUTrio.HiSeq.WGS.b37.NA12878.20.21.false.bug8768.cloud.txt",
                         "src/test/resources/filediagnostics/CEUTrio.HiSeq.WGS.b37.NA12878.20.21.false.bug8768.cloud.tsv",
