@@ -503,6 +503,20 @@ processResources {
     from("gatk")
 }
 
+// Main reads this index of tools instead of scanning the classpath for them, which loads every class in the scanned packages
+final classIndexDir = layout.buildDirectory.dir("generated/classIndexes")
+tasks.register('generateClassIndexes', JavaExec) {
+    description = "Writes the index of tools that Main reads at startup instead of scanning the classpath"
+    dependsOn compileJava, processResources
+    classpath = files(sourceSets.main.output.classesDirs, sourceSets.main.output.resourcesDir) + configurations.runtimeClasspath
+    mainClass = 'org.broadinstitute.hellbender.utils.ClassIndex'
+    args classIndexDir.get().asFile.absolutePath
+    inputs.files(classpath)
+    outputs.dir(classIndexDir)
+    doFirst { delete classIndexDir }
+}
+sourceSets.main.output.dir(classIndexDir, builtBy: 'generateClassIndexes')
+
 processTestResources {
     //Don't waste time packaging unnecessary test data into the test resources:
     include "org/broadinstitute/hellbender/utils/config/*"
