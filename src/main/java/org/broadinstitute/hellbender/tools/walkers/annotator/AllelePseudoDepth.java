@@ -88,7 +88,7 @@ public final class AllelePseudoDepth implements GenotypeAnnotation {
 
         final double[] posteriors;
         if (sampleMatrix.evidence().isEmpty()) {
-            posteriors = prior;
+            posteriors = prior.clone(); // the prior array is cached and shared across calls; do not modify it below
         } else {
             final RealMatrix lkMatrix = composeInputLikelihoodMatrix(likelihoods, sampleMatrixForAlleles);
             final double[] weights = calculateWeights(lkMatrix);
