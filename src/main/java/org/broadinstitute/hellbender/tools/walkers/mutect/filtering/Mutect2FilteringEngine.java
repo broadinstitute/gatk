@@ -18,7 +18,6 @@ import org.broadinstitute.hellbender.tools.walkers.mutect.clustering.SomaticClus
 import org.broadinstitute.hellbender.utils.*;
 import org.broadinstitute.hellbender.utils.io.IOUtils;
 import org.broadinstitute.hellbender.utils.variant.GATKVCFConstants;
-import org.broadinstitute.hellbender.utils.variant.GATKVariantContextUtils;
 import org.broadinstitute.hellbender.utils.variant.VariantContextGetters;
 
 import java.io.File;
@@ -220,9 +219,9 @@ public class Mutect2FilteringEngine {
         // if all alleles have been filtered out, but for different reasons, fail the site.
         // if the site is only ref and symbolic, no filters will be applied so don't fail
         if (siteFiltersWithErrorProb.isEmpty() && !distinctFiltersByAllele.stream().allMatch(List::isEmpty)) {
-            List<List<String>> filtersNonSymbolicAlleles =  GATKVariantContextUtils.removeDataForSymbolicAltAlleles(vc, distinctFiltersByAllele);
+            // distinctFiltersByAllele only has entries for non-symbolic alleles (ErrorProbabilities already removed the symbolic ones)
             // if any allele passed, don't fail the site
-            if (!filtersNonSymbolicAlleles.stream().anyMatch(filterList -> filterList.contains(GATKVCFConstants.SITE_LEVEL_FILTERS))) {
+            if (!distinctFiltersByAllele.stream().anyMatch(filterList -> filterList.contains(GATKVCFConstants.SITE_LEVEL_FILTERS))) {
                 // we know the allele level filters exceeded their threshold - so set this prob to 1
                 siteFiltersWithErrorProb.put(GATKVCFConstants.FAIL, 1.0);
             }
