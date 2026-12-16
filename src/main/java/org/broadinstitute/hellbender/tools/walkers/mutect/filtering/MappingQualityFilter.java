@@ -31,7 +31,7 @@ public class MappingQualityFilter extends HardAlleleFilter {
         // by virtue of its mismatch.  The reference mapping quality is a decent proxy for the region's mappability.
         final int refQual = mappingQualityByAllele.remove(0); // get the ref value and convert list to alts only
         new IndexRange(0, mappingQualityByAllele.size()).forEach(i -> {
-            if (indelLengths != null && indelLengths.get(i) >= longIndelSize) {
+            if (indelLengths != null && Math.abs(indelLengths.get(i)) >= longIndelSize) {
                 mappingQualityByAllele.set(i, refQual);
             }
         });
