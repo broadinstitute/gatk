@@ -22,12 +22,7 @@ import org.broadinstitute.hellbender.tools.genomicsdb.GenomicsDBArgumentCollecti
 import org.broadinstitute.hellbender.tools.walkers.GenotypeGVCFs;
 import org.broadinstitute.hellbender.tools.genomicsdb.GenomicsDBImport;
 import org.broadinstitute.hellbender.tools.genomicsdb.GenomicsDBOptions;
-import org.broadinstitute.hellbender.tools.walkers.annotator.InfoFieldAnnotation;
 import org.broadinstitute.hellbender.tools.walkers.annotator.RMSMappingQuality;
-import org.broadinstitute.hellbender.tools.walkers.annotator.allelespecific.AS_QualByDepth;
-import org.broadinstitute.hellbender.tools.walkers.annotator.allelespecific.AS_RMSMappingQuality;
-import org.broadinstitute.hellbender.tools.walkers.annotator.allelespecific.AS_RankSumTest;
-import org.broadinstitute.hellbender.tools.walkers.annotator.allelespecific.AS_StrandBiasTest;
 import org.broadinstitute.hellbender.tools.walkers.genotyper.GenotypeCalculationArgumentCollection;
 import org.broadinstitute.hellbender.utils.IntervalUtils;
 import org.broadinstitute.hellbender.utils.SimpleInterval;
@@ -39,7 +34,6 @@ import org.broadinstitute.hellbender.utils.variant.GATKVCFHeaderLines;
 import org.broadinstitute.hellbender.utils.variant.GATKVariantContextUtils;
 import org.broadinstitute.hellbender.utils.variant.writers.GVCFWriter;
 import org.broadinstitute.hellbender.utils.variant.writers.IntervalFilteringVcfWriter;
-import org.reflections.Reflections;
 
 import java.util.*;
 
@@ -146,7 +140,6 @@ public final class GnarlyGenotyper extends VariantWalker {
     private VariantContextWriter annotationDatabaseWriter = null;
     private GnarlyGenotyperEngine genotyperEngine;
     private final RMSMappingQuality mqCalculator = RMSMappingQuality.getInstance();
-    private final Set<Class<? extends InfoFieldAnnotation>> allAlleleSpecificAnnotations = new HashSet<>();
 
     @Override
     public boolean requiresReference() {
@@ -194,12 +187,6 @@ public final class GnarlyGenotyper extends VariantWalker {
 
         genotyperEngine = new GnarlyGenotyperEngine(keepAllSites, genotypeArgs.maxAlternateAlleles, stripASAnnotations);
 
-        Reflections reflections = new Reflections("org.broadinstitute.hellbender.tools.walkers.annotator.allelespecific");
-        //not InfoFieldAnnotation.class because we don't want AS_InbreedingCoeff
-        allAlleleSpecificAnnotations.addAll(reflections.getSubTypesOf(AS_StrandBiasTest.class));
-        allAlleleSpecificAnnotations.addAll(reflections.getSubTypesOf(AS_RankSumTest.class));
-        allAlleleSpecificAnnotations.add(AS_RMSMappingQuality.class);
-        allAlleleSpecificAnnotations.add(AS_QualByDepth.class);
     }
 
     private void setupVCFWriter(VCFHeader inputVCFHeader, SampleList samples) {
