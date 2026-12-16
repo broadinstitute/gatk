@@ -1,9 +1,11 @@
 package org.broadinstitute.hellbender.utils.alignment;
 import org.broadinstitute.hellbender.GATKBaseTest;
 import org.broadinstitute.hellbender.testutils.IntegrationTestSpec;
+import org.broadinstitute.hellbender.utils.NativeUtils;
 import org.broadinstitute.hellbender.utils.io.IOUtils;
 import org.broadinstitute.hellbender.utils.io.Resource;
 import org.testng.Assert;
+import org.testng.SkipException;
 import org.testng.annotations.DataProvider;
 import org.testng.annotations.Test;
 
@@ -16,6 +18,9 @@ public class MummerExecutorUnitTest extends GATKBaseTest {
 
     @Test
     public void testExecuteMummer() throws IOException {
+        if (!NativeUtils.runningOn64BitX86Architecture()) {
+            throw new SkipException("MUMmer is bundled for x86_64 only");
+        }
         File fasta1 = new File(COMPARE_REFERENCES_TEST_FILES_DIRECTORY + "hg19mini.fasta");
         File fasta2 = new File(COMPARE_REFERENCES_TEST_FILES_DIRECTORY + "hg19mini_chr2multiplesnps.fasta");
         File expectedOutputDir = new File(getToolTestDataDir());
@@ -45,6 +50,9 @@ public class MummerExecutorUnitTest extends GATKBaseTest {
 
     @Test
     public void testPrepareMUMmerExecutionDirectoryWithDefaultConstructor(){
+        if (!NativeUtils.runningOn64BitX86Architecture()) {
+            throw new SkipException("MUMmer is bundled for x86_64 only");
+        }
         MummerExecutor exec = new MummerExecutor();
         File executableDirectory = exec.getMummerExecutableDirectory();
         checkExtractedMummerDistribution(executableDirectory);
