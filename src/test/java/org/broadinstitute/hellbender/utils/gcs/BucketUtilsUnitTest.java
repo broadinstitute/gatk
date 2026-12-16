@@ -239,6 +239,17 @@ public final class BucketUtilsUnitTest extends GATKBaseTest {
         Assert.assertEquals(dirSize, fileSize * 2);
     }
 
+    @Test
+    public void testDirSizeWithSpaceInPath() throws IOException {
+        final File dir = createTempDir("dir with space");
+        final File file = new File(dir, "file with space.txt");
+        try (FileWriter fw = new FileWriter(file)) {
+            fw.write("Hello!");
+        }
+        Assert.assertEquals(BucketUtils.dirSize(new GATKPath(file.getAbsolutePath())), file.length());
+        Assert.assertEquals(BucketUtils.dirSize(new GATKPath(dir.getAbsolutePath())), file.length());
+    }
+
     @Test(groups={"bucket"})
     public void testDirSizeGCS() throws IOException, GeneralSecurityException {
         final String src = publicTestDir + "empty.vcf";

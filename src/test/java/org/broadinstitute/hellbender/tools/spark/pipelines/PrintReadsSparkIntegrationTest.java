@@ -25,7 +25,9 @@ import org.testng.annotations.Test;
 
 import java.io.File;
 import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Arrays;
 import java.util.List;
 
 @Test(groups = "spark")
@@ -61,6 +63,20 @@ public final class PrintReadsSparkIntegrationTest extends AbstractPrintReadsInte
         Assert.assertEquals(new String(magic, 0, 4), "CRAM");
         Assert.assertEquals(magic[4], (byte) 3, "CRAM major version");
         Assert.assertEquals(magic[5], (byte) 1, "CRAM minor version");
+    }
+
+    @Test(groups = "spark")
+    public void testInputPathWithSpace() throws IOException {
+        final File dir = createTempDir("print reads spark");
+        final File inBam = new File(dir, "print reads.bam");
+        Files.copy(new File(getTestDataDir(), "print_reads.bam").toPath(), inBam.toPath());
+        // an output path with a space fails in disq's merge of the output parts, which this test does not cover
+        final File outBam = GATKBaseTest.createTempFile("print_reads", ".bam");
+        // not ArgumentsBuilder, which splits argument values on spaces
+        runCommandLine(Arrays.asList(
+                "--" + StandardArgumentDefinitions.INPUT_LONG_NAME, inBam.getAbsolutePath(),
+                "--" + StandardArgumentDefinitions.OUTPUT_LONG_NAME, outBam.getAbsolutePath()));
+        SamAssertionUtils.assertSamsEqual(outBam, inBam);
     }
 
     @Test()
