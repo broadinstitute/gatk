@@ -231,6 +231,7 @@ workflows:
        branches:
          - master
          - ah_var_store
+         - ng_vs_2064_vrs_id_tool
        tags:
          - /.*/
    - name: GvsPrepareRangesCallset
@@ -250,6 +251,16 @@ workflows:
              - master
              - ah_var_store
              - vs_2055_non_n1_hail
+         tags:
+             - /.*/
+   - name: GvsCreateVrsIdTable
+     subclass: WDL
+     primaryDescriptorPath: /scripts/variantstore/variant-annotations-table/GvsCreateVrsIdTable.wdl
+     filters:
+         branches:
+             - master
+             - ah_var_store
+             - ng_vs_2060_vrs_public_table
          tags:
              - /.*/
    - name: GvsCreateVATFilesFromBigQuery
@@ -353,6 +364,8 @@ workflows:
          branches:
              - master
              - ah_var_store
+             - ng_vs_2060_vrs_public_table
+             - ng_vs_2064_vrs_id_tool
          tags:
              - /.*/
    - name: GvsIngestTieout
