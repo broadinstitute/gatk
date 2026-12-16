@@ -65,7 +65,7 @@ public class AddOriginalAlignmentTags extends ReadWalker {
                     read.isReverseStrand() ? "-" : "+",
                     read.getCigar().toString(),
                     read.getMappingQuality(),
-                    read.getAttributeAsString(SAMTag.NM.name()));
+                    read.hasAttribute(SAMTag.NM.name()) ? read.getAttributeAsString(SAMTag.NM.name()) : "");
         } else {
             OAValue = "*,0,*,*,0,0;";
         }
