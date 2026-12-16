@@ -670,7 +670,7 @@ public class AlleleLikelihoods<EVIDENCE extends Locatable, A extends Allele> imp
 
 
             final List<List<EVIDENCE>> evidenceGroups = new ArrayList<>(sampleEvidence(s).stream()
-                    .collect(Collectors.groupingBy(groupingFunction)).values());
+                    .collect(Collectors.groupingBy(groupingFunction, LinkedHashMap::new, Collectors.toList())).values());
 
 
             final int newEvidenceCount = evidenceGroups.size();
