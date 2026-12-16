@@ -143,7 +143,7 @@ public final class PreprocessIntervalsIntegrationTest extends CommandLineProgram
         inputIntervals.forEach(i -> argsBuilder.add(StandardArgumentDefinitions.INTERVALS_LONG_NAME, i.getContig() + ":" + i.getStart() + "-" + i.getEnd()));
         runCommandLine(argsBuilder);
 
-        final IntervalList binsResult = IntervalList.fromFile(outputFile);
+        final IntervalList binsResult = IntervalList.fromPath(outputFile.toPath());
         Assert.assertEquals(binsResult, binsExpected);
     }
 
@@ -161,7 +161,7 @@ public final class PreprocessIntervalsIntegrationTest extends CommandLineProgram
                 .add(IntervalArgumentCollection.INTERVAL_MERGING_RULE_LONG_NAME, IntervalMergingRule.OVERLAPPING_ONLY.toString())
                 .addOutput(outputFile);
         runCommandLine(argsBuilder);
-        final IntervalList binsResult = IntervalList.fromFile(outputFile);
+        final IntervalList binsResult = IntervalList.fromPath(outputFile.toPath());
 
         final IntervalList binsExpected = new IntervalList(binsResult.getHeader().getSequenceDictionary());
         binsExpected.add(new Interval("20", 95_001, 105_000));

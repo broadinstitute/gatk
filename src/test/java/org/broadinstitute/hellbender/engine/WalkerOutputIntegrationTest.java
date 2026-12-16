@@ -33,19 +33,19 @@ public class WalkerOutputIntegrationTest extends CommandLineProgramTest {
 
         //input has GATK PrintReads not NOT GATK PrintReads.1 in headers
 
-        try(final SamReader reader1 = SamReaderFactory.makeDefault().open(inFile)){
+        try(final SamReader reader1 = SamReaderFactory.makeDefault().open(inFile.toPath())){
             Assert.assertNotNull(reader1.getFileHeader().getProgramRecord("GATK PrintReads"));
         }
 
-        try(final SamReader reader2 = SamReaderFactory.makeDefault().open(inFile)) {
+        try(final SamReader reader2 = SamReaderFactory.makeDefault().open(inFile.toPath())) {
             Assert.assertNull(reader2.getFileHeader().getProgramRecord("GATK PrintReads.1"));
         }
         //output has both GATK PrintReads and GATK PrintReads.1 in headers
-        try(final SamReader reader3 = SamReaderFactory.makeDefault().open(outFile)) {
+        try(final SamReader reader3 = SamReaderFactory.makeDefault().open(outFile.toPath())) {
             Assert.assertNotNull(reader3.getFileHeader().getProgramRecord("GATK PrintReads"));
         }
 
-        try(final SamReader reader4 = SamReaderFactory.makeDefault().open(outFile)) {
+        try(final SamReader reader4 = SamReaderFactory.makeDefault().open(outFile.toPath())) {
             Assert.assertNotNull(reader4.getFileHeader().getProgramRecord("GATK PrintReads.1"));
         }
     }

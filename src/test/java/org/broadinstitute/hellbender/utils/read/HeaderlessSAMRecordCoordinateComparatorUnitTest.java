@@ -28,7 +28,7 @@ public class HeaderlessSAMRecordCoordinateComparatorUnitTest extends GATKBaseTes
         final List<SAMRecord> headerlessReads = new ArrayList<>();
         SAMFileHeader header = null;
 
-        try ( final SamReader reader = SamReaderFactory.makeDefault().validationStringency(ValidationStringency.SILENT).open(new File(inputBam)) ) {
+        try ( final SamReader reader = SamReaderFactory.makeDefault().validationStringency(ValidationStringency.SILENT).open(new File(inputBam).toPath()) ) {
             header = reader.getFileHeader();
 
             for ( SAMRecord read : reader ) {

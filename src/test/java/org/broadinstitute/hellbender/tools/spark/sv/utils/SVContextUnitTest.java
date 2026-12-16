@@ -214,7 +214,7 @@ public class SVContextUnitTest extends GATKBaseTest {
     @DataProvider(name="validVariantContexts")
     public Object[][] validVariantContexts(){
         final ReferenceMultiSparkSource reference = referenceMultiSource(REFERENCE_FILE);
-        try (final VCFFileReader reader = new VCFFileReader(VALID_VARIANTS_FILE, false)) {
+        try (final VCFFileReader reader = new VCFFileReader(VALID_VARIANTS_FILE.toPath(), false)) {
             return Utils.stream(reader)
                     .map(vc -> new Object[]{vc, reference})
                     .toArray(Object[][]::new);
@@ -226,7 +226,7 @@ public class SVContextUnitTest extends GATKBaseTest {
     @DataProvider(name="validInsertionsAndDeletions")
     public Object[][] validInsertionsAndDeletions(){
         final ReferenceMultiSparkSource reference = referenceMultiSource(REFERENCE_FILE);
-        try (final VCFFileReader reader = new VCFFileReader(VALID_VARIANTS_FILE, false)) {
+        try (final VCFFileReader reader = new VCFFileReader(VALID_VARIANTS_FILE.toPath(), false)) {
             return Utils.stream(reader)
                     .filter(vc -> {
                         final StructuralVariantType svtype = StructuralVariantType.valueOf(vc.getAttributeAsString(VCFConstants.SVTYPE, ""));
@@ -253,7 +253,7 @@ public class SVContextUnitTest extends GATKBaseTest {
             final String file = outputAndReference._1();
             final String referenceName = outputAndReference._2();
             final ReferenceMultiSparkSource reference = referenceMultiSource(new GATKPath(referenceName));
-            try (final VCFFileReader reader = new VCFFileReader(new File(file), false)) {
+            try (final VCFFileReader reader = new VCFFileReader(new File(file).toPath(), false)) {
                 reader.forEach(vc -> result.add(new Object[] {vc, reference, file}));
             } catch (final Throwable ex) {
                 throw new TestException("could not load the valid context file: " + VALID_VARIANTS_FILE.getAbsolutePath(), ex);

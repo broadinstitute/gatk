@@ -31,8 +31,8 @@ public final class GatherBQSRReports extends CommandLineProgram {
 
     @Override
     protected Object doWork() {
-        inputReports.forEach(IOUtil::assertFileIsReadable);
-        IOUtil.assertFileIsWritable(outputReport);
+        inputReports.forEach(f -> IOUtil.assertFileIsReadable(f.toPath()));
+        IOUtil.assertFileIsWritable(outputReport.toPath());
 
         RecalibrationReport.gatherReportsIntoOneFile(inputReports, outputReport);
 

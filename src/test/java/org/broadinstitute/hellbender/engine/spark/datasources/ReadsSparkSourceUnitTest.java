@@ -259,7 +259,7 @@ public class ReadsSparkSourceUnitTest extends GATKBaseTest {
         JavaRDD<GATKRead> reads = readSource.getParallelReads(new GATKPath(NA12878_chr17_1k_BAM), null, traversalParameters);
 
         SamReaderFactory samReaderFactory = SamReaderFactory.makeDefault().validationStringency(ValidationStringency.SILENT);
-        try (SamReader samReader = samReaderFactory.open(new File(NA12878_chr17_1k_BAM))) {
+        try (SamReader samReader = samReaderFactory.open(new File(NA12878_chr17_1k_BAM).toPath())) {
             int seqIndex = samReader.getFileHeader().getSequenceIndex("17");
             SAMRecordIterator query = samReader.query(new QueryInterval[]{new QueryInterval(seqIndex, 69010, 69040), new QueryInterval(seqIndex, 69910, 69920)}, false);
             Assert.assertEquals(reads.count(), Iterators.size(query));

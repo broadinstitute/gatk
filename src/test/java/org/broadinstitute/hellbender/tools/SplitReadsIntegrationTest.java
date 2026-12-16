@@ -122,8 +122,8 @@ public final class SplitReadsIntegrationTest extends CommandLineProgramTest {
 
     private int getReadCounts(final Path tempDirectory, final String baseName, final String fileName) {
         final File path = tempDirectory.resolve(fileName).toFile();
-        IOUtil.assertFileIsReadable(path);
-        final SamReader in = SamReaderFactory.makeDefault().referenceSequence(new File(getTestDataDir(), getReferenceSequenceName(baseName))).open(path);
+        IOUtil.assertFileIsReadable(path.toPath());
+        final SamReader in = SamReaderFactory.makeDefault().referenceSequence(IOUtil.toPath(new File(getTestDataDir(), getReferenceSequenceName(baseName)))).open(path.toPath());
         int count = 0;
         for (@SuppressWarnings("unused") final SAMRecord rec : in) {
             count++;

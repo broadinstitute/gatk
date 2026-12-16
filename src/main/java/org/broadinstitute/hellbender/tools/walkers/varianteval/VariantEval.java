@@ -143,7 +143,7 @@ public class VariantEval extends MultiVariantWalkerGroupedOnStart {
         if (LIST) { listModulesAndExit(); }
 
         Utils.nonNull(outFile);
-        IOUtil.assertFileIsWritable(outFile);
+        IOUtil.assertFileIsWritable(outFile.toPath());
 
         engine = new VariantEvalEngine(variantEvalArgs, this.features, getTraversalIntervals(), getSequenceDictionaryForDrivingVariants(), getSamplesForVariants());
     }

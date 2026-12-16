@@ -61,7 +61,7 @@ public class SimpleAnnotatedIntervalWriter implements AnnotatedIntervalWriter {
      * @param outputFile destination file.  Must be writeable.
      */
     public SimpleAnnotatedIntervalWriter(final File outputFile) {
-        IOUtil.assertFileIsWritable(outputFile);
+        IOUtil.assertFileIsWritable(outputFile.toPath());
         this.outputFile = outputFile;
     }
 

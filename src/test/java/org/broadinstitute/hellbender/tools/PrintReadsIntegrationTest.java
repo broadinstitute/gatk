@@ -83,12 +83,12 @@ public final class PrintReadsIntegrationTest extends AbstractPrintReadsIntegrati
         SamAssertionUtils.assertSamsEqual(outFile, inFile);
 
         //input has GATK PrintReads not NOT GATK PrintReads.1 in headers
-        Assert.assertNotNull(SamReaderFactory.makeDefault().open(inFile).getFileHeader().getProgramRecord("GATK PrintReads"));
-        Assert.assertNull(SamReaderFactory.makeDefault().open(inFile).getFileHeader().getProgramRecord("GATK PrintReads.1"));
+        Assert.assertNotNull(SamReaderFactory.makeDefault().open(inFile.toPath()).getFileHeader().getProgramRecord("GATK PrintReads"));
+        Assert.assertNull(SamReaderFactory.makeDefault().open(inFile.toPath()).getFileHeader().getProgramRecord("GATK PrintReads.1"));
 
         //output has both GATK PrintReads and GATK PrintReads.1 in headers
-        Assert.assertNotNull(SamReaderFactory.makeDefault().open(outFile).getFileHeader().getProgramRecord("GATK PrintReads"));
-        Assert.assertNotNull(SamReaderFactory.makeDefault().open(outFile).getFileHeader().getProgramRecord("GATK PrintReads.1"));
+        Assert.assertNotNull(SamReaderFactory.makeDefault().open(outFile.toPath()).getFileHeader().getProgramRecord("GATK PrintReads"));
+        Assert.assertNotNull(SamReaderFactory.makeDefault().open(outFile.toPath()).getFileHeader().getProgramRecord("GATK PrintReads.1"));
     }
 
     @DataProvider

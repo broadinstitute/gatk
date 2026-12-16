@@ -136,7 +136,7 @@ public class CpxVariantReInterpreterSparkIntegrationTest extends CommandLineProg
                                            final List<String> attributesToIgnore, final boolean onHDFS) throws Exception {
 
         List<VariantContext> expectedVcs;
-        try (final VCFFileReader fileReader = new VCFFileReader(new File(expectedVCFPath), false) ) {
+        try (final VCFFileReader fileReader = new VCFFileReader(new File(expectedVCFPath).toPath(), false) ) {
             try (final CloseableIterator<VariantContext> iterator = fileReader.iterator()) {
                 expectedVcs = Utils.stream(iterator).collect(Collectors.toList());
             }

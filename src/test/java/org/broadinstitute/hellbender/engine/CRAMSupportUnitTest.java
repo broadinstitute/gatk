@@ -164,7 +164,7 @@ public class CRAMSupportUnitTest extends GATKBaseTest {
         }
 
         @Override
-        public void close() throws IOException {
+        public void close() {
             map.clear();
             index.clear();
             current = 0;

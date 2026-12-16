@@ -159,7 +159,7 @@ public final class PreprocessIntervals extends GATKTool {
         final IntervalList bins = filterBinsContainingOnlyNs(unfilteredBins, reference);
 
         logger.info(String.format("Writing bins to %s...", outputPreprocessedIntervalsFile.getAbsolutePath()));
-        bins.write(outputPreprocessedIntervalsFile);
+        bins.write(outputPreprocessedIntervalsFile.toPath());
 
         logger.info(String.format("%s complete.", getClass().getSimpleName()));
 

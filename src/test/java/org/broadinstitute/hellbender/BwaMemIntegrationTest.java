@@ -64,7 +64,7 @@ public final class BwaMemIntegrationTest extends GATKBaseTest {
     @Test
     public void testPerfectUnpairedMapping() throws Exception {
         final Random rdn = new Random(13);
-        final IndexedFastaSequenceFile fasta = new IndexedFastaSequenceFile(fastaFile, fastaIndex);
+        final IndexedFastaSequenceFile fasta = new IndexedFastaSequenceFile(fastaFile.toPath(), fastaIndex);
         final List<SAMRecord> inputReads = ReadTestUtils.randomErrorFreeUnpairedReads(rdn, TEST_DICTIONARY, fasta,
                 "read-", 0, 1000, 50, 200);
         final BwaMemAligner aligner = new BwaMemAligner(index);
@@ -82,7 +82,7 @@ public final class BwaMemIntegrationTest extends GATKBaseTest {
     @Test
     public void testChimericUnpairedMapping() throws Exception {
         final Random rdn = new Random(13);
-        final IndexedFastaSequenceFile fasta = new IndexedFastaSequenceFile(fastaFile, fastaIndex);
+        final IndexedFastaSequenceFile fasta = new IndexedFastaSequenceFile(fastaFile.toPath(), fastaIndex);
         final List<SAMRecord> inputRecords = ReadTestUtils.randomErrorFreeUnpairedReads(rdn, TEST_DICTIONARY, fasta,
                 "read-", 0, 1000 * 2, 100, 200);
         final List<List<SAMRecord>> chimerics = new ArrayList<>();

@@ -38,7 +38,7 @@ public class PSFilterTest extends CommandLineProgramTest {
     }
 
     private static final List<GATKRead> getReadsFromFastq(final File fastqFile) {
-        try (final FastqReader reader = new FastqReader(fastqFile)) {
+        try (final FastqReader reader = new FastqReader(fastqFile.toPath())) {
             final List<GATKRead> readList = new ArrayList<>();
             reader.forEachRemaining(read -> readList.add(fastqRecordToGATKRead(read)));
             return readList;

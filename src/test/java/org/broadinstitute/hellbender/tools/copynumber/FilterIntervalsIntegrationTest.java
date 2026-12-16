@@ -90,14 +90,14 @@ public final class FilterIntervalsIntegrationTest extends CommandLineProgramTest
         final File intervalsFile = createTempFile("intervals", ".interval_list");
         final IntervalList intervals = new IntervalList(ANNOTATED_INTERVALS.getMetadata().getSequenceDictionary());
         ANNOTATED_INTERVALS.getIntervals().forEach(i -> intervals.add(new Interval(i)));
-        intervals.write(intervalsFile);
+        intervals.write(intervalsFile.toPath());
 
         //test that intersection gets rid of extra intervals in the interval list
         final File intervalsWithExtraIntervalFile = createTempFile("intervals-with-extra-interval", ".interval_list");
         final IntervalList intervalsWithExtraInterval = new IntervalList(ANNOTATED_INTERVALS.getMetadata().getSequenceDictionary());
         ANNOTATED_INTERVALS.getIntervals().forEach(i -> intervalsWithExtraInterval.add(new Interval(i)));
         intervalsWithExtraInterval.add(new Interval("20", 100000, 200000));
-        intervalsWithExtraInterval.write(intervalsWithExtraIntervalFile);
+        intervalsWithExtraInterval.write(intervalsWithExtraIntervalFile.toPath());
 
         return new Object[][]{
                 //intervals file, array of strings for excluded intervals, annotated-intervals file,
@@ -152,8 +152,8 @@ public final class FilterIntervalsIntegrationTest extends CommandLineProgramTest
                 .addOutput(outputFile);
         excludedIntervals.forEach(i -> argsBuilder.add(IntervalArgumentCollection.EXCLUDE_INTERVALS_LONG_NAME, i));
         runCommandLine(argsBuilder);
-        final IntervalList result = IntervalList.fromFile(outputFile);
-        final IntervalList all = IntervalList.fromFile(intervalsFile);
+        final IntervalList result = IntervalList.fromPath(outputFile.toPath());
+        final IntervalList all = IntervalList.fromPath(intervalsFile.toPath());
         final List<Interval> allIntervals = all.getIntervals();
         final IntervalList expected = new IntervalList(all.getHeader().getSequenceDictionary());
         expectedIndices.stream().map(allIntervals::get).map(Interval::new).forEach(expected::add);
@@ -195,13 +195,13 @@ public final class FilterIntervalsIntegrationTest extends CommandLineProgramTest
             if (sampleIndex == 0) {
                 final IntervalList intervals = new IntervalList(sampleCounts.getMetadata().getSequenceDictionary());
                 sampleCounts.getIntervals().forEach(i -> intervals.add(new Interval(i)));
-                intervals.write(intervalsFile);
+                intervals.write(intervalsFile.toPath());
 
                 //test that intersection gets rid of extra intervals in the interval list
                 final IntervalList intervalsWithExtraInterval = new IntervalList(sampleCounts.getMetadata().getSequenceDictionary());
                 sampleCounts.getIntervals().forEach(i -> intervalsWithExtraInterval.add(new Interval(i)));
                 intervalsWithExtraInterval.add(new Interval("20", 100000, 200000));
-                intervalsWithExtraInterval.write(intervalsWithExtraIntervalFile);
+                intervalsWithExtraInterval.write(intervalsWithExtraIntervalFile.toPath());
             }
         }
 
@@ -240,8 +240,8 @@ public final class FilterIntervalsIntegrationTest extends CommandLineProgramTest
                 .addOutput(outputFile);
         countFiles.forEach(argsBuilder::addInput);
         runCommandLine(argsBuilder);
-        final IntervalList result = IntervalList.fromFile(outputFile);
-        final IntervalList all = IntervalList.fromFile(intervalsFile);
+        final IntervalList result = IntervalList.fromPath(outputFile.toPath());
+        final IntervalList all = IntervalList.fromPath(intervalsFile.toPath());
         final List<Interval> allIntervals = all.getIntervals();
         final IntervalList expected = new IntervalList(all.getHeader().getSequenceDictionary());
         expectedIndices.stream().map(allIntervals::get).map(Interval::new).forEach(expected::add);
@@ -285,7 +285,7 @@ public final class FilterIntervalsIntegrationTest extends CommandLineProgramTest
                 final List<SimpleInterval> sampleIntervals = sampleCounts.getIntervals();
                 final IntervalList intervals = new IntervalList(sampleCounts.getMetadata().getSequenceDictionary());
                 sampleIntervals.forEach(i -> intervals.add(new Interval(i)));
-                intervals.write(intervalsFile);
+                intervals.write(intervalsFile.toPath());
 
                 final AnnotationMap passingAnnotation = new AnnotationMap(Arrays.asList(
                         Pair.of(CopyNumberAnnotations.GC_CONTENT, 0.5),
@@ -360,8 +360,8 @@ public final class FilterIntervalsIntegrationTest extends CommandLineProgramTest
         excludedIntervals.forEach(i -> argsBuilder.add(IntervalArgumentCollection.EXCLUDE_INTERVALS_LONG_NAME, i));
         countFiles.forEach(argsBuilder::addInput);
         runCommandLine(argsBuilder);
-        final IntervalList result = IntervalList.fromFile(outputFile);
-        final IntervalList all = IntervalList.fromFile(intervalsFile);
+        final IntervalList result = IntervalList.fromPath(outputFile.toPath());
+        final IntervalList all = IntervalList.fromPath(intervalsFile.toPath());
         final List<Interval> allIntervals = all.getIntervals();
         final IntervalList expected = new IntervalList(all.getHeader().getSequenceDictionary());
         expectedIndices.stream().map(allIntervals::get).map(Interval::new).forEach(expected::add);

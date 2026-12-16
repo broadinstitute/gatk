@@ -138,7 +138,7 @@ public final class CachingIndexedFastaSequenceFileUnitTest extends GATKBaseTest 
     // make sure some bases are lower case and some are upper case
     @Test
     public void testMixedCasesInExample() throws IOException {
-        try(final IndexedFastaSequenceFile original = new IndexedFastaSequenceFile(new File(exampleFASTA));
+        try(final IndexedFastaSequenceFile original = new IndexedFastaSequenceFile(new File(exampleFASTA).toPath());
             final CachingIndexedFastaSequenceFile casePreserving = new CachingIndexedFastaSequenceFile(IOUtils.getPath(exampleFASTA), true);
             final CachingIndexedFastaSequenceFile allUpper = new CachingIndexedFastaSequenceFile(IOUtils.getPath(exampleFASTA), CachingIndexedFastaSequenceFile.DEFAULT_CACHE_SIZE, false, true);
         ) {

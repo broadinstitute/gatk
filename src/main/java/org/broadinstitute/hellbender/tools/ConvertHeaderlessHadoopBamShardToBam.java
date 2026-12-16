@@ -71,7 +71,7 @@ public final class ConvertHeaderlessHadoopBamShardToBam extends CommandLineProgr
     @Override
     protected Object doWork(){
         SAMFileHeader header = null;
-        try ( final SamReader headerReader = SamReaderFactory.makeDefault().validationStringency(ValidationStringency.SILENT).open(bamWithHeader) ) {
+        try ( final SamReader headerReader = SamReaderFactory.makeDefault().validationStringency(ValidationStringency.SILENT).open(bamWithHeader.toPath()) ) {
             header = headerReader.getFileHeader();
         }
         catch ( IOException e ) {

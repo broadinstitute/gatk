@@ -129,8 +129,8 @@ public final class CompareBaseQualities extends PicardCommandLineProgram {
         IOUtil.assertFileIsReadable(samFiles.get(1).toPath());
 
         final SamReaderFactory factory = SamReaderFactory.makeDefault().validationStringency(VALIDATION_STRINGENCY);
-        final SamReader reader1 = factory.referenceSequence(REFERENCE_SEQUENCE).open(samFiles.get(0).toPath());
-        final SamReader reader2 = factory.referenceSequence(REFERENCE_SEQUENCE).open(samFiles.get(1).toPath());
+        final SamReader reader1 = factory.referenceSequence(IOUtil.toPath(REFERENCE_SEQUENCE)).open(samFiles.get(0).toPath());
+        final SamReader reader2 = factory.referenceSequence(IOUtil.toPath(REFERENCE_SEQUENCE)).open(samFiles.get(1).toPath());
 
         final SecondaryOrSupplementarySkippingIterator it1 =
                 new SecondaryOrSupplementarySkippingIterator(reader1.iterator());

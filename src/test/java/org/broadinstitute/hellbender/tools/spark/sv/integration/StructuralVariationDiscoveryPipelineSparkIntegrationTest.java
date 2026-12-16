@@ -200,7 +200,7 @@ public class StructuralVariationDiscoveryPipelineSparkIntegrationTest extends Co
         if (expectedVCFPath == null) {
             expectedVcs = Collections.emptyList();
         } else {
-            try (final VCFFileReader fileReader = new VCFFileReader(new File(expectedVCFPath), false);
+            try (final VCFFileReader fileReader = new VCFFileReader(new File(expectedVCFPath).toPath(), false);
                  final CloseableIterator<VariantContext> iterator = fileReader.iterator()) {
                 expectedVcs = Utils.stream(iterator).collect(Collectors.toList());
             }
@@ -237,7 +237,7 @@ public class StructuralVariationDiscoveryPipelineSparkIntegrationTest extends Co
         } else {
             appropriateVCF = new File(generatedVCFPath);
         }
-        try (final VCFFileReader fileReader = new VCFFileReader(appropriateVCF, false)) {
+        try (final VCFFileReader fileReader = new VCFFileReader(appropriateVCF.toPath(), false)) {
             try (final CloseableIterator<VariantContext> iterator = fileReader.iterator()) {
                 return Utils.stream(iterator).collect(Collectors.toList());
             }

@@ -1,5 +1,6 @@
 package org.broadinstitute.hellbender.engine;
 
+import htsjdk.samtools.util.IOUtil;
 import com.google.common.jimfs.Configuration;
 import com.google.common.jimfs.Jimfs;
 import htsjdk.samtools.*;
@@ -78,10 +79,10 @@ public final class CRAMSupportIntegrationTest extends CommandLineProgramTest {
             final boolean lenientEquality,
             final boolean emitDetail) throws IOException {
         try (final SamReader sourceReader = SamReaderFactory.makeDefault()
-                .referenceSequence(referenceFile)
+                .referenceSequence(IOUtil.toPath(referenceFile))
                 .validationStringency((ValidationStringency.SILENT))
-                .open(sourceFile);
-             final CRAMFileReader copyReader = new CRAMFileReader(targetCRAMFile, new ReferenceSource(referenceFile))) {
+                .open(sourceFile.toPath());
+             final CRAMFileReader copyReader = new CRAMFileReader(targetCRAMFile, new ReferenceSource(referenceFile.toPath()))) {
             final SAMRecordIterator sourceIterator = sourceReader.iterator();
             final SAMRecordIterator targetIterator = copyReader.getIterator();
 
@@ -201,7 +202,7 @@ public final class CRAMSupportIntegrationTest extends CommandLineProgramTest {
 
     private void checkReadNames( final File outputFile, final File reference, final List<String> expectedReadNames ) throws IOException {
         List<String> actualReadNames = new ArrayList<>();
-        try ( final SamReader reader = SamReaderFactory.makeDefault().validationStringency(ValidationStringency.SILENT).referenceSequence(reference).open(outputFile) ) {
+        try ( final SamReader reader = SamReaderFactory.makeDefault().validationStringency(ValidationStringency.SILENT).referenceSequence(IOUtil.toPath(reference)).open(outputFile.toPath()) ) {
             for ( SAMRecord read : reader ) {
                 actualReadNames.add(read.getReadName());
             }
@@ -293,7 +294,7 @@ public final class CRAMSupportIntegrationTest extends CommandLineProgramTest {
             final List<String> expectedMappedNames,
             final List<String> expectedUnmappedNames) throws IOException {
 
-        final File cramIndex = SamFiles.findIndex(cramFile);
+        final File cramIndex = SamFiles.findIndex(cramFile.toPath()).toFile();
         try (final FileSystem jimfs = Jimfs.newFileSystem(Configuration.unix())) {
             final Path jimfsCRAM = jimfs.getPath(cramFile.getName());
             final Path jimfsCRAI = jimfs.getPath(cramIndex.getName());
@@ -317,7 +318,7 @@ public final class CRAMSupportIntegrationTest extends CommandLineProgramTest {
 
     private final List<String> getReadNames(final File bamFile, final Function<SamReader, SAMRecordIterator> getIt) throws IOException {
         final List<String> allReadNames = new ArrayList<>();
-        try (final SamReader samReader = SamReaderFactory.makeDefault().open(bamFile);
+        try (final SamReader samReader = SamReaderFactory.makeDefault().open(bamFile.toPath());
              final SAMRecordIterator it = getIt.apply(samReader)) {
             while (it.hasNext()) {
                 allReadNames.add(it.next().getReadName());

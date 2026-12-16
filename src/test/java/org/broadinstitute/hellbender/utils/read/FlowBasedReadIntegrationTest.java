@@ -47,7 +47,7 @@ public class FlowBasedReadIntegrationTest extends GATKBaseTest {
         }
 
         // initialize reader
-        final SamReader reader = SamReaderFactory.makeDefault().open(new File(inputFile));
+        final SamReader reader = SamReaderFactory.makeDefault().open(new File(inputFile).toPath());
         int count = 0 ;
         Iterator<SAMRecord> i;
         for (i = reader.iterator(), count=0; (i.hasNext()) && (count < limitCount); count++  ) {

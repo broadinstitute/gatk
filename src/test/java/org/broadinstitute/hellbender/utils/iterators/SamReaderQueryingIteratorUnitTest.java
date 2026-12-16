@@ -70,7 +70,7 @@ public class SamReaderQueryingIteratorUnitTest extends GATKBaseTest {
 
     @Test(dataProvider = "SamReaderQueryingIteratorTestData")
     public void testSamReaderQueryingIterator( final File inputBam, final List<SimpleInterval> queryIntervals, final boolean queryUnmapped, final List<String> expectedReadNames ) throws IOException {
-        try ( final SamReader reader = SamReaderFactory.makeDefault().validationStringency(ValidationStringency.SILENT).open(inputBam) ) {
+        try ( final SamReader reader = SamReaderFactory.makeDefault().validationStringency(ValidationStringency.SILENT).open(inputBam.toPath()) ) {
             final SamReaderQueryingIterator iter = new SamReaderQueryingIterator(reader, queryIntervals, queryUnmapped);
 
             int readCount = 0;
