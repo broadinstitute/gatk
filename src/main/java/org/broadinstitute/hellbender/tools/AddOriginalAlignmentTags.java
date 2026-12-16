@@ -52,7 +52,7 @@ public class AddOriginalAlignmentTags extends ReadWalker {
     }
 
     private static void addMateContigTag(final GATKRead read) {
-        read.setAttribute(MATE_CONTIG_TAG_NAME, !read.mateIsUnmapped() ? read.getMateContig() : "*");
+        read.setAttribute(MATE_CONTIG_TAG_NAME, read.isPaired() && !read.mateIsUnmapped() ? read.getMateContig() : "*");
     }
 
     //TODO: Once the OA tag is merged into the spec (https://github.com/samtools/hts-specs/pull/193) this should be moved to htsjdk
