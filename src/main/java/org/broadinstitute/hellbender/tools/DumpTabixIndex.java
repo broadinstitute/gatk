@@ -90,7 +90,7 @@ public class DumpTabixIndex extends CommandLineProgram {
                             "\tstart=" + Long.toHexString(chunkStart >>> 16) +
                             ":" + Long.toHexString(chunkStart & 0xffff) +
                             "\tend=" + Long.toHexString(chunkEnd >>> 16) +
-                            ":" + Long.toHexString(chunkStart & 0xffff));
+                            ":" + Long.toHexString(chunkEnd & 0xffff));
                     continue;
                 }
                 if ( binNo == 0 ) {
