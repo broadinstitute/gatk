@@ -1,11 +1,18 @@
 package org.broadinstitute.hellbender.tools.walkers.gnarlyGenotyper;
 
 import htsjdk.variant.variantcontext.*;
+import org.broadinstitute.hellbender.cmdline.GATKPlugin.GATKAnnotationPluginDescriptor;
 import org.broadinstitute.hellbender.testutils.VariantContextTestUtils;
+import org.broadinstitute.hellbender.tools.walkers.annotator.InfoFieldAnnotation;
+import org.broadinstitute.hellbender.tools.walkers.annotator.allelespecific.AS_RankSumTest;
+import org.broadinstitute.hellbender.tools.walkers.annotator.allelespecific.AS_StrandBiasTest;
 import org.testng.Assert;
 import org.testng.annotations.Test;
 
 import java.util.Arrays;
+import java.util.Collections;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -76,5 +83,17 @@ public class GnarlyGenotyperEngineUnitTest {
         engine.makeGenotypeCall(g2, builder2, GenotypeLikelihoods.fromPLs(sample2pls).getAsVector(), Arrays.asList(Aref, oneInserted, twoInserted, threeInserted, fourRepeats, fiveRepeats));
         final List<Allele> calledAlleles2 = builder2.make().getAlleles();
         Assert.assertTrue(calledAlleles2.size() == 2 && calledAlleles2.contains(Aref) && calledAlleles2.contains(oneInserted));
+    }
+
+    // the index-based list must hold the same classes as the package scan it replaces
+    @Test
+    public void testAlleleSpecificAnnotationClassesMatchPackageScan() {
+        final org.reflections.Reflections reflections = new org.reflections.Reflections("org.broadinstitute.hellbender.tools.walkers.annotator.allelespecific");
+        final Set<Class<?>> scanned = new HashSet<>(reflections.getSubTypesOf(InfoFieldAnnotation.class));
+        scanned.addAll(reflections.getSubTypesOf(AS_StrandBiasTest.class));
+        scanned.addAll(reflections.getSubTypesOf(AS_RankSumTest.class));
+        // the build writes the annotation plugin index, so this compares the index with the scan
+        Assert.assertNotNull(new GATKAnnotationPluginDescriptor(Collections.emptyList(), Collections.emptyList()).getPluginClasses());
+        Assert.assertEquals(new HashSet<>(GnarlyGenotyperEngine.getAlleleSpecificAnnotationClasses()), scanned);
     }
 }

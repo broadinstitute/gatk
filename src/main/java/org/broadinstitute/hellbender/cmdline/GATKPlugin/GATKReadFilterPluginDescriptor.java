@@ -10,6 +10,7 @@ import org.broadinstitute.barclay.argparser.CommandLinePluginDescriptor;
 import org.broadinstitute.hellbender.cmdline.ReadFilterArgumentDefinitions;
 import org.broadinstitute.hellbender.engine.filters.CountingReadFilter;
 import org.broadinstitute.hellbender.engine.filters.ReadFilter;
+import org.broadinstitute.hellbender.utils.ClassIndex;
 import org.broadinstitute.hellbender.utils.Utils;
 import org.broadinstitute.hellbender.utils.config.ConfigFactory;
 import org.broadinstitute.hellbender.utils.config.GATKConfig;
@@ -124,6 +125,13 @@ public class GATKReadFilterPluginDescriptor extends CommandLinePluginDescriptor<
      */
     @Override
     public List<String> getPackageNames() {return PLUGIN_PACKAGE_NAMES;}
+
+    /**
+     * The plugin classes from the index written at build time for the default packages (see {@link ClassIndex}), so the
+     * parser does not have to scan the packages, or {@code null} to scan them.
+     */
+    @Override
+    public Collection<Class<?>> getPluginClasses() { return ClassIndex.readPluginClasses(this); }
 
     @Override
     public boolean includePluginClass(Class<?> c) {

@@ -6,14 +6,17 @@ import org.broadinstitute.barclay.argparser.*;
 import org.broadinstitute.hellbender.cmdline.*;
 import org.broadinstitute.hellbender.exceptions.PicardNonZeroExitException;
 import org.broadinstitute.hellbender.exceptions.UserException;
+import org.broadinstitute.hellbender.utils.ClassIndex;
 import org.broadinstitute.hellbender.utils.ClassUtils;
 import org.broadinstitute.hellbender.utils.Utils;
 import org.broadinstitute.hellbender.utils.config.ConfigFactory;
 import org.broadinstitute.hellbender.utils.runtime.RuntimeUtils;
 
+import java.io.IOException;
 import java.io.PrintStream;
 import java.io.Serializable;
 import java.lang.reflect.InvocationTargetException;
+import java.nio.file.Path;
 import java.util.*;
 import java.util.jar.Attributes;
 import java.util.jar.Manifest;
@@ -317,7 +320,76 @@ public class Main {
                                                           final List<String> packageList,
                                                           final List<Class<? extends CommandLineProgram>> classList,
                                                           final String commandLineName ) {
-        /** Get the set of classes that are our command line programs **/
+        final boolean helpRequested = args.length < 1 || args[0].equals("-h") || args[0].equals("--help");
+        final boolean versionRequested = Arrays.stream(args).anyMatch(arg -> arg.equals("-" + SpecialArgumentsCollection.VERSION_FULLNAME) || arg.equals("--" + SpecialArgumentsCollection.VERSION_FULLNAME));
+
+        // Scanning the packages loads every class in them, so look a named tool up in the index written at build
+        // time first; help, version and names the index does not hold still go through the scan below.
+        if (!helpRequested && !versionRequested && classList.isEmpty()) {
+            final Class<?> indexed = findIndexedCommandLineProgram(packageList, args[0]);
+            if (indexed != null) {
+                return instantiateCommandLineProgram(indexed);
+            }
+        }
+
+        final Map<String, Class<?>> simpleNameToClass = findCommandLinePrograms(packageList, classList);
+        final Set<Class<?>> classes = new LinkedHashSet<>();
+        classes.addAll(simpleNameToClass.values());
+
+        if (helpRequested) {
+            printUsage(System.out, classes, commandLineName);
+        } else if (versionRequested) {
+            printVersionInfo(System.out);
+        } else {
+            if (simpleNameToClass.containsKey(args[0])) {
+                return instantiateCommandLineProgram(simpleNameToClass.get(args[0]));
+            }
+            printUsage(System.err, classes, commandLineName);
+            throw new UserException(getUnknownCommandMessage(classes, args[0]));
+        }
+        return null;
+    }
+
+    /**
+     * Name of the index of the command line programs in the default packages, a resource next to this class written
+     * at build time (see {@link ClassIndex}): one line per program, simple name and class name separated by a tab.
+     */
+    static final String COMMAND_LINE_PROGRAM_INDEX = "command-line-programs.tsv";
+
+    /**
+     * Writes the index of the command line programs in the default packages under the resource root {@code resourceRoot}.
+     */
+    public static void writeCommandLineProgramIndex(final Path resourceRoot) throws IOException {
+        final List<String> packages = new Main().getPackageList();
+        final List<String> entries = new ArrayList<>();
+        new TreeMap<>(findCommandLinePrograms(packages, Collections.emptyList()))
+                .forEach((simpleName, clazz) -> entries.add(simpleName + "\t" + clazz.getName()));
+        ClassIndex.write(resourceRoot, Main.class, COMMAND_LINE_PROGRAM_INDEX, packages, entries);
+    }
+
+    /**
+     * @return the class of the program named {@code simpleName} in the index written for {@code packageList}, or
+     * {@code null} if there is no such index, it does not hold the name, or the class cannot be loaded
+     */
+    static Class<?> findIndexedCommandLineProgram(final List<String> packageList, final String simpleName) {
+        final List<String> entries = ClassIndex.read(Main.class, COMMAND_LINE_PROGRAM_INDEX, packageList);
+        if (entries != null) {
+            final String prefix = simpleName + "\t";
+            for (final String entry : entries) {
+                if (entry.startsWith(prefix)) {
+                    return ClassIndex.load(entry.substring(prefix.length()));
+                }
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Get the set of classes that are our command line programs, by scanning the given packages.
+     * @return the command line programs found, keyed by simple name, in the order they were found
+     */
+    static Map<String, Class<?>> findCommandLinePrograms(final List<String> packageList,
+                                                         final List<Class<? extends CommandLineProgram>> classList) {
         final ClassFinder classFinder = new ClassFinder();
         for (final String pkg : packageList) {
             classFinder.find(pkg, picard.cmdline.CommandLineProgram.class);
@@ -350,31 +422,19 @@ public class Main {
         if (!missingAnnotationClasses.isEmpty()) {
             throw new RuntimeException("The following classes are missing the required CommandLineProgramProperties annotation: " + missingAnnotationClasses);
         }
+        return simpleNameToClass;
+    }
 
-        final Set<Class<?>> classes = new LinkedHashSet<>();
-        classes.addAll(simpleNameToClass.values());
-
-        if (args.length < 1 || args[0].equals("-h") || args[0].equals("--help")) {
-            printUsage(System.out, classes, commandLineName);
-        } else if ( Arrays.stream(args).anyMatch(arg -> arg.equals("-" + SpecialArgumentsCollection.VERSION_FULLNAME) || arg.equals("--" + SpecialArgumentsCollection.VERSION_FULLNAME)) ) {
-            printVersionInfo(System.out);
-        } else {
-            if (simpleNameToClass.containsKey(args[0])) {
-                final Class<?> clazz = simpleNameToClass.get(args[0]);
-                try {
-                    final Object commandLineProgram = clazz.getDeclaredConstructor().newInstance();
-                    // wrap Picard CommandLinePrograms in a PicardCommandLineProgramExecutor
-                    return commandLineProgram instanceof picard.cmdline.CommandLineProgram ?
-                            new PicardCommandLineProgramExecutor((picard.cmdline.CommandLineProgram) commandLineProgram) :
-                            (CommandLineProgram) commandLineProgram;
-                } catch (final InstantiationException | IllegalAccessException | NoSuchMethodException | InvocationTargetException e) {
-                    throw new RuntimeException(e);
-                }
-            }
-            printUsage(System.err, classes, commandLineName);
-            throw new UserException(getUnknownCommandMessage(classes, args[0]));
+    private static CommandLineProgram instantiateCommandLineProgram(final Class<?> clazz) {
+        try {
+            final Object commandLineProgram = clazz.getDeclaredConstructor().newInstance();
+            // wrap Picard CommandLinePrograms in a PicardCommandLineProgramExecutor
+            return commandLineProgram instanceof picard.cmdline.CommandLineProgram ?
+                    new PicardCommandLineProgramExecutor((picard.cmdline.CommandLineProgram) commandLineProgram) :
+                    (CommandLineProgram) commandLineProgram;
+        } catch (final InstantiationException | IllegalAccessException | NoSuchMethodException | InvocationTargetException e) {
+            throw new RuntimeException(e);
         }
-        return null;
     }
 
     public static CommandLineProgramProperties getProgramProperty(Class<?> clazz) {

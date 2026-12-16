@@ -15,6 +15,7 @@ import org.broadinstitute.hellbender.utils.SerializableConsumer;
 import org.broadinstitute.hellbender.utils.SerializableFunction;
 import org.broadinstitute.hellbender.utils.SerializablePredicate;
 import org.broadinstitute.hellbender.tools.walkers.annotator.flow.FlowAnnotatorBase;
+import org.broadinstitute.hellbender.utils.ClassIndex;
 import org.broadinstitute.hellbender.utils.Utils;
 import org.broadinstitute.hellbender.utils.config.ConfigFactory;
 import org.broadinstitute.hellbender.utils.config.GATKConfig;
@@ -107,6 +108,13 @@ public class GATKAnnotationPluginDescriptor extends CommandLinePluginDescriptor<
     public List<String> getPackageNames() {
         return PLUGIN_PACKAGE_NAMES;
     }
+
+    /**
+     * The plugin classes from the index written at build time for the default packages (see {@link ClassIndex}), so the
+     * parser does not have to scan the packages, or {@code null} to scan them.
+     */
+    @Override
+    public Collection<Class<?>> getPluginClasses() { return ClassIndex.readPluginClasses(this); }
 
     /**
      * Constructor that allows client tools to specify what annotations (optionally with parameters specified) to use as their defaults

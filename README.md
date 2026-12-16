@@ -186,6 +186,17 @@ For more details on system packages, see the GATK [Base Dockerfile](scripts/dock
     * `./gradlew sparkJar`
         * Builds *only* the GATK jar used for running tools on a Spark cluster (rather than locally). The resulting jar will be in `build/libs` with a name like `gatk-package-VERSION-spark.jar`, and can be used outside of your git clone. 
         * This jar will not include Spark and Hadoop libraries, in order to allow the versions of Spark and Hadoop installed on your cluster to be used.
+    * *Experimental:* a GraalVM native image of the local jar, for short-running tools on local files. The jar carries the metadata the image needs (`META-INF/native-image/org.broadinstitute/gatk`). Build the jar as usual, then run `native-image` from GraalVM 25 (`GRAALVM_HOME` set to its installation):
+
+            ./gradlew localJar
+            jar=$(ls -t build/libs/gatk-package-*-local.jar | head -1)
+            # native-image instantiates every listed FileSystemProvider at build time; the GCS one cannot be built that way (HDFS and http(s) were not tried), so build from a copy that lists none
+            cp $jar build/gatk-native.jar && mkdir -p build/ni/META-INF/services
+            unzip -p $jar META-INF/services/java.nio.file.spi.FileSystemProvider | sed -n '/^#/p' > build/ni/META-INF/services/java.nio.file.spi.FileSystemProvider
+            (cd build/ni && zip -q ../gatk-native.jar META-INF/services/java.nio.file.spi.FileSystemProvider)
+            "$GRAALVM_HOME"/bin/native-image --no-fallback --exclude-config '.*gatk-native\.jar' 'META-INF/native-image/.+/native-image\.properties' -jar build/gatk-native.jar -o build/gatk
+
+        * Run it as `build/gatk ToolName ...` (pass `-D` options directly, not through `--java-options`). The image reads local files only (no `gs://`, `hdfs://` or `http(s)://`), has been checked only on the tools used to record its metadata (a tool or option that needs other reflection fails at run time), and lists no tools in its help output. Long-running tools such as HaplotypeCaller are faster on the JVM.
 
 * **To remove previous builds, run:** 
 

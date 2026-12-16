@@ -6,12 +6,17 @@ import org.broadinstitute.hellbender.cmdline.CommandLineProgram;
 import org.broadinstitute.hellbender.cmdline.PicardCommandLineProgramExecutor;
 import org.broadinstitute.hellbender.cmdline.TestProgramGroup;
 import org.broadinstitute.hellbender.exceptions.UserException;
+import org.broadinstitute.hellbender.utils.ClassIndex;
 import org.testng.Assert;
 import org.testng.annotations.Test;
 
 import java.lang.reflect.Modifier;
+import java.net.URL;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Set;
+import java.util.TreeMap;
 import java.util.function.BiConsumer;
 
 public final class MainTest extends CommandLineProgramTest {
@@ -120,4 +125,58 @@ public final class MainTest extends CommandLineProgramTest {
         Assert.assertNull(new Main().instanceMain(new String[]{"--version"}));
     }
 
+    private static URL codeSource(final Class<?> clazz) {
+        return clazz.getProtectionDomain().getCodeSource().getLocation();
+    }
+
+    @Test
+    public void testCommandLineProgramIndexMatchesClasspathScan() {
+        final List<String> packages = new Main().getPackageList();
+        final List<String> index = ClassIndex.read(Main.class, Main.COMMAND_LINE_PROGRAM_INDEX, packages);
+        Assert.assertNotNull(index, "no command line program index on the classpath: run the gradle task generateClassIndexes");
+
+        // the scan also finds the test programs on the test classpath, which the index, written from the main classes, does not hold
+        final Set<URL> mainCodeSources = Set.of(codeSource(Main.class), codeSource(picard.cmdline.CommandLineProgram.class));
+        final List<String> scanned = new ArrayList<>();
+        new TreeMap<>(Main.findCommandLinePrograms(packages, Collections.emptyList())).forEach((simpleName, clazz) -> {
+            if (mainCodeSources.contains(codeSource(clazz))) {
+                scanned.add(simpleName + "\t" + clazz.getName());
+            }
+        });
+        Assert.assertEquals(index, scanned);
+    }
+
+    @Test
+    public void testFindIndexedCommandLineProgram() {
+        final List<String> packages = new Main().getPackageList();
+        Assert.assertEquals(Main.findIndexedCommandLineProgram(packages, "PrintReads"), org.broadinstitute.hellbender.tools.PrintReads.class);
+        Assert.assertEquals(Main.findIndexedCommandLineProgram(packages, "SortSam"), picard.sam.SortSam.class);
+        Assert.assertNull(Main.findIndexedCommandLineProgram(packages, "Brain"));
+        // a prefix of a program name is not a program
+        Assert.assertNull(Main.findIndexedCommandLineProgram(packages, "PrintRead"));
+        // the index was written for the default packages only
+        Assert.assertNull(Main.findIndexedCommandLineProgram(Collections.singletonList("org.broadinstitute.hellbender"), "PrintReads"));
+    }
+
+    @Test
+    public void testIndexedProgramIsTheScannedProgram() {
+        final List<String> packages = new Main().getPackageList();
+        // with no class list, Main takes the tool from the index; a class list makes it scan
+        final List<Class<? extends CommandLineProgram>> classList = Collections.singletonList(OmitFromCommandLineCLP.class);
+
+        final CommandLineProgram indexedGatkTool = new Main().setupConfigAndExtractProgram(new String[]{"PrintReads"}, packages, Collections.emptyList(), "");
+        final CommandLineProgram scannedGatkTool = new Main().setupConfigAndExtractProgram(new String[]{"PrintReads"}, packages, classList, "");
+        Assert.assertEquals(indexedGatkTool.getClass(), org.broadinstitute.hellbender.tools.PrintReads.class);
+        Assert.assertEquals(scannedGatkTool.getClass(), indexedGatkTool.getClass());
+
+        final CommandLineProgram indexedPicardTool = new Main().setupConfigAndExtractProgram(new String[]{"SortSam"}, packages, Collections.emptyList(), "");
+        Assert.assertEquals(indexedPicardTool.getClass(), PicardCommandLineProgramExecutor.class);
+    }
+
+    @Test
+    public void testHelpAndVersionDoNotReturnAProgram() {
+        final List<String> packages = new Main().getPackageList();
+        Assert.assertNull(new Main().setupConfigAndExtractProgram(new String[]{"PrintReads", "--version"}, packages, Collections.emptyList(), ""));
+        Assert.assertNull(new Main().setupConfigAndExtractProgram(new String[]{"--help"}, packages, Collections.emptyList(), ""));
+    }
 }
