@@ -1,0 +1,5172 @@
+{
+  "reflection": [
+    {
+      "type": "com.fasterxml.jackson.core.JsonParser"
+    },
+    {
+      "type": "com.fasterxml.jackson.databind.JsonNode"
+    },
+    {
+      "type": "com.fasterxml.jackson.databind.ObjectMapper"
+    },
+    {
+      "type": "com.fasterxml.jackson.databind.ext.Java7SupportImpl",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "com.fasterxml.jackson.dataformat.yaml.YAMLFactory"
+    },
+    {
+      "type": "com.google.api.client.http.GenericUrl"
+    },
+    {
+      "type": "com.google.api.client.http.HttpHeaders",
+      "fields": [
+        {
+          "name": "accept"
+        },
+        {
+          "name": "acceptEncoding"
+        },
+        {
+          "name": "age"
+        },
+        {
+          "name": "authenticate"
+        },
+        {
+          "name": "authorization"
+        },
+        {
+          "name": "cacheControl"
+        },
+        {
+          "name": "contentEncoding"
+        },
+        {
+          "name": "contentLength"
+        },
+        {
+          "name": "contentMD5"
+        },
+        {
+          "name": "contentRange"
+        },
+        {
+          "name": "contentType"
+        },
+        {
+          "name": "cookie"
+        },
+        {
+          "name": "date"
+        },
+        {
+          "name": "etag"
+        },
+        {
+          "name": "expires"
+        },
+        {
+          "name": "ifMatch"
+        },
+        {
+          "name": "ifModifiedSince"
+        },
+        {
+          "name": "ifNoneMatch"
+        },
+        {
+          "name": "ifRange"
+        },
+        {
+          "name": "ifUnmodifiedSince"
+        },
+        {
+          "name": "lastModified"
+        },
+        {
+          "name": "location"
+        },
+        {
+          "name": "mimeVersion"
+        },
+        {
+          "name": "range"
+        },
+        {
+          "name": "retryAfter"
+        },
+        {
+          "name": "userAgent"
+        },
+        {
+          "name": "warning"
+        }
+      ]
+    },
+    {
+      "type": "com.google.api.client.util.GenericData"
+    },
+    {
+      "type": "com.google.cloud.storage.contrib.nio.CloudStorageFileSystemProvider"
+    },
+    {
+      "type": "com.sun.beans.editors.BooleanEditor",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "com.sun.beans.editors.IntegerEditor",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "com.sun.beans.editors.StringEditor",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "com.sun.org.apache.xerces.internal.jaxp.DocumentBuilderFactoryImpl",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "hdfs.jsr203.HadoopFileSystemProvider"
+    },
+    {
+      "type": "htsjdk.io.HtsPath",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.lang.String"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "htsjdk.tribble.IntervalList.IntervalListCodec",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "htsjdk.tribble.bed.BEDCodec",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "htsjdk.tribble.example.ExampleBinaryCodec",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "htsjdk.tribble.gff.Gff3Codec",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "htsjdk.variant.bcf2.BCF2Codec",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "htsjdk.variant.vcf.VCF3Codec",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "htsjdk.variant.vcf.VCFCodec",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "io.grpc.override.ContextStorageOverride"
+    },
+    {
+      "type": "io.opencensus.impl.trace.TraceComponentImpl"
+    },
+    {
+      "type": "io.opencensus.impllite.trace.TraceComponentImplLite"
+    },
+    {
+      "type": "io.opentelemetry.opencensusshim.OpenTelemetryContextManager"
+    },
+    {
+      "type": "io.opentelemetry.opencensusshim.OpenTelemetryTraceComponentImpl"
+    },
+    {
+      "type": "java.beans.PropertyEditorManager"
+    },
+    {
+      "type": "java.io.File",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.lang.String"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "java.lang.Boolean",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.lang.String"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "java.lang.Byte"
+    },
+    {
+      "type": "java.lang.Double"
+    },
+    {
+      "type": "java.lang.Float"
+    },
+    {
+      "type": "java.lang.Integer",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.lang.String"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "java.lang.Module"
+    },
+    {
+      "type": "java.lang.Object"
+    },
+    {
+      "type": "java.lang.String",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.lang.String"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "java.lang.StringBuilder"
+    },
+    {
+      "type": "java.lang.StringEditor"
+    },
+    {
+      "type": "java.lang.String[]"
+    },
+    {
+      "type": "java.lang.Throwable"
+    },
+    {
+      "type": "java.lang.invoke.CallSite"
+    },
+    {
+      "type": "java.sql.Date"
+    },
+    {
+      "type": "java.sql.Time"
+    },
+    {
+      "type": "java.util.AbstractMap"
+    },
+    {
+      "type": "java.util.List"
+    },
+    {
+      "type": "java.util.Optional"
+    },
+    {
+      "type": "java.util.function.Function"
+    },
+    {
+      "type": "java.util.zip.DeflaterInputStream"
+    },
+    {
+      "type": "javax.management.DynamicMBean"
+    },
+    {
+      "type": "javax.servlet.Servlet"
+    },
+    {
+      "type": "jdk.internal.jrtfs.JrtFileSystemProvider"
+    },
+    {
+      "type": "org.aeonbits.owner.JMXSupport"
+    },
+    {
+      "type": "org.aeonbits.owner.PropertiesManager"
+    },
+    {
+      "type": "org.aeonbits.owner.util.Java8SupportImpl"
+    },
+    {
+      "type": "org.apache.commons.logging.LogFactory"
+    },
+    {
+      "type": "org.apache.commons.logging.impl.WeakHashtable",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.apache.logging.log4j.core.Appender[]"
+    },
+    {
+      "type": "org.apache.logging.log4j.core.appender.AbstractAppender$Builder",
+      "fields": [
+        {
+          "name": "configuration"
+        },
+        {
+          "name": "ignoreExceptions"
+        },
+        {
+          "name": "layout"
+        },
+        {
+          "name": "name"
+        }
+      ]
+    },
+    {
+      "type": "org.apache.logging.log4j.core.appender.AbstractOutputStreamAppender$Builder",
+      "fields": [
+        {
+          "name": "bufferSize"
+        },
+        {
+          "name": "bufferedIo"
+        },
+        {
+          "name": "immediateFlush"
+        }
+      ]
+    },
+    {
+      "type": "org.apache.logging.log4j.core.appender.AppenderSet"
+    },
+    {
+      "type": "org.apache.logging.log4j.core.appender.AsyncAppender"
+    },
+    {
+      "type": "org.apache.logging.log4j.core.appender.ConsoleAppender",
+      "methods": [
+        {
+          "name": "newBuilder",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.apache.logging.log4j.core.appender.ConsoleAppender$Builder",
+      "fields": [
+        {
+          "name": "direct"
+        },
+        {
+          "name": "follow"
+        },
+        {
+          "name": "target"
+        }
+      ]
+    },
+    {
+      "type": "org.apache.logging.log4j.core.appender.CountingNoOpAppender"
+    },
+    {
+      "type": "org.apache.logging.log4j.core.appender.FailoverAppender"
+    },
+    {
+      "type": "org.apache.logging.log4j.core.appender.FailoversPlugin"
+    },
+    {
+      "type": "org.apache.logging.log4j.core.appender.FileAppender"
+    },
+    {
+      "type": "org.apache.logging.log4j.core.appender.HttpAppender"
+    },
+    {
+      "type": "org.apache.logging.log4j.core.appender.MemoryMappedFileAppender"
+    },
+    {
+      "type": "org.apache.logging.log4j.core.appender.NullAppender"
+    },
+    {
+      "type": "org.apache.logging.log4j.core.appender.OutputStreamAppender"
+    },
+    {
+      "type": "org.apache.logging.log4j.core.appender.RandomAccessFileAppender"
+    },
+    {
+      "type": "org.apache.logging.log4j.core.appender.RollingFileAppender"
+    },
+    {
+      "type": "org.apache.logging.log4j.core.appender.RollingRandomAccessFileAppender"
+    },
+    {
+      "type": "org.apache.logging.log4j.core.appender.ScriptAppenderSelector"
+    },
+    {
+      "type": "org.apache.logging.log4j.core.appender.SmtpAppender"
+    },
+    {
+      "type": "org.apache.logging.log4j.core.appender.SocketAppender"
+    },
+    {
+      "type": "org.apache.logging.log4j.core.appender.SyslogAppender"
+    },
+    {
+      "type": "org.apache.logging.log4j.core.appender.WriterAppender"
+    },
+    {
+      "type": "org.apache.logging.log4j.core.appender.db.ColumnMapping"
+    },
+    {
+      "type": "org.apache.logging.log4j.core.appender.db.jdbc.ColumnConfig"
+    },
+    {
+      "type": "org.apache.logging.log4j.core.appender.db.jdbc.DataSourceConnectionSource"
+    },
+    {
+      "type": "org.apache.logging.log4j.core.appender.db.jdbc.DriverManagerConnectionSource"
+    },
+    {
+      "type": "org.apache.logging.log4j.core.appender.db.jdbc.FactoryMethodConnectionSource"
+    },
+    {
+      "type": "org.apache.logging.log4j.core.appender.db.jdbc.JdbcAppender"
+    },
+    {
+      "type": "org.apache.logging.log4j.core.appender.mom.JmsAppender"
+    },
+    {
+      "type": "org.apache.logging.log4j.core.appender.mom.jeromq.JeroMqAppender"
+    },
+    {
+      "type": "org.apache.logging.log4j.core.appender.mom.kafka.KafkaAppender"
+    },
+    {
+      "type": "org.apache.logging.log4j.core.appender.nosql.NoSqlAppender"
+    },
+    {
+      "type": "org.apache.logging.log4j.core.appender.rewrite.LoggerNameLevelRewritePolicy"
+    },
+    {
+      "type": "org.apache.logging.log4j.core.appender.rewrite.MapRewritePolicy"
+    },
+    {
+      "type": "org.apache.logging.log4j.core.appender.rewrite.PropertiesRewritePolicy"
+    },
+    {
+      "type": "org.apache.logging.log4j.core.appender.rewrite.RewriteAppender"
+    },
+    {
+      "type": "org.apache.logging.log4j.core.appender.rolling.CompositeTriggeringPolicy"
+    },
+    {
+      "type": "org.apache.logging.log4j.core.appender.rolling.CronTriggeringPolicy"
+    },
+    {
+      "type": "org.apache.logging.log4j.core.appender.rolling.DefaultRolloverStrategy"
+    },
+    {
+      "type": "org.apache.logging.log4j.core.appender.rolling.DirectWriteRolloverStrategy"
+    },
+    {
+      "type": "org.apache.logging.log4j.core.appender.rolling.NoOpTriggeringPolicy"
+    },
+    {
+      "type": "org.apache.logging.log4j.core.appender.rolling.OnStartupTriggeringPolicy"
+    },
+    {
+      "type": "org.apache.logging.log4j.core.appender.rolling.SizeBasedTriggeringPolicy"
+    },
+    {
+      "type": "org.apache.logging.log4j.core.appender.rolling.TimeBasedTriggeringPolicy"
+    },
+    {
+      "type": "org.apache.logging.log4j.core.appender.rolling.action.DeleteAction"
+    },
+    {
+      "type": "org.apache.logging.log4j.core.appender.rolling.action.IfAccumulatedFileCount"
+    },
+    {
+      "type": "org.apache.logging.log4j.core.appender.rolling.action.IfAccumulatedFileSize"
+    },
+    {
+      "type": "org.apache.logging.log4j.core.appender.rolling.action.IfAll"
+    },
+    {
+      "type": "org.apache.logging.log4j.core.appender.rolling.action.IfAny"
+    },
+    {
+      "type": "org.apache.logging.log4j.core.appender.rolling.action.IfFileName"
+    },
+    {
+      "type": "org.apache.logging.log4j.core.appender.rolling.action.IfLastModified"
+    },
+    {
+      "type": "org.apache.logging.log4j.core.appender.rolling.action.IfNot"
+    },
+    {
+      "type": "org.apache.logging.log4j.core.appender.rolling.action.PathSortByModificationTime"
+    },
+    {
+      "type": "org.apache.logging.log4j.core.appender.rolling.action.PosixViewAttributeAction"
+    },
+    {
+      "type": "org.apache.logging.log4j.core.appender.rolling.action.ScriptCondition"
+    },
+    {
+      "type": "org.apache.logging.log4j.core.appender.routing.IdlePurgePolicy"
+    },
+    {
+      "type": "org.apache.logging.log4j.core.appender.routing.Route"
+    },
+    {
+      "type": "org.apache.logging.log4j.core.appender.routing.Routes"
+    },
+    {
+      "type": "org.apache.logging.log4j.core.appender.routing.RoutingAppender"
+    },
+    {
+      "type": "org.apache.logging.log4j.core.async.ArrayBlockingQueueFactory"
+    },
+    {
+      "type": "org.apache.logging.log4j.core.async.AsyncLoggerConfig"
+    },
+    {
+      "type": "org.apache.logging.log4j.core.async.AsyncLoggerConfig$RootLogger"
+    },
+    {
+      "type": "org.apache.logging.log4j.core.async.AsyncWaitStrategyFactoryConfig"
+    },
+    {
+      "type": "org.apache.logging.log4j.core.async.DisruptorBlockingQueueFactory"
+    },
+    {
+      "type": "org.apache.logging.log4j.core.async.JCToolsBlockingQueueFactory"
+    },
+    {
+      "type": "org.apache.logging.log4j.core.async.LinkedTransferQueueFactory"
+    },
+    {
+      "type": "org.apache.logging.log4j.core.config.AppenderControlArraySet"
+    },
+    {
+      "type": "org.apache.logging.log4j.core.config.AppenderRef",
+      "methods": [
+        {
+          "name": "createAppenderRef",
+          "parameterTypes": [
+            "java.lang.String",
+            "org.apache.logging.log4j.Level",
+            "org.apache.logging.log4j.core.Filter"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.apache.logging.log4j.core.config.AppenderRef[]"
+    },
+    {
+      "type": "org.apache.logging.log4j.core.config.AppendersPlugin",
+      "methods": [
+        {
+          "name": "createAppenders",
+          "parameterTypes": [
+            "org.apache.logging.log4j.core.Appender[]"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.apache.logging.log4j.core.config.CustomLevelConfig"
+    },
+    {
+      "type": "org.apache.logging.log4j.core.config.CustomLevels"
+    },
+    {
+      "type": "org.apache.logging.log4j.core.config.DefaultAdvertiser"
+    },
+    {
+      "type": "org.apache.logging.log4j.core.config.HttpWatcher"
+    },
+    {
+      "type": "org.apache.logging.log4j.core.config.LoggerConfig"
+    },
+    {
+      "type": "org.apache.logging.log4j.core.config.LoggerConfig$RootLogger",
+      "methods": [
+        {
+          "name": "newRootBuilder",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.apache.logging.log4j.core.config.LoggerConfig$RootLogger$Builder",
+      "fields": [
+        {
+          "name": "additivity"
+        },
+        {
+          "name": "config"
+        },
+        {
+          "name": "filter"
+        },
+        {
+          "name": "includeLocation"
+        },
+        {
+          "name": "level"
+        },
+        {
+          "name": "levelAndRefs"
+        },
+        {
+          "name": "properties"
+        },
+        {
+          "name": "refs"
+        }
+      ]
+    },
+    {
+      "type": "org.apache.logging.log4j.core.config.LoggerConfig[]"
+    },
+    {
+      "type": "org.apache.logging.log4j.core.config.LoggersPlugin",
+      "methods": [
+        {
+          "name": "createLoggers",
+          "parameterTypes": [
+            "org.apache.logging.log4j.core.config.LoggerConfig[]"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.apache.logging.log4j.core.config.PropertiesPlugin"
+    },
+    {
+      "type": "org.apache.logging.log4j.core.config.Property"
+    },
+    {
+      "type": "org.apache.logging.log4j.core.config.Property[]"
+    },
+    {
+      "type": "org.apache.logging.log4j.core.config.ScriptsPlugin"
+    },
+    {
+      "type": "org.apache.logging.log4j.core.config.arbiters.ClassArbiter"
+    },
+    {
+      "type": "org.apache.logging.log4j.core.config.arbiters.DefaultArbiter"
+    },
+    {
+      "type": "org.apache.logging.log4j.core.config.arbiters.EnvironmentArbiter"
+    },
+    {
+      "type": "org.apache.logging.log4j.core.config.arbiters.ScriptArbiter"
+    },
+    {
+      "type": "org.apache.logging.log4j.core.config.arbiters.SelectArbiter"
+    },
+    {
+      "type": "org.apache.logging.log4j.core.config.arbiters.SystemPropertyArbiter"
+    },
+    {
+      "type": "org.apache.logging.log4j.core.config.json.JsonConfigurationFactory",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.apache.logging.log4j.core.config.plugins.convert.TypeConverters$BigDecimalConverter",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.apache.logging.log4j.core.config.plugins.convert.TypeConverters$BigIntegerConverter",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.apache.logging.log4j.core.config.plugins.convert.TypeConverters$BooleanConverter",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.apache.logging.log4j.core.config.plugins.convert.TypeConverters$ByteArrayConverter",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.apache.logging.log4j.core.config.plugins.convert.TypeConverters$ByteConverter",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.apache.logging.log4j.core.config.plugins.convert.TypeConverters$CharArrayConverter",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.apache.logging.log4j.core.config.plugins.convert.TypeConverters$CharacterConverter",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.apache.logging.log4j.core.config.plugins.convert.TypeConverters$CharsetConverter",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.apache.logging.log4j.core.config.plugins.convert.TypeConverters$ClassConverter",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.apache.logging.log4j.core.config.plugins.convert.TypeConverters$CronExpressionConverter",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.apache.logging.log4j.core.config.plugins.convert.TypeConverters$DoubleConverter",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.apache.logging.log4j.core.config.plugins.convert.TypeConverters$DurationConverter",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.apache.logging.log4j.core.config.plugins.convert.TypeConverters$FileConverter",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.apache.logging.log4j.core.config.plugins.convert.TypeConverters$FloatConverter",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.apache.logging.log4j.core.config.plugins.convert.TypeConverters$InetAddressConverter",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.apache.logging.log4j.core.config.plugins.convert.TypeConverters$IntegerConverter",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.apache.logging.log4j.core.config.plugins.convert.TypeConverters$LevelConverter",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.apache.logging.log4j.core.config.plugins.convert.TypeConverters$LongConverter",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.apache.logging.log4j.core.config.plugins.convert.TypeConverters$PathConverter",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.apache.logging.log4j.core.config.plugins.convert.TypeConverters$PatternConverter",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.apache.logging.log4j.core.config.plugins.convert.TypeConverters$SecurityProviderConverter",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.apache.logging.log4j.core.config.plugins.convert.TypeConverters$ShortConverter",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.apache.logging.log4j.core.config.plugins.convert.TypeConverters$StringConverter",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.apache.logging.log4j.core.config.plugins.convert.TypeConverters$UriConverter",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.apache.logging.log4j.core.config.plugins.convert.TypeConverters$UrlConverter",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.apache.logging.log4j.core.config.plugins.convert.TypeConverters$UuidConverter",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.apache.logging.log4j.core.config.plugins.validation.validators.RequiredValidator",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.apache.logging.log4j.core.config.plugins.visitors.PluginAttributeVisitor",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.apache.logging.log4j.core.config.plugins.visitors.PluginBuilderAttributeVisitor",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.apache.logging.log4j.core.config.plugins.visitors.PluginConfigurationVisitor",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.apache.logging.log4j.core.config.plugins.visitors.PluginElementVisitor",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.apache.logging.log4j.core.config.properties.PropertiesConfigurationFactory",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.apache.logging.log4j.core.config.xml.XmlConfigurationFactory",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.apache.logging.log4j.core.config.yaml.YamlConfigurationFactory",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.apache.logging.log4j.core.filter.AbstractFilterable$Builder",
+      "fields": [
+        {
+          "name": "filter"
+        },
+        {
+          "name": "propertyArray"
+        }
+      ]
+    },
+    {
+      "type": "org.apache.logging.log4j.core.filter.BurstFilter"
+    },
+    {
+      "type": "org.apache.logging.log4j.core.filter.CompositeFilter"
+    },
+    {
+      "type": "org.apache.logging.log4j.core.filter.DenyAllFilter"
+    },
+    {
+      "type": "org.apache.logging.log4j.core.filter.DynamicThresholdFilter"
+    },
+    {
+      "type": "org.apache.logging.log4j.core.filter.LevelMatchFilter"
+    },
+    {
+      "type": "org.apache.logging.log4j.core.filter.LevelRangeFilter"
+    },
+    {
+      "type": "org.apache.logging.log4j.core.filter.MapFilter"
+    },
+    {
+      "type": "org.apache.logging.log4j.core.filter.MarkerFilter"
+    },
+    {
+      "type": "org.apache.logging.log4j.core.filter.MutableThreadContextMapFilter"
+    },
+    {
+      "type": "org.apache.logging.log4j.core.filter.NoMarkerFilter"
+    },
+    {
+      "type": "org.apache.logging.log4j.core.filter.RegexFilter"
+    },
+    {
+      "type": "org.apache.logging.log4j.core.filter.ScriptFilter"
+    },
+    {
+      "type": "org.apache.logging.log4j.core.filter.StringMatchFilter"
+    },
+    {
+      "type": "org.apache.logging.log4j.core.filter.StructuredDataFilter"
+    },
+    {
+      "type": "org.apache.logging.log4j.core.filter.ThreadContextMapFilter"
+    },
+    {
+      "type": "org.apache.logging.log4j.core.filter.ThresholdFilter"
+    },
+    {
+      "type": "org.apache.logging.log4j.core.filter.TimeFilter"
+    },
+    {
+      "type": "org.apache.logging.log4j.core.impl.Log4jProvider"
+    },
+    {
+      "type": "org.apache.logging.log4j.core.impl.ThreadContextDataProvider"
+    },
+    {
+      "type": "org.apache.logging.log4j.core.layout.CsvLogEventLayout"
+    },
+    {
+      "type": "org.apache.logging.log4j.core.layout.CsvParameterLayout"
+    },
+    {
+      "type": "org.apache.logging.log4j.core.layout.GelfLayout"
+    },
+    {
+      "type": "org.apache.logging.log4j.core.layout.HtmlLayout"
+    },
+    {
+      "type": "org.apache.logging.log4j.core.layout.JsonLayout"
+    },
+    {
+      "type": "org.apache.logging.log4j.core.layout.LevelPatternSelector"
+    },
+    {
+      "type": "org.apache.logging.log4j.core.layout.LoggerFields"
+    },
+    {
+      "type": "org.apache.logging.log4j.core.layout.MarkerPatternSelector"
+    },
+    {
+      "type": "org.apache.logging.log4j.core.layout.MessageLayout"
+    },
+    {
+      "type": "org.apache.logging.log4j.core.layout.PatternLayout",
+      "methods": [
+        {
+          "name": "newBuilder",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.apache.logging.log4j.core.layout.PatternLayout$Builder",
+      "fields": [
+        {
+          "name": "alwaysWriteExceptions"
+        },
+        {
+          "name": "charset"
+        },
+        {
+          "name": "configuration"
+        },
+        {
+          "name": "disableAnsi"
+        },
+        {
+          "name": "footer"
+        },
+        {
+          "name": "header"
+        },
+        {
+          "name": "noConsoleNoAnsi"
+        },
+        {
+          "name": "pattern"
+        },
+        {
+          "name": "patternSelector"
+        },
+        {
+          "name": "regexReplacement"
+        }
+      ]
+    },
+    {
+      "type": "org.apache.logging.log4j.core.layout.PatternMatch"
+    },
+    {
+      "type": "org.apache.logging.log4j.core.layout.Rfc5424Layout"
+    },
+    {
+      "type": "org.apache.logging.log4j.core.layout.ScriptPatternSelector"
+    },
+    {
+      "type": "org.apache.logging.log4j.core.layout.SerializedLayout"
+    },
+    {
+      "type": "org.apache.logging.log4j.core.layout.SyslogLayout"
+    },
+    {
+      "type": "org.apache.logging.log4j.core.layout.XmlLayout"
+    },
+    {
+      "type": "org.apache.logging.log4j.core.layout.YamlLayout"
+    },
+    {
+      "type": "org.apache.logging.log4j.core.lookup.ContextMapLookup",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.apache.logging.log4j.core.lookup.DateLookup",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.apache.logging.log4j.core.lookup.EnvironmentLookup",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.apache.logging.log4j.core.lookup.EventLookup",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.apache.logging.log4j.core.lookup.JavaLookup",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.apache.logging.log4j.core.lookup.JmxRuntimeInputArgumentsLookup",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.apache.logging.log4j.core.lookup.JndiLookup"
+    },
+    {
+      "type": "org.apache.logging.log4j.core.lookup.Log4jLookup",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.apache.logging.log4j.core.lookup.LowerLookup",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.apache.logging.log4j.core.lookup.MainMapLookup",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.apache.logging.log4j.core.lookup.MapLookup",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.apache.logging.log4j.core.lookup.MarkerLookup",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.apache.logging.log4j.core.lookup.ResourceBundleLookup",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.apache.logging.log4j.core.lookup.StructuredDataLookup",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.apache.logging.log4j.core.lookup.SystemPropertiesLookup",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.apache.logging.log4j.core.lookup.UpperLookup",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.apache.logging.log4j.core.net.MulticastDnsAdvertiser"
+    },
+    {
+      "type": "org.apache.logging.log4j.core.net.SocketAddress"
+    },
+    {
+      "type": "org.apache.logging.log4j.core.net.SocketOptions"
+    },
+    {
+      "type": "org.apache.logging.log4j.core.net.SocketPerformancePreferences"
+    },
+    {
+      "type": "org.apache.logging.log4j.core.net.ssl.KeyStoreConfiguration"
+    },
+    {
+      "type": "org.apache.logging.log4j.core.net.ssl.SslConfiguration"
+    },
+    {
+      "type": "org.apache.logging.log4j.core.net.ssl.TrustStoreConfiguration"
+    },
+    {
+      "type": "org.apache.logging.log4j.core.pattern.AbstractStyleNameConverter$Black"
+    },
+    {
+      "type": "org.apache.logging.log4j.core.pattern.AbstractStyleNameConverter$Blue"
+    },
+    {
+      "type": "org.apache.logging.log4j.core.pattern.AbstractStyleNameConverter$Cyan"
+    },
+    {
+      "type": "org.apache.logging.log4j.core.pattern.AbstractStyleNameConverter$Green"
+    },
+    {
+      "type": "org.apache.logging.log4j.core.pattern.AbstractStyleNameConverter$Magenta"
+    },
+    {
+      "type": "org.apache.logging.log4j.core.pattern.AbstractStyleNameConverter$Red"
+    },
+    {
+      "type": "org.apache.logging.log4j.core.pattern.AbstractStyleNameConverter$White"
+    },
+    {
+      "type": "org.apache.logging.log4j.core.pattern.AbstractStyleNameConverter$Yellow"
+    },
+    {
+      "type": "org.apache.logging.log4j.core.pattern.ClassNamePatternConverter"
+    },
+    {
+      "type": "org.apache.logging.log4j.core.pattern.DatePatternConverter",
+      "methods": [
+        {
+          "name": "newInstance",
+          "parameterTypes": [
+            "java.lang.String[]"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.apache.logging.log4j.core.pattern.EncodingPatternConverter"
+    },
+    {
+      "type": "org.apache.logging.log4j.core.pattern.EndOfBatchPatternConverter"
+    },
+    {
+      "type": "org.apache.logging.log4j.core.pattern.EqualsIgnoreCaseReplacementConverter"
+    },
+    {
+      "type": "org.apache.logging.log4j.core.pattern.EqualsReplacementConverter"
+    },
+    {
+      "type": "org.apache.logging.log4j.core.pattern.ExtendedThrowablePatternConverter"
+    },
+    {
+      "type": "org.apache.logging.log4j.core.pattern.FileDatePatternConverter"
+    },
+    {
+      "type": "org.apache.logging.log4j.core.pattern.FileLocationPatternConverter"
+    },
+    {
+      "type": "org.apache.logging.log4j.core.pattern.FullLocationPatternConverter"
+    },
+    {
+      "type": "org.apache.logging.log4j.core.pattern.HighlightConverter"
+    },
+    {
+      "type": "org.apache.logging.log4j.core.pattern.IntegerPatternConverter"
+    },
+    {
+      "type": "org.apache.logging.log4j.core.pattern.LevelPatternConverter",
+      "methods": [
+        {
+          "name": "newInstance",
+          "parameterTypes": [
+            "java.lang.String[]"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.apache.logging.log4j.core.pattern.LineLocationPatternConverter"
+    },
+    {
+      "type": "org.apache.logging.log4j.core.pattern.LineSeparatorPatternConverter",
+      "methods": [
+        {
+          "name": "newInstance",
+          "parameterTypes": [
+            "java.lang.String[]"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.apache.logging.log4j.core.pattern.LoggerFqcnPatternConverter"
+    },
+    {
+      "type": "org.apache.logging.log4j.core.pattern.LoggerPatternConverter",
+      "methods": [
+        {
+          "name": "newInstance",
+          "parameterTypes": [
+            "java.lang.String[]"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.apache.logging.log4j.core.pattern.MapPatternConverter"
+    },
+    {
+      "type": "org.apache.logging.log4j.core.pattern.MarkerPatternConverter"
+    },
+    {
+      "type": "org.apache.logging.log4j.core.pattern.MarkerSimpleNamePatternConverter"
+    },
+    {
+      "type": "org.apache.logging.log4j.core.pattern.MaxLengthConverter"
+    },
+    {
+      "type": "org.apache.logging.log4j.core.pattern.MdcPatternConverter"
+    },
+    {
+      "type": "org.apache.logging.log4j.core.pattern.MessagePatternConverter",
+      "methods": [
+        {
+          "name": "newInstance",
+          "parameterTypes": [
+            "org.apache.logging.log4j.core.config.Configuration",
+            "java.lang.String[]"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.apache.logging.log4j.core.pattern.MethodLocationPatternConverter"
+    },
+    {
+      "type": "org.apache.logging.log4j.core.pattern.NanoTimePatternConverter"
+    },
+    {
+      "type": "org.apache.logging.log4j.core.pattern.NdcPatternConverter"
+    },
+    {
+      "type": "org.apache.logging.log4j.core.pattern.ProcessIdPatternConverter"
+    },
+    {
+      "type": "org.apache.logging.log4j.core.pattern.RegexReplacement"
+    },
+    {
+      "type": "org.apache.logging.log4j.core.pattern.RegexReplacementConverter"
+    },
+    {
+      "type": "org.apache.logging.log4j.core.pattern.RelativeTimePatternConverter"
+    },
+    {
+      "type": "org.apache.logging.log4j.core.pattern.RepeatPatternConverter"
+    },
+    {
+      "type": "org.apache.logging.log4j.core.pattern.RootThrowablePatternConverter"
+    },
+    {
+      "type": "org.apache.logging.log4j.core.pattern.SequenceNumberPatternConverter"
+    },
+    {
+      "type": "org.apache.logging.log4j.core.pattern.StyleConverter"
+    },
+    {
+      "type": "org.apache.logging.log4j.core.pattern.ThreadIdPatternConverter"
+    },
+    {
+      "type": "org.apache.logging.log4j.core.pattern.ThreadNamePatternConverter",
+      "methods": [
+        {
+          "name": "newInstance",
+          "parameterTypes": [
+            "java.lang.String[]"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.apache.logging.log4j.core.pattern.ThreadPriorityPatternConverter"
+    },
+    {
+      "type": "org.apache.logging.log4j.core.pattern.ThrowablePatternConverter"
+    },
+    {
+      "type": "org.apache.logging.log4j.core.pattern.UuidPatternConverter"
+    },
+    {
+      "type": "org.apache.logging.log4j.core.pattern.VariablesNotEmptyReplacementConverter"
+    },
+    {
+      "type": "org.apache.logging.log4j.core.script.Script"
+    },
+    {
+      "type": "org.apache.logging.log4j.core.script.ScriptFile"
+    },
+    {
+      "type": "org.apache.logging.log4j.core.script.ScriptRef"
+    },
+    {
+      "type": "org.apache.logging.log4j.core.util.KeyValuePair"
+    },
+    {
+      "type": "org.apache.logging.log4j.jcl.LogFactoryImpl"
+    },
+    {
+      "type": "org.apache.logging.log4j.util.EnvironmentPropertySource"
+    },
+    {
+      "type": "org.apache.logging.log4j.util.SystemPropertiesPropertySource"
+    },
+    {
+      "type": "org.apache.logging.slf4j.SLF4JServiceProvider"
+    },
+    {
+      "type": "org.broadinstitute.barclay.argparser.CommandLinePluginDescriptor"
+    },
+    {
+      "type": "org.broadinstitute.barclay.argparser.SpecialArgumentsCollection",
+      "fields": [
+        {
+          "name": "ARGUMENTS_FILE"
+        },
+        {
+          "name": "HELP"
+        },
+        {
+          "name": "SHOW_HIDDEN"
+        },
+        {
+          "name": "VERSION"
+        }
+      ]
+    },
+    {
+      "type": "org.broadinstitute.hellbender.cmdline.CommandLineProgram",
+      "fields": [
+        {
+          "name": "GATK_CONFIG_FILE"
+        },
+        {
+          "name": "NIO_MAX_REOPENS"
+        },
+        {
+          "name": "NIO_PROJECT_FOR_REQUESTER_PAYS"
+        },
+        {
+          "name": "QUIET"
+        },
+        {
+          "name": "VERBOSITY"
+        },
+        {
+          "name": "specialArgumentsCollection"
+        },
+        {
+          "name": "tmpDir"
+        },
+        {
+          "name": "useJdkDeflater"
+        },
+        {
+          "name": "useJdkInflater"
+        }
+      ]
+    },
+    {
+      "type": "org.broadinstitute.hellbender.cmdline.GATKPlugin.DefaultGATKReadFilterArgumentCollection",
+      "fields": [
+        {
+          "name": "disableToolDefaultReadFilters"
+        },
+        {
+          "name": "userDisabledReadFilterNames"
+        },
+        {
+          "name": "userEnabledInvertedReadFilterNames"
+        },
+        {
+          "name": "userEnabledReadFilterNames"
+        }
+      ]
+    },
+    {
+      "type": "org.broadinstitute.hellbender.cmdline.GATKPlugin.DefaultGATKVariantAnnotationArgumentCollection",
+      "fields": [
+        {
+          "name": "annotationGroupsToUse"
+        },
+        {
+          "name": "annotationsToExclude"
+        },
+        {
+          "name": "annotationsToUse"
+        },
+        {
+          "name": "disableToolDefaultAnnotations"
+        },
+        {
+          "name": "enableAllAnnotations"
+        }
+      ]
+    },
+    {
+      "type": "org.broadinstitute.hellbender.cmdline.GATKPlugin.GATKAnnotationArgumentCollection"
+    },
+    {
+      "type": "org.broadinstitute.hellbender.cmdline.GATKPlugin.GATKAnnotationPluginDescriptor",
+      "fields": [
+        {
+          "name": "flowOrder"
+        },
+        {
+          "name": "founderIds"
+        },
+        {
+          "name": "pedigreeFile"
+        },
+        {
+          "name": "userArgs"
+        }
+      ]
+    },
+    {
+      "type": "org.broadinstitute.hellbender.cmdline.GATKPlugin.GATKReadFilterArgumentCollection"
+    },
+    {
+      "type": "org.broadinstitute.hellbender.cmdline.GATKPlugin.GATKReadFilterPluginDescriptor",
+      "fields": [
+        {
+          "name": "userArgs"
+        }
+      ]
+    },
+    {
+      "type": "org.broadinstitute.hellbender.cmdline.argumentcollections.DbsnpArgumentCollection",
+      "fields": [
+        {
+          "name": "dbsnp"
+        }
+      ]
+    },
+    {
+      "type": "org.broadinstitute.hellbender.cmdline.argumentcollections.IntervalArgumentCollection",
+      "fields": [
+        {
+          "name": "excludeIntervalStrings"
+        },
+        {
+          "name": "intervalExclusionPadding"
+        },
+        {
+          "name": "intervalMergingRule"
+        },
+        {
+          "name": "intervalPadding"
+        },
+        {
+          "name": "intervalSetRule"
+        }
+      ]
+    },
+    {
+      "type": "org.broadinstitute.hellbender.cmdline.argumentcollections.OptionalIntervalArgumentCollection",
+      "fields": [
+        {
+          "name": "intervalStrings"
+        }
+      ]
+    },
+    {
+      "type": "org.broadinstitute.hellbender.cmdline.argumentcollections.OptionalReadInputArgumentCollection",
+      "fields": [
+        {
+          "name": "readInputNames"
+        }
+      ]
+    },
+    {
+      "type": "org.broadinstitute.hellbender.cmdline.argumentcollections.OptionalReferenceInputArgumentCollection",
+      "fields": [
+        {
+          "name": "referenceInputPathSpecifier"
+        }
+      ]
+    },
+    {
+      "type": "org.broadinstitute.hellbender.cmdline.argumentcollections.ReadInputArgumentCollection",
+      "fields": [
+        {
+          "name": "readIndices"
+        },
+        {
+          "name": "readValidationStringency"
+        }
+      ]
+    },
+    {
+      "type": "org.broadinstitute.hellbender.cmdline.argumentcollections.ReferenceInputArgumentCollection"
+    },
+    {
+      "type": "org.broadinstitute.hellbender.cmdline.argumentcollections.RequiredIntervalArgumentCollection",
+      "fields": [
+        {
+          "name": "intervalStrings"
+        }
+      ]
+    },
+    {
+      "type": "org.broadinstitute.hellbender.cmdline.argumentcollections.RequiredReadInputArgumentCollection",
+      "fields": [
+        {
+          "name": "readFilesNames"
+        }
+      ]
+    },
+    {
+      "type": "org.broadinstitute.hellbender.cmdline.argumentcollections.RequiredReferenceInputArgumentCollection",
+      "fields": [
+        {
+          "name": "referenceInputPathSpecifier"
+        }
+      ]
+    },
+    {
+      "type": "org.broadinstitute.hellbender.cmdline.argumentcollections.SequenceDictionaryValidationArgumentCollection$StandardValidationCollection",
+      "fields": [
+        {
+          "name": "disableSequenceDictionaryValidation"
+        }
+      ]
+    },
+    {
+      "type": "org.broadinstitute.hellbender.engine.AbstractConcordanceWalker",
+      "fields": [
+        {
+          "name": "evalVariantsFile"
+        },
+        {
+          "name": "highConfidenceRegion"
+        },
+        {
+          "name": "truthVariantsFile"
+        }
+      ]
+    },
+    {
+      "type": "org.broadinstitute.hellbender.engine.AlleleConcordanceWalker"
+    },
+    {
+      "type": "org.broadinstitute.hellbender.engine.AssemblyRegionWalker",
+      "fields": [
+        {
+          "name": "assemblyRegionArgs"
+        },
+        {
+          "name": "assemblyRegionOut"
+        }
+      ]
+    },
+    {
+      "type": "org.broadinstitute.hellbender.engine.FeatureInput"
+    },
+    {
+      "type": "org.broadinstitute.hellbender.engine.GATKPath",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.lang.String"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.broadinstitute.hellbender.engine.GATKTool",
+      "fields": [
+        {
+          "name": "addOutputSAMProgramRecord"
+        },
+        {
+          "name": "addOutputVCFCommandLine"
+        },
+        {
+          "name": "cloudIndexPrefetchBuffer"
+        },
+        {
+          "name": "cloudPrefetchBuffer"
+        },
+        {
+          "name": "createOutputBamIndex"
+        },
+        {
+          "name": "createOutputBamMD5"
+        },
+        {
+          "name": "createOutputVariantIndex"
+        },
+        {
+          "name": "createOutputVariantMD5"
+        },
+        {
+          "name": "disableBamIndexCaching"
+        },
+        {
+          "name": "intervalArgumentCollection"
+        },
+        {
+          "name": "lenientVCFProcessing"
+        },
+        {
+          "name": "masterSequenceDictionaryFilename"
+        },
+        {
+          "name": "maxVariantsPerShard"
+        },
+        {
+          "name": "outputCramVersion"
+        },
+        {
+          "name": "outputSitesOnlyVCFs"
+        },
+        {
+          "name": "readArguments"
+        },
+        {
+          "name": "referenceArguments"
+        },
+        {
+          "name": "secondsBetweenProgressUpdates"
+        },
+        {
+          "name": "seqValidationArguments"
+        }
+      ]
+    },
+    {
+      "type": "org.broadinstitute.hellbender.engine.ReadWalker"
+    },
+    {
+      "type": "org.broadinstitute.hellbender.engine.VariantWalker",
+      "fields": [
+        {
+          "name": "drivingVariantFile"
+        }
+      ]
+    },
+    {
+      "type": "org.broadinstitute.hellbender.engine.VariantWalkerBase",
+      "fields": [
+        {
+          "name": "userOutputVariantIntervalFilteringMode"
+        }
+      ]
+    },
+    {
+      "type": "org.broadinstitute.hellbender.engine.WalkerBase"
+    },
+    {
+      "type": "org.broadinstitute.hellbender.engine.filters.AlignmentAgreesWithHeaderReadFilter",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.broadinstitute.hellbender.engine.filters.AmbiguousBaseReadFilter",
+      "fields": [
+        {
+          "name": "maxAmbiguousBaseFraction"
+        },
+        {
+          "name": "maxAmbiguousBases"
+        }
+      ],
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.broadinstitute.hellbender.engine.filters.CountingReadFilter"
+    },
+    {
+      "type": "org.broadinstitute.hellbender.engine.filters.CountingReadFilter$CountingAndReadFilter"
+    },
+    {
+      "type": "org.broadinstitute.hellbender.engine.filters.CountingReadFilter$CountingBinopReadFilter"
+    },
+    {
+      "type": "org.broadinstitute.hellbender.engine.filters.CountingReadFilter$CountingNegateReadFilter"
+    },
+    {
+      "type": "org.broadinstitute.hellbender.engine.filters.CountingReadFilter$CountingOrReadFilter"
+    },
+    {
+      "type": "org.broadinstitute.hellbender.engine.filters.ExcessiveEndClippedReadFilter",
+      "fields": [
+        {
+          "name": "maxClippedBases"
+        }
+      ],
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.broadinstitute.hellbender.engine.filters.FragmentLengthReadFilter",
+      "fields": [
+        {
+          "name": "maxFragmentLength"
+        },
+        {
+          "name": "minFragmentLength"
+        }
+      ],
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.broadinstitute.hellbender.engine.filters.IntervalOverlapReadFilter",
+      "fields": [
+        {
+          "name": "intervalStrings"
+        }
+      ],
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.broadinstitute.hellbender.engine.filters.JexlExpressionReadTagValueFilter",
+      "fields": [
+        {
+          "name": "filterExpressions"
+        }
+      ],
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.broadinstitute.hellbender.engine.filters.LibraryReadFilter",
+      "fields": [
+        {
+          "name": "libraryToKeep"
+        }
+      ],
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.broadinstitute.hellbender.engine.filters.MappingQualityReadFilter",
+      "fields": [
+        {
+          "name": "maxMappingQualityScore"
+        },
+        {
+          "name": "minMappingQualityScore"
+        }
+      ],
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.broadinstitute.hellbender.engine.filters.MateDistantReadFilter",
+      "fields": [
+        {
+          "name": "mateTooDistantLength"
+        }
+      ],
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.broadinstitute.hellbender.engine.filters.MetricsReadFilter",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.broadinstitute.hellbender.engine.filters.NotOpticalDuplicateReadFilter",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.broadinstitute.hellbender.engine.filters.OverclippedReadFilter",
+      "fields": [
+        {
+          "name": "doNotRequireSoftClipsOnBothEnds"
+        },
+        {
+          "name": "minAlignedBases"
+        }
+      ],
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.broadinstitute.hellbender.engine.filters.PlatformReadFilter",
+      "fields": [
+        {
+          "name": "PLFilterNames"
+        }
+      ],
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.broadinstitute.hellbender.engine.filters.PlatformUnitReadFilter",
+      "fields": [
+        {
+          "name": "blackListedLanes"
+        }
+      ],
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.broadinstitute.hellbender.engine.filters.ReadFilter"
+    },
+    {
+      "type": "org.broadinstitute.hellbender.engine.filters.ReadFilter$ReadFilterAnd"
+    },
+    {
+      "type": "org.broadinstitute.hellbender.engine.filters.ReadFilter$ReadFilterBinOp"
+    },
+    {
+      "type": "org.broadinstitute.hellbender.engine.filters.ReadFilter$ReadFilterNegate"
+    },
+    {
+      "type": "org.broadinstitute.hellbender.engine.filters.ReadFilter$ReadFilterOr"
+    },
+    {
+      "type": "org.broadinstitute.hellbender.engine.filters.ReadFilterLibrary$AllowAllReadsReadFilter",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.broadinstitute.hellbender.engine.filters.ReadFilterLibrary$CigarContainsNoNOperator",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.broadinstitute.hellbender.engine.filters.ReadFilterLibrary$FirstOfPairReadFilter",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.broadinstitute.hellbender.engine.filters.ReadFilterLibrary$GoodCigarReadFilter",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.broadinstitute.hellbender.engine.filters.ReadFilterLibrary$HasReadGroupReadFilter",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.broadinstitute.hellbender.engine.filters.ReadFilterLibrary$MappedReadFilter",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.broadinstitute.hellbender.engine.filters.ReadFilterLibrary$MappingQualityAvailableReadFilter",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.broadinstitute.hellbender.engine.filters.ReadFilterLibrary$MappingQualityNotZeroReadFilter",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.broadinstitute.hellbender.engine.filters.ReadFilterLibrary$MatchingBasesAndQualsReadFilter",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.broadinstitute.hellbender.engine.filters.ReadFilterLibrary$MateDifferentStrandReadFilter",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.broadinstitute.hellbender.engine.filters.ReadFilterLibrary$MateOnSameContigOrNoMappedMateReadFilter",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.broadinstitute.hellbender.engine.filters.ReadFilterLibrary$MateUnmappedAndUnmappedReadFilter",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.broadinstitute.hellbender.engine.filters.ReadFilterLibrary$NonChimericOriginalAlignmentReadFilter",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.broadinstitute.hellbender.engine.filters.ReadFilterLibrary$NonZeroFragmentLengthReadFilter",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.broadinstitute.hellbender.engine.filters.ReadFilterLibrary$NonZeroReferenceLengthAlignmentReadFilter",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.broadinstitute.hellbender.engine.filters.ReadFilterLibrary$NotDuplicateReadFilter",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.broadinstitute.hellbender.engine.filters.ReadFilterLibrary$NotProperlyPairedReadFilter",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.broadinstitute.hellbender.engine.filters.ReadFilterLibrary$NotSecondaryAlignmentReadFilter",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.broadinstitute.hellbender.engine.filters.ReadFilterLibrary$NotSupplementaryAlignmentReadFilter",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.broadinstitute.hellbender.engine.filters.ReadFilterLibrary$PairedReadFilter",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.broadinstitute.hellbender.engine.filters.ReadFilterLibrary$PassesVendorQualityCheckReadFilter",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.broadinstitute.hellbender.engine.filters.ReadFilterLibrary$PrimaryLineReadFilter",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.broadinstitute.hellbender.engine.filters.ReadFilterLibrary$ProperlyPairedReadFilter",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.broadinstitute.hellbender.engine.filters.ReadFilterLibrary$ReadLengthEqualsCigarLengthReadFilter",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.broadinstitute.hellbender.engine.filters.ReadFilterLibrary$SecondOfPairReadFilter",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.broadinstitute.hellbender.engine.filters.ReadFilterLibrary$SeqIsStoredReadFilter",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.broadinstitute.hellbender.engine.filters.ReadFilterLibrary$ValidAlignmentEndReadFilter",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.broadinstitute.hellbender.engine.filters.ReadFilterLibrary$ValidAlignmentStartReadFilter",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.broadinstitute.hellbender.engine.filters.ReadGroupBlackListReadFilter",
+      "fields": [
+        {
+          "name": "blackList"
+        }
+      ],
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.broadinstitute.hellbender.engine.filters.ReadGroupReadFilter",
+      "fields": [
+        {
+          "name": "readGroup"
+        }
+      ],
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.broadinstitute.hellbender.engine.filters.ReadLengthReadFilter",
+      "fields": [
+        {
+          "name": "maxReadLength"
+        },
+        {
+          "name": "minReadLength"
+        }
+      ],
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.broadinstitute.hellbender.engine.filters.ReadNameReadFilter",
+      "fields": [
+        {
+          "name": "readNames"
+        }
+      ],
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.broadinstitute.hellbender.engine.filters.ReadStrandFilter",
+      "fields": [
+        {
+          "name": "keepOnlyReverse"
+        }
+      ],
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.broadinstitute.hellbender.engine.filters.ReadTagValueFilter",
+      "fields": [
+        {
+          "name": "readFilterTagComp"
+        },
+        {
+          "name": "readFilterTagName"
+        },
+        {
+          "name": "readFilterTagOp"
+        }
+      ],
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.broadinstitute.hellbender.engine.filters.SampleReadFilter",
+      "fields": [
+        {
+          "name": "samplesToKeep"
+        }
+      ],
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.broadinstitute.hellbender.engine.filters.SoftClippedReadFilter",
+      "fields": [
+        {
+          "name": "maximumLeadingTrailingSoftClippedRatio"
+        },
+        {
+          "name": "maximumSoftClippedRatio"
+        }
+      ],
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.broadinstitute.hellbender.engine.filters.WellformedReadFilter"
+    },
+    {
+      "type": "org.broadinstitute.hellbender.engine.filters.flow.FlowBasedTPAttributeSymetricReadFilter",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.broadinstitute.hellbender.engine.filters.flow.FlowBasedTPAttributeValidReadFilter",
+      "fields": [
+        {
+          "name": "maxHmer"
+        }
+      ],
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.broadinstitute.hellbender.engine.filters.flow.HmerQualitySymetricReadFilter",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.broadinstitute.hellbender.engine.filters.flow.ReadGroupHasFlowOrderReadFilter",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.broadinstitute.hellbender.engine.filters.flow.WellformedFlowBasedReadFilter",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.broadinstitute.hellbender.engine.spark.AssemblyRegionArgumentCollection",
+      "fields": [
+        {
+          "name": "activeProbThreshold"
+        },
+        {
+          "name": "activityProfileType"
+        },
+        {
+          "name": "assemblyRegionPadding"
+        },
+        {
+          "name": "enableLegacyAssemblyRegionTrimming"
+        },
+        {
+          "name": "forceActive"
+        },
+        {
+          "name": "indelPaddingForGenotyping"
+        },
+        {
+          "name": "maxAssemblyRegionSize"
+        },
+        {
+          "name": "maxExtensionIntoRegionPadding"
+        },
+        {
+          "name": "maxProbPropagationDistance"
+        },
+        {
+          "name": "maxReadsPerAlignmentStart"
+        },
+        {
+          "name": "minAssemblyRegionSize"
+        },
+        {
+          "name": "snpPaddingForGenotyping"
+        },
+        {
+          "name": "strPaddingForGenotyping"
+        }
+      ]
+    },
+    {
+      "type": "org.broadinstitute.hellbender.tools.CompareIntervalLists",
+      "fields": [
+        {
+          "name": "firstIntervalFile"
+        },
+        {
+          "name": "reference"
+        },
+        {
+          "name": "secondIntervalFile"
+        }
+      ],
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.broadinstitute.hellbender.tools.DumpTabixIndex",
+      "fields": [
+        {
+          "name": "outputFile"
+        },
+        {
+          "name": "tabixIndexFile"
+        }
+      ],
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.broadinstitute.hellbender.tools.FlowBasedArgumentCollection",
+      "fields": [
+        {
+          "name": "disallowLargerProbs"
+        },
+        {
+          "name": "fillingValue"
+        },
+        {
+          "name": "flowMatrixMods"
+        },
+        {
+          "name": "flowOrderCycleLength"
+        },
+        {
+          "name": "keepBoundaryFlows"
+        },
+        {
+          "name": "lumpProbs"
+        },
+        {
+          "name": "onlyInsOrDel"
+        },
+        {
+          "name": "probabilityQuantization"
+        },
+        {
+          "name": "probabilityScalingFactor"
+        },
+        {
+          "name": "removeLongerThanOneIndels"
+        },
+        {
+          "name": "removeOneToZeroProbs"
+        },
+        {
+          "name": "retainMaxNProbs"
+        },
+        {
+          "name": "symmetricIndels"
+        },
+        {
+          "name": "useT0Tag"
+        }
+      ]
+    },
+    {
+      "type": "org.broadinstitute.hellbender.tools.GatherVcfsCloud",
+      "fields": [
+        {
+          "name": "cloudPrefetchBuffer"
+        },
+        {
+          "name": "createIndex"
+        },
+        {
+          "name": "disableContigOrderingCheck"
+        },
+        {
+          "name": "gatherType"
+        },
+        {
+          "name": "ignoreSafetyChecks"
+        },
+        {
+          "name": "inputs"
+        },
+        {
+          "name": "output"
+        },
+        {
+          "name": "progressLoggerFrequency"
+        }
+      ],
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.broadinstitute.hellbender.tools.PrintBGZFBlockInformation",
+      "fields": [
+        {
+          "name": "bgzfPathString"
+        },
+        {
+          "name": "output"
+        }
+      ],
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.broadinstitute.hellbender.tools.PrintReads",
+      "fields": [
+        {
+          "name": "output"
+        }
+      ],
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.broadinstitute.hellbender.tools.copynumber.AnnotateIntervals",
+      "fields": [
+        {
+          "name": "featureQueryLookahead"
+        },
+        {
+          "name": "mappabilityTrackPath"
+        },
+        {
+          "name": "outputAnnotatedIntervalsFile"
+        },
+        {
+          "name": "segmentalDuplicationTrackPath"
+        }
+      ],
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.broadinstitute.hellbender.tools.copynumber.FilterIntervals",
+      "fields": [
+        {
+          "name": "extremeCountFilterMaximumPercentile"
+        },
+        {
+          "name": "extremeCountFilterMinimumPercentile"
+        },
+        {
+          "name": "extremeCountFilterPercentageOfSamples"
+        },
+        {
+          "name": "inputAnnotatedIntervalsFile"
+        },
+        {
+          "name": "inputReadCountFiles"
+        },
+        {
+          "name": "intervalArgumentCollection"
+        },
+        {
+          "name": "lowCountFilterCountThreshold"
+        },
+        {
+          "name": "lowCountFilterPercentageOfSamples"
+        },
+        {
+          "name": "maximumGCContent"
+        },
+        {
+          "name": "maximumMappability"
+        },
+        {
+          "name": "maximumSegmentalDuplicationContent"
+        },
+        {
+          "name": "minimumGCContent"
+        },
+        {
+          "name": "minimumMappability"
+        },
+        {
+          "name": "minimumSegmentalDuplicationContent"
+        },
+        {
+          "name": "outputFilteredIntervalsFile"
+        }
+      ],
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.broadinstitute.hellbender.tools.copynumber.PreprocessIntervals",
+      "fields": [
+        {
+          "name": "binLength"
+        },
+        {
+          "name": "outputPreprocessedIntervalsFile"
+        },
+        {
+          "name": "padding"
+        }
+      ],
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.broadinstitute.hellbender.tools.genomicsdb.GenomicsDBArgumentCollection",
+      "fields": [
+        {
+          "name": "callGenotypes"
+        },
+        {
+          "name": "maxDiploidAltAllelesThatCanBeGenotyped"
+        },
+        {
+          "name": "sharedPosixFSOptimizations"
+        },
+        {
+          "name": "useBCFCodec"
+        },
+        {
+          "name": "useGcsHdfsConnector"
+        }
+      ]
+    },
+    {
+      "type": "org.broadinstitute.hellbender.tools.walkers.annotator.AS_StrandBiasMutectAnnotation",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.broadinstitute.hellbender.tools.walkers.annotator.AlleleFraction",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.broadinstitute.hellbender.tools.walkers.annotator.AllelePseudoDepth",
+      "fields": [
+        {
+          "name": "keepPriorInCount"
+        },
+        {
+          "name": "prior"
+        },
+        {
+          "name": "weightDecay"
+        }
+      ],
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.broadinstitute.hellbender.tools.walkers.annotator.Annotation"
+    },
+    {
+      "type": "org.broadinstitute.hellbender.tools.walkers.annotator.AssemblyComplexity",
+      "fields": [
+        {
+          "name": "germlineMode"
+        }
+      ],
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.broadinstitute.hellbender.tools.walkers.annotator.BaseQuality",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.broadinstitute.hellbender.tools.walkers.annotator.BaseQualityHistogram",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.broadinstitute.hellbender.tools.walkers.annotator.BaseQualityRankSumTest",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.broadinstitute.hellbender.tools.walkers.annotator.ChromosomeCounts",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.broadinstitute.hellbender.tools.walkers.annotator.ClippingRankSumTest",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.broadinstitute.hellbender.tools.walkers.annotator.CountNs",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.broadinstitute.hellbender.tools.walkers.annotator.Coverage",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.broadinstitute.hellbender.tools.walkers.annotator.DepthPerAlleleBySample",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.broadinstitute.hellbender.tools.walkers.annotator.DepthPerSampleHC",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.broadinstitute.hellbender.tools.walkers.annotator.ExcessHet",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.broadinstitute.hellbender.tools.walkers.annotator.FisherStrand",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.broadinstitute.hellbender.tools.walkers.annotator.FragmentDepthPerAlleleBySample",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.broadinstitute.hellbender.tools.walkers.annotator.FragmentLength",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.broadinstitute.hellbender.tools.walkers.annotator.GenotypeAnnotation"
+    },
+    {
+      "type": "org.broadinstitute.hellbender.tools.walkers.annotator.GenotypeSummaries",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.broadinstitute.hellbender.tools.walkers.annotator.HaplotypeFilteringAnnotation",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.broadinstitute.hellbender.tools.walkers.annotator.InbreedingCoeff",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.broadinstitute.hellbender.tools.walkers.annotator.InfoFieldAnnotation"
+    },
+    {
+      "type": "org.broadinstitute.hellbender.tools.walkers.annotator.JumboGenotypeAnnotation"
+    },
+    {
+      "type": "org.broadinstitute.hellbender.tools.walkers.annotator.JumboInfoAnnotation"
+    },
+    {
+      "type": "org.broadinstitute.hellbender.tools.walkers.annotator.LikelihoodRankSumTest",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.broadinstitute.hellbender.tools.walkers.annotator.MappingQuality",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.broadinstitute.hellbender.tools.walkers.annotator.MappingQualityRankSumTest",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.broadinstitute.hellbender.tools.walkers.annotator.MappingQualityZero",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.broadinstitute.hellbender.tools.walkers.annotator.OrientationBiasReadCounts",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.broadinstitute.hellbender.tools.walkers.annotator.OriginalAlignment",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.broadinstitute.hellbender.tools.walkers.annotator.PedigreeAnnotation"
+    },
+    {
+      "type": "org.broadinstitute.hellbender.tools.walkers.annotator.PerAlleleAnnotation"
+    },
+    {
+      "type": "org.broadinstitute.hellbender.tools.walkers.annotator.PossibleDeNovo",
+      "fields": [
+        {
+          "name": "depthThreshold"
+        },
+        {
+          "name": "parentGQThreshold"
+        }
+      ],
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.broadinstitute.hellbender.tools.walkers.annotator.QualByDepth",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.broadinstitute.hellbender.tools.walkers.annotator.RMSMappingQuality",
+      "fields": [
+        {
+          "name": "allowOlderRawKeyValues"
+        }
+      ],
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.broadinstitute.hellbender.tools.walkers.annotator.RankSumTest"
+    },
+    {
+      "type": "org.broadinstitute.hellbender.tools.walkers.annotator.RawGtCount",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.broadinstitute.hellbender.tools.walkers.annotator.ReadPosRankSumTest",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.broadinstitute.hellbender.tools.walkers.annotator.ReadPosition",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.broadinstitute.hellbender.tools.walkers.annotator.ReferenceBases",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.broadinstitute.hellbender.tools.walkers.annotator.SampleList",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.broadinstitute.hellbender.tools.walkers.annotator.StandardAnnotation"
+    },
+    {
+      "type": "org.broadinstitute.hellbender.tools.walkers.annotator.StandardHCAnnotation"
+    },
+    {
+      "type": "org.broadinstitute.hellbender.tools.walkers.annotator.StandardMutectAnnotation"
+    },
+    {
+      "type": "org.broadinstitute.hellbender.tools.walkers.annotator.StrandBiasBySample",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.broadinstitute.hellbender.tools.walkers.annotator.StrandBiasTest"
+    },
+    {
+      "type": "org.broadinstitute.hellbender.tools.walkers.annotator.StrandOddsRatio",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.broadinstitute.hellbender.tools.walkers.annotator.TandemRepeat",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.broadinstitute.hellbender.tools.walkers.annotator.TransmittedSingleton",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.broadinstitute.hellbender.tools.walkers.annotator.UniqueAltReadCount",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.broadinstitute.hellbender.tools.walkers.annotator.VariantAnnotation"
+    },
+    {
+      "type": "org.broadinstitute.hellbender.tools.walkers.annotator.allelespecific.AS_BaseQualityRankSumTest",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.broadinstitute.hellbender.tools.walkers.annotator.allelespecific.AS_FisherStrand",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.broadinstitute.hellbender.tools.walkers.annotator.allelespecific.AS_InbreedingCoeff",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.broadinstitute.hellbender.tools.walkers.annotator.allelespecific.AS_MappingQualityRankSumTest",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.broadinstitute.hellbender.tools.walkers.annotator.allelespecific.AS_QualByDepth",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.broadinstitute.hellbender.tools.walkers.annotator.allelespecific.AS_RMSMappingQuality",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.broadinstitute.hellbender.tools.walkers.annotator.allelespecific.AS_RankSumTest"
+    },
+    {
+      "type": "org.broadinstitute.hellbender.tools.walkers.annotator.allelespecific.AS_ReadPosRankSumTest",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.broadinstitute.hellbender.tools.walkers.annotator.allelespecific.AS_StandardAnnotation"
+    },
+    {
+      "type": "org.broadinstitute.hellbender.tools.walkers.annotator.allelespecific.AS_StrandBiasTest"
+    },
+    {
+      "type": "org.broadinstitute.hellbender.tools.walkers.annotator.allelespecific.AS_StrandOddsRatio",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.broadinstitute.hellbender.tools.walkers.annotator.allelespecific.AlleleSpecificAnnotation"
+    },
+    {
+      "type": "org.broadinstitute.hellbender.tools.walkers.annotator.allelespecific.ReducibleAnnotation"
+    },
+    {
+      "type": "org.broadinstitute.hellbender.tools.walkers.annotator.flow.CycleSkipStatus",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.broadinstitute.hellbender.tools.walkers.annotator.flow.FlowAnnotatorBase"
+    },
+    {
+      "type": "org.broadinstitute.hellbender.tools.walkers.annotator.flow.GcContent",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.broadinstitute.hellbender.tools.walkers.annotator.flow.HmerIndelLength",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.broadinstitute.hellbender.tools.walkers.annotator.flow.HmerIndelNuc",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.broadinstitute.hellbender.tools.walkers.annotator.flow.HmerMotifs",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.broadinstitute.hellbender.tools.walkers.annotator.flow.IndelClassify",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.broadinstitute.hellbender.tools.walkers.annotator.flow.IndelLength",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.broadinstitute.hellbender.tools.walkers.annotator.flow.StandardFlowBasedAnnotation"
+    },
+    {
+      "type": "org.broadinstitute.hellbender.tools.walkers.annotator.flow.VariantType",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.broadinstitute.hellbender.tools.walkers.bqsr.AnalyzeCovariates",
+      "fields": [
+        {
+          "name": "BQSR_RECAL_FILE"
+        },
+        {
+          "name": "afterFile"
+        },
+        {
+          "name": "beforeFile"
+        },
+        {
+          "name": "csvFile"
+        },
+        {
+          "name": "ignoreLastModificationTime"
+        },
+        {
+          "name": "pdfFile"
+        }
+      ],
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.broadinstitute.hellbender.tools.walkers.bqsr.GatherBQSRReports",
+      "fields": [
+        {
+          "name": "inputReports"
+        },
+        {
+          "name": "outputReport"
+        }
+      ],
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.broadinstitute.hellbender.tools.walkers.contamination.CalculateContamination",
+      "fields": [
+        {
+          "name": "highCoverageRatioThreshold"
+        },
+        {
+          "name": "inputPileupSummariesTable"
+        },
+        {
+          "name": "lowCoverageRatioThreshold"
+        },
+        {
+          "name": "matchedPileupSummariesTable"
+        },
+        {
+          "name": "maxPopulationAlleleFrequency"
+        },
+        {
+          "name": "minPopulationAlleleFrequency"
+        },
+        {
+          "name": "outputTable"
+        },
+        {
+          "name": "outputTumorSegmentation"
+        }
+      ],
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.broadinstitute.hellbender.tools.walkers.contamination.GatherPileupSummaries",
+      "fields": [
+        {
+          "name": "input"
+        },
+        {
+          "name": "output"
+        },
+        {
+          "name": "sequenceDictionaryFile"
+        }
+      ],
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.broadinstitute.hellbender.tools.walkers.filters.VariantFiltration",
+      "fields": [
+        {
+          "name": "applyForAllele"
+        },
+        {
+          "name": "clusterSize"
+        },
+        {
+          "name": "clusterWindow"
+        },
+        {
+          "name": "failMissingValues"
+        },
+        {
+          "name": "filterExpressions"
+        },
+        {
+          "name": "filterNames"
+        },
+        {
+          "name": "filterRecordsNotInMask"
+        },
+        {
+          "name": "genotypeFilterExpressions"
+        },
+        {
+          "name": "genotypeFilterNames"
+        },
+        {
+          "name": "invalidatePreviousFilters"
+        },
+        {
+          "name": "invertFilterExpression"
+        },
+        {
+          "name": "invertGenotypeFilterExpression"
+        },
+        {
+          "name": "mask"
+        },
+        {
+          "name": "maskDescription"
+        },
+        {
+          "name": "maskExtension"
+        },
+        {
+          "name": "maskName"
+        },
+        {
+          "name": "out"
+        },
+        {
+          "name": "setFilteredGenotypesToNocall"
+        }
+      ],
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.broadinstitute.hellbender.tools.walkers.genotyper.GenotypeCalculationArgumentCollection",
+      "fields": [
+        {
+          "name": "ANNOTATE_NUMBER_OF_ALLELES_DISCOVERED"
+        },
+        {
+          "name": "dontUseDragstrPriors"
+        },
+        {
+          "name": "genotypeAssignmentMethod"
+        },
+        {
+          "name": "heterozygosityStandardDeviation"
+        },
+        {
+          "name": "indelHeterozygosity"
+        },
+        {
+          "name": "maxAlternateAlleles"
+        },
+        {
+          "name": "maxGenotypeCount"
+        },
+        {
+          "name": "numRefIfMissing"
+        },
+        {
+          "name": "samplePloidy"
+        },
+        {
+          "name": "snpHeterozygosity"
+        },
+        {
+          "name": "standardConfidenceForCalling"
+        },
+        {
+          "name": "supportVariants"
+        },
+        {
+          "name": "useNewAFCalculator"
+        },
+        {
+          "name": "usePosteriorProbabilitiesToCalculateQual"
+        }
+      ]
+    },
+    {
+      "type": "org.broadinstitute.hellbender.tools.walkers.genotyper.StandardCallerArgumentCollection",
+      "fields": [
+        {
+          "name": "CONTAMINATION_FRACTION"
+        },
+        {
+          "name": "CONTAMINATION_FRACTION_FILE"
+        },
+        {
+          "name": "annotateAllSitesWithPLs"
+        },
+        {
+          "name": "genotypeArgs"
+        },
+        {
+          "name": "outputMode"
+        }
+      ]
+    },
+    {
+      "type": "org.broadinstitute.hellbender.tools.walkers.gnarlyGenotyper.GnarlyGenotyper",
+      "fields": [
+        {
+          "name": "dbsnp"
+        },
+        {
+          "name": "genomicsdbArgs"
+        },
+        {
+          "name": "genotypeArgs"
+        },
+        {
+          "name": "keepAllSites"
+        },
+        {
+          "name": "mergeInputIntervals"
+        },
+        {
+          "name": "onlyOutputCallsStartingInIntervals"
+        },
+        {
+          "name": "outputDbName"
+        },
+        {
+          "name": "outputFile"
+        },
+        {
+          "name": "stripASAnnotations"
+        }
+      ],
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.broadinstitute.hellbender.tools.walkers.haplotypecaller.AssemblyBasedCallerArgumentCollection",
+      "fields": [
+        {
+          "name": "alleleLikelihoodMatrixInterval"
+        },
+        {
+          "name": "alleleLikelihoodMatrixPath"
+        },
+        {
+          "name": "alleles"
+        },
+        {
+          "name": "assemblerArgs"
+        },
+        {
+          "name": "bamOutputPath"
+        },
+        {
+          "name": "bamWriterType"
+        },
+        {
+          "name": "dontUseSoftClippedBases"
+        },
+        {
+          "name": "emitReferenceConfidence"
+        },
+        {
+          "name": "filterAlleles"
+        },
+        {
+          "name": "filterLoneAlleles"
+        },
+        {
+          "name": "flowAssemblyCollapseHKerSize"
+        },
+        {
+          "name": "flowAssemblyCollapsePartialMode"
+        },
+        {
+          "name": "forceCallFiltered"
+        },
+        {
+          "name": "informativeReadOverlapMargin"
+        },
+        {
+          "name": "likelihoodArgs"
+        },
+        {
+          "name": "maxMnpDistance"
+        },
+        {
+          "name": "minBaseQualityScore"
+        },
+        {
+          "name": "overrideSoftclipFragmentCheck"
+        },
+        {
+          "name": "pileupDetectionArgs"
+        },
+        {
+          "name": "prefilterQualThreshold"
+        },
+        {
+          "name": "prefilterSorThreshold"
+        },
+        {
+          "name": "refModelDelQual"
+        },
+        {
+          "name": "smithWatermanDanglingEndGapExtendPenalty"
+        },
+        {
+          "name": "smithWatermanDanglingEndGapOpenPenalty"
+        },
+        {
+          "name": "smithWatermanDanglingEndMatchValue"
+        },
+        {
+          "name": "smithWatermanDanglingEndMismatchPenalty"
+        },
+        {
+          "name": "smithWatermanHaplotypeToReferenceGapExtendPenalty"
+        },
+        {
+          "name": "smithWatermanHaplotypeToReferenceGapOpenPenalty"
+        },
+        {
+          "name": "smithWatermanHaplotypeToReferenceMatchValue"
+        },
+        {
+          "name": "smithWatermanHaplotypeToReferenceMismatchPenalty"
+        },
+        {
+          "name": "smithWatermanImplementation"
+        },
+        {
+          "name": "smithWatermanReadToHaplotypeGapExtendPenalty"
+        },
+        {
+          "name": "smithWatermanReadToHaplotypeGapOpenPenalty"
+        },
+        {
+          "name": "smithWatermanReadToHaplotypeMatchValue"
+        },
+        {
+          "name": "smithWatermanReadToHaplotypeMismatchPenalty"
+        },
+        {
+          "name": "softClipLowQualityEnds"
+        },
+        {
+          "name": "writeFilteringGraphs"
+        }
+      ]
+    },
+    {
+      "type": "org.broadinstitute.hellbender.tools.walkers.haplotypecaller.FlowBasedAlignmentArgumentCollection",
+      "fields": [
+        {
+          "name": "exactMatching"
+        },
+        {
+          "name": "flowLikelihoodOptimizedComp"
+        },
+        {
+          "name": "flowLikelihoodParallelThreads"
+        },
+        {
+          "name": "trimToHaplotype"
+        }
+      ]
+    },
+    {
+      "type": "org.broadinstitute.hellbender.tools.walkers.haplotypecaller.HaplotypeCaller",
+      "fields": [
+        {
+          "name": "hcArgs"
+        },
+        {
+          "name": "outputVCF"
+        }
+      ],
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.broadinstitute.hellbender.tools.walkers.haplotypecaller.HaplotypeCallerArgumentCollection",
+      "fields": [
+        {
+          "name": "GVCFGQBands"
+        },
+        {
+          "name": "activeRegionAltMultiplier"
+        },
+        {
+          "name": "applyBQD"
+        },
+        {
+          "name": "applyFRD"
+        },
+        {
+          "name": "assemblyStateOutput"
+        },
+        {
+          "name": "comps"
+        },
+        {
+          "name": "dbsnp"
+        },
+        {
+          "name": "disableOptimizations"
+        },
+        {
+          "name": "disableSpanningEventGenotyping"
+        },
+        {
+          "name": "doNotCorrectOverlappingBaseQualities"
+        },
+        {
+          "name": "doNotRunPhysicalPhasing"
+        },
+        {
+          "name": "dontGenotype"
+        },
+        {
+          "name": "dragen3412mode"
+        },
+        {
+          "name": "dragen378Mode"
+        },
+        {
+          "name": "fbargs"
+        },
+        {
+          "name": "floorBlocks"
+        },
+        {
+          "name": "flowMode"
+        },
+        {
+          "name": "genotyperDebugOutStream"
+        },
+        {
+          "name": "indelSizeToEliminateInRefModel"
+        },
+        {
+          "name": "justDetermineActiveRegions"
+        },
+        {
+          "name": "keepRG"
+        },
+        {
+          "name": "mappingQualityThreshold"
+        },
+        {
+          "name": "maxEffectiveDepthAdjustment"
+        },
+        {
+          "name": "ploidyRegions"
+        },
+        {
+          "name": "sampleNameToUse"
+        },
+        {
+          "name": "standardArgs"
+        },
+        {
+          "name": "stepwiseFiltering"
+        },
+        {
+          "name": "transformDRAGENMapQ"
+        },
+        {
+          "name": "useFilteredReadMapForAnnotations"
+        }
+      ]
+    },
+    {
+      "type": "org.broadinstitute.hellbender.tools.walkers.haplotypecaller.HaplotypeCallerReadThreadingAssemblerArgumentCollection",
+      "fields": [
+        {
+          "name": "DEPRECATED_RecoverDanglingHeads"
+        },
+        {
+          "name": "doNotRecoverDanglingBranches"
+        },
+        {
+          "name": "useAdaptivePruning"
+        }
+      ]
+    },
+    {
+      "type": "org.broadinstitute.hellbender.tools.walkers.haplotypecaller.LikelihoodEngineArgumentCollection",
+      "fields": [
+        {
+          "name": "BASE_QUALITY_SCORE_THRESHOLD"
+        },
+        {
+          "name": "disableCapReadQualitiesToMapQ"
+        },
+        {
+          "name": "disableSymmetricallyNormalizeAllelesToReference"
+        },
+        {
+          "name": "dontUseDragstrPairHMMScores"
+        },
+        {
+          "name": "dragstrHetHomRatio"
+        },
+        {
+          "name": "dragstrParams"
+        },
+        {
+          "name": "enableDynamicReadDisqualification"
+        },
+        {
+          "name": "expectedErrorRatePerBase"
+        },
+        {
+          "name": "flatDeletionPenalty"
+        },
+        {
+          "name": "flatInsertionPenatly"
+        },
+        {
+          "name": "gcpHMM"
+        },
+        {
+          "name": "likelihoodEngineImplementation"
+        },
+        {
+          "name": "minUsableIndelScoreToUse"
+        },
+        {
+          "name": "pairHMM"
+        },
+        {
+          "name": "pairHMMNativeArgs"
+        },
+        {
+          "name": "pairHmmResultsFile"
+        },
+        {
+          "name": "pcrErrorModel"
+        },
+        {
+          "name": "pdPairHMM"
+        },
+        {
+          "name": "pdPairHMMNativeArgs"
+        },
+        {
+          "name": "phredScaledGlobalReadMismappingRate"
+        },
+        {
+          "name": "readDisqualificationThresholdConstant"
+        }
+      ]
+    },
+    {
+      "type": "org.broadinstitute.hellbender.tools.walkers.haplotypecaller.PDPairHMMNativeArgumentCollection",
+      "fields": [
+        {
+          "name": "avxLevel"
+        },
+        {
+          "name": "memoryLimit"
+        },
+        {
+          "name": "openMP"
+        },
+        {
+          "name": "pairHmmNativeThreads"
+        }
+      ]
+    },
+    {
+      "type": "org.broadinstitute.hellbender.tools.walkers.haplotypecaller.PairHMMNativeArgumentCollection",
+      "fields": [
+        {
+          "name": "pairHmmNativeThreads"
+        },
+        {
+          "name": "useDoublePrecision"
+        }
+      ]
+    },
+    {
+      "type": "org.broadinstitute.hellbender.tools.walkers.haplotypecaller.PileupDetectionArgumentCollection",
+      "fields": [
+        {
+          "name": "activeRegionPhredThreshold"
+        },
+        {
+          "name": "assemblyBadReadEditDistance"
+        },
+        {
+          "name": "assemblyBadReadThreshold"
+        },
+        {
+          "name": "badReadEditDistance"
+        },
+        {
+          "name": "badReadProperPair"
+        },
+        {
+          "name": "badReadSecondaryOrSupplementary"
+        },
+        {
+          "name": "badReadThreshold"
+        },
+        {
+          "name": "debugPileupStdout"
+        },
+        {
+          "name": "detectIndels"
+        },
+        {
+          "name": "filteringKmerSize"
+        },
+        {
+          "name": "generatePDHaplotypes"
+        },
+        {
+          "name": "indelThreshold"
+        },
+        {
+          "name": "numHaplotypesToIterate"
+        },
+        {
+          "name": "pdhmmDebugOutputResults"
+        },
+        {
+          "name": "pdhmmOptimization"
+        },
+        {
+          "name": "pileupAbsoluteDepth"
+        },
+        {
+          "name": "qualityForSnpsInPileupDetection"
+        },
+        {
+          "name": "snpAdjacentToAssemblyIndel"
+        },
+        {
+          "name": "snpThreshold"
+        },
+        {
+          "name": "templateLengthMean"
+        },
+        {
+          "name": "templateLengthStd"
+        },
+        {
+          "name": "useDeterminedHaplotypesDespitePdhmmMode"
+        },
+        {
+          "name": "useGGAFallback"
+        },
+        {
+          "name": "usePileupDetection"
+        }
+      ]
+    },
+    {
+      "type": "org.broadinstitute.hellbender.tools.walkers.haplotypecaller.ReadThreadingAssemblerArgumentCollection",
+      "fields": [
+        {
+          "name": "allowNonUniqueKmersInRef"
+        },
+        {
+          "name": "captureAssemblyFailureBAM"
+        },
+        {
+          "name": "debugAssembly"
+        },
+        {
+          "name": "debugAssemblyVariantsOut"
+        },
+        {
+          "name": "debugGraphTransformations"
+        },
+        {
+          "name": "disableArtificialHaplotypeRecovery"
+        },
+        {
+          "name": "dontIncreaseKmerSizesForCycles"
+        },
+        {
+          "name": "enableLegacyGraphCycleDetection"
+        },
+        {
+          "name": "errorCorrectReads"
+        },
+        {
+          "name": "graphOutput"
+        },
+        {
+          "name": "haplotypeHistogramOutput"
+        },
+        {
+          "name": "initialErrorRateForPruning"
+        },
+        {
+          "name": "kmerLengthForReadErrorCorrection"
+        },
+        {
+          "name": "kmerSizes"
+        },
+        {
+          "name": "maxNumHaplotypesInPopulation"
+        },
+        {
+          "name": "maxUnprunedVariants"
+        },
+        {
+          "name": "minDanglingBranchLength"
+        },
+        {
+          "name": "minMatchingBasesToDanglingEndRecovery"
+        },
+        {
+          "name": "minObservationsForKmerToBeSolid"
+        },
+        {
+          "name": "minPruneFactor"
+        },
+        {
+          "name": "numPruningSamples"
+        },
+        {
+          "name": "pileupErrorCorrectionLogOdds"
+        },
+        {
+          "name": "pruningLogOddsThreshold"
+        },
+        {
+          "name": "pruningSeedingLogOddsThreshold"
+        },
+        {
+          "name": "recoverAllDanglingBranches"
+        },
+        {
+          "name": "useLinkedDeBruijnGraph"
+        }
+      ]
+    },
+    {
+      "type": "org.broadinstitute.hellbender.tools.walkers.mutect.MergeMutectStats",
+      "fields": [
+        {
+          "name": "outputStatsTable"
+        },
+        {
+          "name": "stats"
+        }
+      ],
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.broadinstitute.hellbender.tools.walkers.validation.Concordance",
+      "fields": [
+        {
+          "name": "filterAnalysis"
+        },
+        {
+          "name": "filteredTrueNegativesAndFalseNegativesVcf"
+        },
+        {
+          "name": "summary"
+        },
+        {
+          "name": "truePositivesAndFalseNegativesVcf"
+        },
+        {
+          "name": "truePositivesAndFalsePositivesVcf"
+        }
+      ],
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.broadinstitute.hellbender.tools.walkers.validation.CountFalsePositives",
+      "fields": [
+        {
+          "name": "outputFile"
+        }
+      ],
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.broadinstitute.hellbender.tools.walkers.variantutils.SelectVariants",
+      "fields": [
+        {
+          "name": "XLsampleExpressions"
+        },
+        {
+          "name": "XLsampleNames"
+        },
+        {
+          "name": "alleleRestriction"
+        },
+        {
+          "name": "allowNonOverlappingCommandLineSamples"
+        },
+        {
+          "name": "applyJexlFiltersBeforeFilteringGenotypes"
+        },
+        {
+          "name": "concordanceTrack"
+        },
+        {
+          "name": "discordanceTrack"
+        },
+        {
+          "name": "excludeFiltered"
+        },
+        {
+          "name": "excludeNonVariants"
+        },
+        {
+          "name": "failOnUnsortedGenotype"
+        },
+        {
+          "name": "fractionGenotypes"
+        },
+        {
+          "name": "fractionToKeep"
+        },
+        {
+          "name": "fullyDecode"
+        },
+        {
+          "name": "genomicsdbArgs"
+        },
+        {
+          "name": "genotypeAnnotationsToDrop"
+        },
+        {
+          "name": "ignoreNonRefInTypes"
+        },
+        {
+          "name": "infoAnnotationsToDrop"
+        },
+        {
+          "name": "invertMendelianViolations"
+        },
+        {
+          "name": "invertSelect"
+        },
+        {
+          "name": "keepOriginalChrCounts"
+        },
+        {
+          "name": "keepOriginalDepth"
+        },
+        {
+          "name": "maxFilteredGenotypes"
+        },
+        {
+          "name": "maxFractionFilteredGenotypes"
+        },
+        {
+          "name": "maxIndelSize"
+        },
+        {
+          "name": "maxNOCALLfraction"
+        },
+        {
+          "name": "maxNOCALLnumber"
+        },
+        {
+          "name": "mendelianViolationQualThreshold"
+        },
+        {
+          "name": "mendelianViolations"
+        },
+        {
+          "name": "minFilteredGenotypes"
+        },
+        {
+          "name": "minFractionFilteredGenotypes"
+        },
+        {
+          "name": "minIndelSize"
+        },
+        {
+          "name": "pedigreeFile"
+        },
+        {
+          "name": "preserveAlleles"
+        },
+        {
+          "name": "removeUnusedAlternates"
+        },
+        {
+          "name": "rsIDsToKeep"
+        },
+        {
+          "name": "rsIDsToRemove"
+        },
+        {
+          "name": "sampleExpressions"
+        },
+        {
+          "name": "sampleNames"
+        },
+        {
+          "name": "selectExpressions"
+        },
+        {
+          "name": "selectGenotypeExpressions"
+        },
+        {
+          "name": "setFilteredGenotypesToNocall"
+        },
+        {
+          "name": "suppressReferencePath"
+        },
+        {
+          "name": "typesToExclude"
+        },
+        {
+          "name": "typesToInclude"
+        },
+        {
+          "name": "vcfOutput"
+        }
+      ],
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.broadinstitute.hellbender.utils.codecs.AnnotatedIntervalCodec",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.broadinstitute.hellbender.utils.codecs.BafEvidenceBCICodec",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.broadinstitute.hellbender.utils.codecs.BafEvidenceCodec",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.broadinstitute.hellbender.utils.codecs.DepthEvidenceBCICodec",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.broadinstitute.hellbender.utils.codecs.DepthEvidenceCodec",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.broadinstitute.hellbender.utils.codecs.DiscordantPairEvidenceBCICodec",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.broadinstitute.hellbender.utils.codecs.DiscordantPairEvidenceCodec",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.broadinstitute.hellbender.utils.codecs.ProgressReportingDelegatingCodec",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.broadinstitute.hellbender.utils.codecs.SiteDepthBCICodec",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.broadinstitute.hellbender.utils.codecs.SiteDepthCodec",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.broadinstitute.hellbender.utils.codecs.SplitReadEvidenceBCICodec",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.broadinstitute.hellbender.utils.codecs.SplitReadEvidenceCodec",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.broadinstitute.hellbender.utils.codecs.copynumber.SimpleCountCodec",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.broadinstitute.hellbender.utils.codecs.gtf.EnsemblGtfCodec",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.broadinstitute.hellbender.utils.codecs.gtf.GencodeGtfCodec",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.broadinstitute.hellbender.utils.codecs.refseq.RefSeqCodec",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.broadinstitute.hellbender.utils.codecs.sampileup.SAMPileupCodec",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.broadinstitute.hellbender.utils.codecs.table.TableCodec",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.broadinstitute.hellbender.utils.codecs.xsvLocatableTable.XsvLocatableTableCodec",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.broadinstitute.hellbender.utils.config.CustomBooleanConverter",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.broadinstitute.hellbender.utils.config.GATKConfig",
+      "methods": [
+        {
+          "name": "gatk_stacktrace_on_user_exception",
+          "parameterTypes": []
+        },
+        {
+          "name": "samjdk_compression_level",
+          "parameterTypes": []
+        },
+        {
+          "name": "samjdk_use_async_io_read_samtools",
+          "parameterTypes": []
+        },
+        {
+          "name": "samjdk_use_async_io_write_samtools",
+          "parameterTypes": []
+        },
+        {
+          "name": "samjdk_use_async_io_write_tribble",
+          "parameterTypes": []
+        },
+        {
+          "name": "spark_driver_extraJavaOptions",
+          "parameterTypes": []
+        },
+        {
+          "name": "spark_driver_maxResultSize",
+          "parameterTypes": []
+        },
+        {
+          "name": "spark_driver_userClassPathFirst",
+          "parameterTypes": []
+        },
+        {
+          "name": "spark_executor_extraJavaOptions",
+          "parameterTypes": []
+        },
+        {
+          "name": "spark_executor_memoryOverhead",
+          "parameterTypes": []
+        },
+        {
+          "name": "spark_io_compression_codec",
+          "parameterTypes": []
+        },
+        {
+          "name": "spark_kryoserializer_buffer_max",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.broadinstitute.http.nio.HttpFileSystemProvider"
+    },
+    {
+      "type": "org.broadinstitute.http.nio.HttpsFileSystemProvider"
+    },
+    {
+      "type": "org.osgi.framework.FrameworkUtil"
+    },
+    {
+      "type": "org.slf4j.impl.StaticLoggerBinder"
+    },
+    {
+      "type": "org.xbill.DNS.spi.DnsjavaInetAddressResolverProvider"
+    },
+    {
+      "type": "picard.cmdline.CommandLineProgram",
+      "fields": [
+        {
+          "name": "COMPRESSION_LEVEL"
+        },
+        {
+          "name": "CREATE_INDEX"
+        },
+        {
+          "name": "CREATE_MD5_FILE"
+        },
+        {
+          "name": "MAX_RECORDS_IN_RAM"
+        },
+        {
+          "name": "QUIET"
+        },
+        {
+          "name": "TMP_DIR"
+        },
+        {
+          "name": "USE_JDK_DEFLATER"
+        },
+        {
+          "name": "USE_JDK_INFLATER"
+        },
+        {
+          "name": "VALIDATION_STRINGENCY"
+        },
+        {
+          "name": "VERBOSITY"
+        },
+        {
+          "name": "referenceSequence"
+        },
+        {
+          "name": "specialArgumentsCollection"
+        }
+      ]
+    },
+    {
+      "type": "picard.cmdline.argumentcollections.OptionalReferenceArgumentCollection",
+      "fields": [
+        {
+          "name": "REFERENCE_SEQUENCE"
+        }
+      ]
+    },
+    {
+      "type": "picard.nio.PicardHtsPath"
+    },
+    {
+      "type": "picard.vcf.GatherVcfs",
+      "fields": [
+        {
+          "name": "COMMENT"
+        },
+        {
+          "name": "INPUT"
+        },
+        {
+          "name": "OUTPUT"
+        },
+        {
+          "name": "REORDER_INPUT_BY_FIRST_VARIANT"
+        }
+      ],
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "picard.vcf.RenameSampleInVcf",
+      "fields": [
+        {
+          "name": "INPUT"
+        },
+        {
+          "name": "NEW_SAMPLE_NAME"
+        },
+        {
+          "name": "OLD_SAMPLE_NAME"
+        },
+        {
+          "name": "OUTPUT"
+        }
+      ],
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "picard.vcf.filter.FilterVcf",
+      "fields": [
+        {
+          "name": "INPUT"
+        },
+        {
+          "name": "JAVASCRIPT_FILE"
+        },
+        {
+          "name": "MAX_FS"
+        },
+        {
+          "name": "MIN_AB"
+        },
+        {
+          "name": "MIN_DP"
+        },
+        {
+          "name": "MIN_GQ"
+        },
+        {
+          "name": "MIN_QD"
+        },
+        {
+          "name": "OUTPUT"
+        }
+      ],
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "sun.misc.SharedSecrets"
+    },
+    {
+      "type": "sun.net.www.protocol.http.Handler",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "sun.net.www.protocol.jar.Handler",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "sun.security.provider.NativePRNG",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.security.SecureRandomParameters"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "sun.security.provider.SHA",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "sun.text.resources.FormatData"
+    },
+    {
+      "type": "sun.text.resources.JavaTimeSupplementary"
+    },
+    {
+      "type": "sun.text.resources.cldr.FormatData"
+    },
+    {
+      "type": "sun.text.resources.cldr.FormatData_en"
+    },
+    {
+      "type": "sun.text.resources.cldr.FormatData_en_US"
+    },
+    {
+      "type": "sun.util.resources.cldr.CalendarData"
+    },
+    {
+      "type": "sun.util.resources.cldr.TimeZoneNames"
+    },
+    {
+      "type": "sun.util.resources.cldr.TimeZoneNames_en"
+    },
+    {
+      "type": "sun.util.resources.cldr.TimeZoneNames_en_US"
+    },
+    {
+      "type": {
+        "proxy": [
+          "org.broadinstitute.hellbender.utils.config.GATKConfig",
+          "javax.management.DynamicMBean"
+        ]
+      }
+    }
+  ],
+  "resources": [
+    {
+      "glob": "/dev/null"
+    },
+    {
+      "glob": "META-INF/log4j-provider.properties"
+    },
+    {
+      "glob": "META-INF/maven/com.google.cloud/google-cloud-nio/pom.properties"
+    },
+    {
+      "glob": "META-INF/maven/com.google.cloud/google-cloud-storage/pom.properties"
+    },
+    {
+      "glob": "META-INF/org/apache/logging/log4j/core/config/plugins/Log4j2Plugins.dat"
+    },
+    {
+      "glob": "META-INF/services/com.google.auth.http.HttpTransportFactory"
+    },
+    {
+      "glob": "META-INF/services/com.google.cloud.storage.StorageFactory"
+    },
+    {
+      "glob": "META-INF/services/com.google.cloud.storage.spi.StorageRpcFactory"
+    },
+    {
+      "glob": "META-INF/services/java.net.spi.InetAddressResolverProvider"
+    },
+    {
+      "glob": "META-INF/services/java.net.spi.URLStreamHandlerProvider"
+    },
+    {
+      "glob": "META-INF/services/java.nio.file.spi.FileSystemProvider"
+    },
+    {
+      "glob": "META-INF/services/java.time.zone.ZoneRulesProvider"
+    },
+    {
+      "glob": "META-INF/services/java.util.spi.ResourceBundleControlProvider"
+    },
+    {
+      "glob": "META-INF/services/javax.xml.parsers.DocumentBuilderFactory"
+    },
+    {
+      "glob": "META-INF/services/org.apache.commons.logging.LogFactory"
+    },
+    {
+      "glob": "META-INF/services/org.apache.logging.log4j.core.util.ContextDataProvider"
+    },
+    {
+      "glob": "META-INF/services/org.apache.logging.log4j.core.util.WatchEventService"
+    },
+    {
+      "glob": "META-INF/services/org.apache.logging.log4j.spi.Provider"
+    },
+    {
+      "glob": "META-INF/services/org.apache.logging.log4j.util.PropertySource"
+    },
+    {
+      "glob": "META-INF/services/org.slf4j.spi.SLF4JServiceProvider"
+    },
+    {
+      "glob": "com/google/api/client/http/google-http-client.properties"
+    },
+    {
+      "glob": "com/intel/gkl/native/libgkl_compression.dylib"
+    },
+    {
+      "glob": "commons-logging.properties"
+    },
+    {
+      "glob": "joptsimple/ExceptionMessages.properties"
+    },
+    {
+      "glob": "joptsimple/ExceptionMessages_en.properties"
+    },
+    {
+      "glob": "joptsimple/ExceptionMessages_en_US.properties"
+    },
+    {
+      "glob": "log4j2-test.jsn"
+    },
+    {
+      "glob": "log4j2-test.json"
+    },
+    {
+      "glob": "log4j2-test.properties"
+    },
+    {
+      "glob": "log4j2-test.xml"
+    },
+    {
+      "glob": "log4j2-test.yaml"
+    },
+    {
+      "glob": "log4j2-test.yml"
+    },
+    {
+      "glob": "log4j2-test14dad5dc.jsn"
+    },
+    {
+      "glob": "log4j2-test14dad5dc.json"
+    },
+    {
+      "glob": "log4j2-test14dad5dc.properties"
+    },
+    {
+      "glob": "log4j2-test14dad5dc.xml"
+    },
+    {
+      "glob": "log4j2-test14dad5dc.yaml"
+    },
+    {
+      "glob": "log4j2-test14dad5dc.yml"
+    },
+    {
+      "glob": "log4j2.StatusLogger.properties"
+    },
+    {
+      "glob": "log4j2.component.properties"
+    },
+    {
+      "glob": "log4j2.jsn"
+    },
+    {
+      "glob": "log4j2.json"
+    },
+    {
+      "glob": "log4j2.properties"
+    },
+    {
+      "glob": "log4j2.system.properties"
+    },
+    {
+      "glob": "log4j2.xml"
+    },
+    {
+      "glob": "log4j2.yaml"
+    },
+    {
+      "glob": "log4j2.yml"
+    },
+    {
+      "glob": "log4j214dad5dc.jsn"
+    },
+    {
+      "glob": "log4j214dad5dc.json"
+    },
+    {
+      "glob": "log4j214dad5dc.properties"
+    },
+    {
+      "glob": "log4j214dad5dc.xml"
+    },
+    {
+      "glob": "log4j214dad5dc.yaml"
+    },
+    {
+      "glob": "log4j214dad5dc.yml"
+    },
+    {
+      "glob": "org/broadinstitute/hellbender/cmdline/GATKPlugin/GATKAnnotationPluginDescriptor-plugins.tsv"
+    },
+    {
+      "glob": "org/broadinstitute/hellbender/cmdline/GATKPlugin/GATKReadFilterPluginDescriptor-plugins.tsv"
+    },
+    {
+      "glob": "org/broadinstitute/hellbender/command-line-programs.tsv"
+    },
+    {
+      "glob": "org/broadinstitute/hellbender/engine/feature-codecs.tsv"
+    },
+    {
+      "glob": "org/broadinstitute/hellbender/tools/CompareIntervalLists.class"
+    },
+    {
+      "glob": "org/broadinstitute/hellbender/tools/DumpTabixIndex.class"
+    },
+    {
+      "glob": "org/broadinstitute/hellbender/tools/GatherVcfsCloud.class"
+    },
+    {
+      "glob": "org/broadinstitute/hellbender/tools/PrintBGZFBlockInformation.class"
+    },
+    {
+      "glob": "org/broadinstitute/hellbender/tools/copynumber/AnnotateIntervals.class"
+    },
+    {
+      "glob": "org/broadinstitute/hellbender/tools/copynumber/FilterIntervals.class"
+    },
+    {
+      "glob": "org/broadinstitute/hellbender/tools/copynumber/PreprocessIntervals.class"
+    },
+    {
+      "glob": "org/broadinstitute/hellbender/tools/copynumber/utils/annotatedinterval/annotated_region_default.config"
+    },
+    {
+      "glob": "org/broadinstitute/hellbender/tools/walkers/annotator/allelespecific"
+    },
+    {
+      "glob": "org/broadinstitute/hellbender/tools/walkers/bqsr/AnalyzeCovariates.class"
+    },
+    {
+      "glob": "org/broadinstitute/hellbender/tools/walkers/bqsr/GatherBQSRReports.class"
+    },
+    {
+      "glob": "org/broadinstitute/hellbender/tools/walkers/contamination/CalculateContamination.class"
+    },
+    {
+      "glob": "org/broadinstitute/hellbender/tools/walkers/contamination/GatherPileupSummaries.class"
+    },
+    {
+      "glob": "org/broadinstitute/hellbender/tools/walkers/filters/VariantFiltration.class"
+    },
+    {
+      "glob": "org/broadinstitute/hellbender/tools/walkers/gnarlyGenotyper/GnarlyGenotyper.class"
+    },
+    {
+      "glob": "org/broadinstitute/hellbender/tools/walkers/haplotypecaller/HaplotypeCaller.class"
+    },
+    {
+      "glob": "org/broadinstitute/hellbender/tools/walkers/mutect/MergeMutectStats.class"
+    },
+    {
+      "glob": "org/broadinstitute/hellbender/tools/walkers/validation/Concordance.class"
+    },
+    {
+      "glob": "org/broadinstitute/hellbender/tools/walkers/validation/CountFalsePositives.class"
+    },
+    {
+      "glob": "org/broadinstitute/hellbender/tools/walkers/variantutils/SelectVariants.class"
+    },
+    {
+      "glob": "org/broadinstitute/hellbender/utils/config/GATKConfig.properties"
+    },
+    {
+      "bundle": "joptsimple.ExceptionMessages"
+    }
+  ]
+}
