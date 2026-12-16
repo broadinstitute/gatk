@@ -33,6 +33,7 @@ workflow GvsCreateVrsIdTable {
         String? variants_docker
         String? gatk_docker
         File? gatk_override
+        String? workspace_bucket
     }
 
     parameter_meta {
@@ -46,7 +47,7 @@ workflow GvsCreateVrsIdTable {
             help: "The BigQuery table to create in `project_id`.`dataset_name`. It must not already exist; the run checks this before computing anything. Two working tables are created beside it: `<output_table_name>_public_vids`, which expires after a day, and `<output_table_name>_load`, which the IDs are loaded and checked in and which is copied to `output_table_name` only after every check and upload has passed. A run that fails before the copy therefore leaves no `output_table_name` to block a rerun; if a run fails with \"already exists\", compare the table's description with `<output_file_basename>.metadata.json`; if they match, the table is complete. A failed run may leave `<output_table_name>_load`, which a rerun replaces."
         }
         output_gcs_dir: {
-            help: "GCS directory for the public TSV and its metadata sidecar. Each run writes its per-contig vid lists under a new `public_vids/<run id>/` subdirectory, so reruns into the same directory never read another run's lists."
+            help: "GCS directory for the public TSV and its metadata sidecar. The run writes nothing else here; its working files go to `workspace_bucket`."
         }
         output_file_basename: {
             help: "Name of the public file without extension, e.g. aou_srwgs_short_variants_v9_r2_p6_vrs_ids."
@@ -56,6 +57,9 @@ workflow GvsCreateVrsIdTable {
         }
         contigs: {
             help: "The contigs to compute IDs for, as GVS names them (chr1 to chr22, chrX, chrY). The run fails if the VAT has a public vid on any other contig."
+        }
+        workspace_bucket: {
+            help: "Optional bucket for the per-contig vid lists, which each run writes under `<workspace_bucket>/vrs_id_table/<dataset_name>/<output_table_name>/public_vids/<run id>/` and removes after publishing the table. A failed run can leave its directory behind. Defaults to the Terra workspace bucket; set it when running outside Terra."
         }
         gatk_override: {
             help: "Optional GATK jar to run CreateVrsAlleleIds from instead of the one in gatk_docker. The metadata records gatk_docker either way, so leave this unset on AoU runs."
@@ -72,6 +76,8 @@ workflow GvsCreateVrsIdTable {
     String effective_gatk_docker = select_first([gatk_docker, GetToolVersions.gatk_docker])
     String effective_git_hash = select_first([git_hash, GetToolVersions.git_hash])
     String gcs_dir = sub(output_gcs_dir, "/+$", "")
+    # Scratch goes to the workspace bucket, so that output_gcs_dir holds only the public TSV and its JSON.
+    String effective_workspace_bucket = sub(select_first([workspace_bucket, GetToolVersions.workspace_bucket]), "/+$", "")
 
     call Utils.GetReference {
         input:
@@ -88,7 +94,7 @@ workflow GvsCreateVrsIdTable {
             staging_table_name = output_table_name + "_public_vids",
             output_table_name = output_table_name,
             contigs = contigs,
-            vids_gcs_dir = gcs_dir + "/public_vids",
+            vids_gcs_dir = effective_workspace_bucket + "/vrs_id_table/" + dataset_name + "/" + output_table_name + "/public_vids",
             variants_docker = effective_variants_docker,
     }
 
@@ -114,6 +120,7 @@ workflow GvsCreateVrsIdTable {
             vat_table_name = vat_table_name,
             output_table_name = output_table_name,
             shard_paths = ComputeVrsIds.vrs_ids_tsv_bgz,
+            vids_run_dir = ExtractPublicVids.vids_run_dir,
             expected_row_count = ExtractPublicVids.public_vid_count,
             sample_count_threshold = sample_count_threshold,
             callset_version = callset_version,
@@ -351,6 +358,8 @@ task LoadAndExport {
         String vat_table_name
         String output_table_name
         Array[String] shard_paths
+        # This run's vid lists, in the workspace bucket. Removed once the table is published.
+        String vids_run_dir
         Int expected_row_count
         Int sample_count_threshold
         String? callset_version
@@ -480,6 +489,12 @@ task LoadAndExport {
         # The table is published, so a leftover working table is only clutter. Do not fail the task over it.
         bq --apilog=false rm -f -t --project_id=~{project_id} ~{bq_load_table} \
             || echo "Warning: could not remove ~{bq_load_table}; drop it manually." >&2
+        # Likewise this run's vid lists in the workspace bucket.
+        # Judge by what remains, not by the exit status of rm, which can be non-zero after a successful delete.
+        gcloud storage rm -r '~{vids_run_dir}' || true
+        if [[ -n "$(gcloud storage objects list --format='value(name)' '~{vids_run_dir}/**' 2>/dev/null || echo unknown)" ]]; then
+            echo "Warning: could not remove ~{vids_run_dir}; delete it manually." >&2
+        fi
     >>>
 
     runtime {
