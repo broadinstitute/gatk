@@ -2,6 +2,7 @@ package org.broadinstitute.hellbender.tools.walkers.consensus;
 
 import htsjdk.samtools.SAMTag;
 import org.broadinstitute.hellbender.CommandLineProgramTest;
+import org.broadinstitute.hellbender.engine.DuplicateSetWalker;
 import org.broadinstitute.hellbender.engine.ReadsDataSource;
 import org.broadinstitute.hellbender.engine.ReadsPathDataSource;
 import org.broadinstitute.hellbender.exceptions.UserException;
@@ -79,6 +80,25 @@ public class DownsampleByDuplicateSetIntegrationTest extends CommandLineProgramT
             } catch (Exception e) {
                 throw new UserException("Encountered an IO error", e);
             }
+        }
+    }
+
+    /**
+     * Test that the last duplicate set in the file is subject to the same filters as the others.
+     */
+    @Test
+    public void testLastDuplicateSetIsFiltered() {
+        final File out = createTempFile("downsampled", "bam");
+        final ArgumentsBuilder args = new ArgumentsBuilder()
+                .add("I", NA12878_GROUPED)
+                .add("O", out.getAbsolutePath())
+                .add(DownsampleByDuplicateSet.FRACTION_TO_KEEP_NAME, "1.0")
+                .add(DuplicateSetWalker.MIN_REQUIRED_READS_NAME, Integer.toString(Integer.MAX_VALUE));
+        runCommandLine(args, DownsampleByDuplicateSet.class.getSimpleName());
+
+        try (final ReadsDataSource downsampledBam = new ReadsPathDataSource(Paths.get(out.getAbsolutePath()))) {
+            // no duplicate set is large enough, so no read should be written
+            Assert.assertEquals(countDuplicateSets(downsampledBam), 0);
         }
     }
 
