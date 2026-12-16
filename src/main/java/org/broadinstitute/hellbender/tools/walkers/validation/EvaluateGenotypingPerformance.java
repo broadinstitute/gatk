@@ -490,12 +490,14 @@ public class EvaluateGenotypingPerformance extends AbstractConcordanceWalker {
             }
             final double evalDosageFrac = getDosageFrac(evalGenotype, evalVC, evalAltAllele, dosageField);
             final double truthDosageFrac = getDosageFrac(truthGenotype, truthVC, evalAltAllele, dosageField);
+            final int truthAltAlleleCount = truthGenotype == null ? 0 : truthGenotype.countAllele(evalAltAllele);
             //truth may be multiallelic, so only score the truth genotype on the eval alt allele
             final Genotype projectedTruthGenotype = projectGenotypeOntoAltAllele(truthGenotype, evalVC.getReference(), evalAltAllele);
             final ConcordanceState concordanceState = getConcordanceState(projectedTruthGenotype, evalGenotype, evalVC.isFiltered());
             if (evalVC.isSNP()) {
                 if (bin != null) {
                     aggregators.get(i).get(bin).snp_pearsonCorrelationAggregator.addEntry(evalDosageFrac, truthDosageFrac);
+                    aggregators.get(i).get(bin).snpTruthAltAlleles += truthAltAlleleCount;
                     afSnpMetrics.get(i).get(bin).incrementMetrics(concordanceState);
                     if (af >= minAfForAccuracyMetrics) {
                         snpMetrics.get(i).incrementMetrics(concordanceState);
@@ -514,6 +516,7 @@ public class EvaluateGenotypingPerformance extends AbstractConcordanceWalker {
             } else if (evalVC.isIndel()) {
                 if (bin != null) {
                     aggregators.get(i).get(bin).indel_pearsonCorrelationAggregator.addEntry(evalDosageFrac, truthDosageFrac);
+                    aggregators.get(i).get(bin).indelTruthAltAlleles += truthAltAlleleCount;
                     afIndelMetrics.get(i).get(bin).incrementMetrics(concordanceState);
                     if (af >= minAfForAccuracyMetrics) {
                         indelMetrics.get(i).incrementMetrics(concordanceState);
@@ -898,6 +901,9 @@ public class EvaluateGenotypingPerformance extends AbstractConcordanceWalker {
          final String sampleName;
          final PearsonCorrelationAggregator snp_pearsonCorrelationAggregator = new PearsonCorrelationAggregator();
          final PearsonCorrelationAggregator indel_pearsonCorrelationAggregator = new PearsonCorrelationAggregator();
+         //total number of copies of the alt allele in the truth genotypes contributing to each correlation
+         int snpTruthAltAlleles;
+         int indelTruthAltAlleles;
 
          AFCorrelationAggregator(final double binCenter, final String sampleName) {
              this.binCenter = binCenter;
@@ -910,6 +916,8 @@ public class EvaluateGenotypingPerformance extends AbstractConcordanceWalker {
           public String SAMPLE;
           public double SNP_CORRELATION;
           public double SNP_SITES;
+          /** total number of copies of the alt allele carried by the truth genotypes in this bin */
+          public int SNP_TRUTH_ALT_ALLELES;
           public double SNP_SUM_XY;
           public double SNP_SUM_X;
           public double SNP_SUM_Y;
@@ -917,6 +925,8 @@ public class EvaluateGenotypingPerformance extends AbstractConcordanceWalker {
           public double SNP_SUM_Y2;
           public double INDEL_CORRELATION;
           public double INDEL_SITES;
+          /** total number of copies of the alt allele carried by the truth genotypes in this bin */
+          public int INDEL_TRUTH_ALT_ALLELES;
           public double INDEL_SUM_XY;
           public double INDEL_SUM_X;
           public double INDEL_SUM_Y;
@@ -931,6 +941,7 @@ public class EvaluateGenotypingPerformance extends AbstractConcordanceWalker {
               SAMPLE = afCorrelationAggregator.sampleName;
               SNP_CORRELATION = afCorrelationAggregator.snp_pearsonCorrelationAggregator.getCorrelation();
               SNP_SITES = afCorrelationAggregator.snp_pearsonCorrelationAggregator.n;
+              SNP_TRUTH_ALT_ALLELES = afCorrelationAggregator.snpTruthAltAlleles;
               SNP_SUM_XY = afCorrelationAggregator.snp_pearsonCorrelationAggregator.sum_xy;
               SNP_SUM_X = afCorrelationAggregator.snp_pearsonCorrelationAggregator.sum_x;
               SNP_SUM_Y = afCorrelationAggregator.snp_pearsonCorrelationAggregator.sum_y;
@@ -938,6 +949,7 @@ public class EvaluateGenotypingPerformance extends AbstractConcordanceWalker {
               SNP_SUM_Y2 = afCorrelationAggregator.snp_pearsonCorrelationAggregator.sum_y2;
               INDEL_CORRELATION = afCorrelationAggregator.indel_pearsonCorrelationAggregator.getCorrelation();
               INDEL_SITES = afCorrelationAggregator.indel_pearsonCorrelationAggregator.n;
+              INDEL_TRUTH_ALT_ALLELES = afCorrelationAggregator.indelTruthAltAlleles;
               INDEL_SUM_XY = afCorrelationAggregator.indel_pearsonCorrelationAggregator.sum_xy;
               INDEL_SUM_X = afCorrelationAggregator.indel_pearsonCorrelationAggregator.sum_x;
               INDEL_SUM_Y = afCorrelationAggregator.indel_pearsonCorrelationAggregator.sum_y;
