@@ -115,12 +115,12 @@ public class CalculateContamination extends CommandLineProgram {
     public static final String LOW_COVERAGE_RATIO_THRESHOLD_NAME = "low-coverage-ratio-threshold";
     @Argument(fullName = LOW_COVERAGE_RATIO_THRESHOLD_NAME,
             doc="The minimum coverage relative to the median.", optional = true)
-    private final double lowCoverageRatioThreshold = DEFAULT_LOW_COVERAGE_RATIO_THRESHOLD;
+    private double lowCoverageRatioThreshold = DEFAULT_LOW_COVERAGE_RATIO_THRESHOLD;
 
     public static final String HIGH_COVERAGE_RATIO_THRESHOLD_NAME = "high-coverage-ratio-threshold";
     @Argument(fullName= HIGH_COVERAGE_RATIO_THRESHOLD_NAME,
             doc="The maximum coverage relative to the mean.", optional = true)
-    private final double highCoverageRatioThreshold = DEFAULT_HIGH_COVERAGE_RATIO_THRESHOLD;
+    private double highCoverageRatioThreshold = DEFAULT_HIGH_COVERAGE_RATIO_THRESHOLD;
 
     @Argument(fullName = GetPileupSummaries.MIN_SITE_AF_LONG_NAME,
             shortName = GetPileupSummaries.MIN_SITE_AF_SHORT_NAME,
