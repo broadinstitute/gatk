@@ -46,6 +46,10 @@ public class AlleleFilterUtils {
      */
     public static String getMergedASFilterString(VariantContext vc, List<Boolean> isFiltered, String filterName) {
         List<List<String>> alleleFilters = decodeASFilters(vc);
+        if (alleleFilters.isEmpty()) {
+            // no existing allele-specific filters, e.g. the input was not produced by FilterMutectCalls
+            alleleFilters = Collections.nCopies(isFiltered.size(), Collections.singletonList(GATKVCFConstants.SITE_LEVEL_FILTERS));
+        }
         Utils.validateArg(isFiltered.size() == alleleFilters.size(), "lists are not the same size");
         ListIterator<Boolean> isFilteredIt = isFiltered.listIterator();
 
