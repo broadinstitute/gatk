@@ -1919,6 +1919,14 @@
       "type": "org.broadinstitute.hellbender.engine.ReadWalker"
     },
     {
+      "type": "org.broadinstitute.hellbender.engine.VariantLocusWalker",
+      "fields": [
+        {
+          "name": "drivingVariantFile"
+        }
+      ]
+    },
+    {
       "type": "org.broadinstitute.hellbender.engine.VariantWalker",
       "fields": [
         {
@@ -2899,6 +2907,64 @@
         },
         {
           "name": "useGcsHdfsConnector"
+        }
+      ]
+    },
+    {
+      "type": "org.broadinstitute.hellbender.tools.walkers.GenotypeGVCFs",
+      "fields": [
+        {
+          "name": "afTolerance"
+        },
+        {
+          "name": "dbsnp"
+        },
+        {
+          "name": "forceOutputIntervalStrings"
+        },
+        {
+          "name": "genomicsdbArgs"
+        },
+        {
+          "name": "genotypeArgs"
+        },
+        {
+          "name": "includeNonVariants"
+        },
+        {
+          "name": "keepCombined"
+        },
+        {
+          "name": "mergeInputIntervals"
+        },
+        {
+          "name": "onlyOutputCallsStartingInIntervals"
+        },
+        {
+          "name": "outputFile"
+        },
+        {
+          "name": "somaticInput"
+        },
+        {
+          "name": "sqThreshold"
+        },
+        {
+          "name": "tlodThreshold"
+        }
+      ],
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.broadinstitute.hellbender.tools.walkers.GenotypeGVCFsAnnotationArgumentCollection",
+      "fields": [
+        {
+          "name": "keepSpecifiedCombined"
         }
       ]
     },
@@ -4898,6 +4964,12 @@
       "type": "sun.text.resources.FormatData"
     },
     {
+      "type": "sun.text.resources.FormatData_en"
+    },
+    {
+      "type": "sun.text.resources.FormatData_en_US"
+    },
+    {
       "type": "sun.text.resources.JavaTimeSupplementary"
     },
     {
@@ -5125,6 +5197,9 @@
     },
     {
       "glob": "org/broadinstitute/hellbender/tools/copynumber/utils/annotatedinterval/annotated_region_default.config"
+    },
+    {
+      "glob": "org/broadinstitute/hellbender/tools/walkers/GenotypeGVCFs.class"
     },
     {
       "glob": "org/broadinstitute/hellbender/tools/walkers/annotator/allelespecific"
