@@ -6,6 +6,7 @@ import htsjdk.variant.variantcontext.*;
 import htsjdk.variant.vcf.VCFConstants;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.tuple.Pair;
+import org.broadinstitute.hellbender.cmdline.GATKPlugin.GATKAnnotationPluginDescriptor;
 import org.broadinstitute.hellbender.exceptions.UserException;
 import org.broadinstitute.hellbender.tools.walkers.annotator.*;
 import org.broadinstitute.hellbender.tools.walkers.annotator.allelespecific.*;
@@ -18,6 +19,7 @@ import org.broadinstitute.hellbender.utils.variant.HomoSapiensConstants;
 import org.broadinstitute.hellbender.utils.variant.VariantContextGetters;
 import org.reflections.Reflections;
 
+import java.lang.reflect.Modifier;
 import java.util.*;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
@@ -40,7 +42,8 @@ public final class GnarlyGenotyperEngine {
     // cache the ploidy 2 PL array sizes for increasing numbers of alts up to the maximum of maxAltAllelesToOutput
     private int[] likelihoodSizeCache;
     private final ArrayList<GenotypeLikelihoodCalculator> glcCache = new ArrayList<>();
-    private Set<Class<? extends InfoFieldAnnotation>> allASAnnotations;
+    private final Collection<Class<? extends InfoFieldAnnotation>> allASAnnotations;
+    private static final String AS_ANNOTATION_PACKAGE = "org.broadinstitute.hellbender.tools.walkers.annotator.allelespecific";
 
     private final int maxAltAllelesToOutput;
     private final boolean emitPls;
@@ -57,11 +60,34 @@ public final class GnarlyGenotyperEngine {
         this.keepAllSites = keepAllSites;
         this.stripASAnnotations = stripASAnnotations;
 
+        allASAnnotations = getAlleleSpecificAnnotationClasses();
+    }
+
+    /**
+     * @return the concrete {@link InfoFieldAnnotation} classes of the allele-specific annotation package, from the
+     * annotation plugin index when there is one (a package scan finds nothing in a native image), otherwise by scanning
+     * the package
+     */
+    @VisibleForTesting
+    @SuppressWarnings("unchecked")
+    static Collection<Class<? extends InfoFieldAnnotation>> getAlleleSpecificAnnotationClasses() {
+        final Collection<Class<?>> indexed = new GATKAnnotationPluginDescriptor(Collections.emptyList(), Collections.emptyList()).getPluginClasses();
+        if (indexed != null) {
+            final List<Class<? extends InfoFieldAnnotation>> classes = new ArrayList<>();
+            for (final Class<?> c : indexed) {
+                if (c.getPackageName().equals(AS_ANNOTATION_PACKAGE) && InfoFieldAnnotation.class.isAssignableFrom(c)
+                        && !c.isInterface() && !Modifier.isAbstract(c.getModifiers())) {
+                    classes.add((Class<? extends InfoFieldAnnotation>) c);
+                }
+            }
+            return classes;
+        }
         //TODO: fix weird reflection logging?
-        final Reflections reflections = new Reflections("org.broadinstitute.hellbender.tools.walkers.annotator.allelespecific");
-        allASAnnotations = reflections.getSubTypesOf(InfoFieldAnnotation.class);
+        final Reflections reflections = new Reflections(AS_ANNOTATION_PACKAGE);
+        final Set<Class<? extends InfoFieldAnnotation>> allASAnnotations = reflections.getSubTypesOf(InfoFieldAnnotation.class);
         allASAnnotations.addAll(reflections.getSubTypesOf(AS_StrandBiasTest.class));
         allASAnnotations.addAll(reflections.getSubTypesOf(AS_RankSumTest.class));
+        return allASAnnotations;
     }
 
     @SuppressWarnings({"unchecked", "rawtypes"})
