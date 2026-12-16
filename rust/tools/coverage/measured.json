@@ -1,0 +1,1886 @@
+{
+  "$comment": [
+    "Produced by tools/coverage/measure.py from run_array.py's own summary, in the pinned",
+    "container on real x86-64. `share` is the fraction of the array's rows on which the port",
+    "answered exactly as the reference did, refusals included.",
+    "",
+    "It is not a byte-identity claim over the argument surface: an array covers PAIRS of argument",
+    "values, and `distinct_outputs` says how many of those pairs the corpus can actually observe.",
+    "A tool whose accepted rows all produce one output has an array that covers its arguments",
+    "without testing them."
+  ],
+  "tools": {
+    "IndexFeatureFile": {
+      "rows": 8,
+      "accepted": 5,
+      "rejected": 3,
+      "distinct_outputs": 5,
+      "matched": 8,
+      "t": 2,
+      "share": 1.0
+    },
+    "PrintBGZFBlockInformation": {
+      "rows": 6,
+      "accepted": 4,
+      "rejected": 2,
+      "distinct_outputs": 2,
+      "matched": 6,
+      "t": 2,
+      "share": 1.0
+    },
+    "CountReads": {
+      "rows": 21,
+      "accepted": 9,
+      "rejected": 12,
+      "distinct_outputs": 3,
+      "matched": 21,
+      "t": 2,
+      "share": 1.0
+    },
+    "CountVariants": {
+      "rows": 23,
+      "accepted": 13,
+      "rejected": 10,
+      "distinct_outputs": 4,
+      "matched": 23,
+      "t": 2,
+      "share": 1.0
+    },
+    "CreateHadoopBamSplittingIndex": {
+      "rows": 11,
+      "accepted": 8,
+      "rejected": 3,
+      "distinct_outputs": 7,
+      "matched": 11,
+      "t": 2,
+      "share": 1.0
+    },
+    "PrintReads": {
+      "rows": 21,
+      "accepted": 9,
+      "rejected": 12,
+      "distinct_outputs": 9,
+      "matched": 21,
+      "t": 2,
+      "share": 1.0
+    },
+    "GatherVcfsCloud": {
+      "rows": 11,
+      "accepted": 5,
+      "rejected": 6,
+      "distinct_outputs": 2,
+      "matched": 11,
+      "t": 2,
+      "share": 1.0
+    },
+    "ApplyBQSR": {
+      "rows": 21,
+      "accepted": 9,
+      "rejected": 12,
+      "distinct_outputs": 9,
+      "matched": 21,
+      "t": 2,
+      "share": 1.0
+    },
+    "CountBases": {
+      "rows": 21,
+      "accepted": 9,
+      "rejected": 12,
+      "distinct_outputs": 3,
+      "matched": 21,
+      "t": 2,
+      "share": 1.0
+    },
+    "FlagStat": {
+      "rows": 21,
+      "accepted": 9,
+      "rejected": 12,
+      "distinct_outputs": 3,
+      "matched": 21,
+      "t": 2,
+      "share": 1.0
+    },
+    "CountReadsSpark": {
+      "rows": 19,
+      "accepted": 11,
+      "rejected": 8,
+      "distinct_outputs": 4,
+      "matched": 19,
+      "t": 2,
+      "share": 1.0
+    },
+    "CountBasesSpark": {
+      "rows": 19,
+      "accepted": 11,
+      "rejected": 8,
+      "distinct_outputs": 4,
+      "matched": 19,
+      "t": 2,
+      "share": 1.0
+    },
+    "FlagStatSpark": {
+      "rows": 19,
+      "accepted": 11,
+      "rejected": 8,
+      "distinct_outputs": 4,
+      "matched": 19,
+      "t": 2,
+      "share": 1.0
+    },
+    "CountVariantsSpark": {
+      "rows": 19,
+      "accepted": 10,
+      "rejected": 9,
+      "distinct_outputs": 4,
+      "matched": 19,
+      "t": 2,
+      "share": 1.0
+    },
+    "PrintReadsSpark": {
+      "rows": 23,
+      "accepted": 13,
+      "rejected": 10,
+      "distinct_outputs": 10,
+      "matched": 23,
+      "t": 2,
+      "share": 1.0
+    },
+    "PileupSpark": {
+      "rows": 22,
+      "accepted": 17,
+      "rejected": 5,
+      "distinct_outputs": 8,
+      "matched": 22,
+      "t": 2,
+      "share": 1.0
+    },
+    "BaseRecalibratorSpark": {
+      "rows": 22,
+      "accepted": 14,
+      "rejected": 8,
+      "distinct_outputs": 5,
+      "matched": 22,
+      "t": 2,
+      "share": 1.0
+    },
+    "ApplyBQSRSpark": {
+      "rows": 20,
+      "accepted": 12,
+      "rejected": 8,
+      "distinct_outputs": 11,
+      "matched": 20,
+      "t": 2,
+      "share": 1.0
+    },
+    "BQSRPipelineSpark": {
+      "rows": 23,
+      "accepted": 15,
+      "rejected": 8,
+      "distinct_outputs": 10,
+      "matched": 23,
+      "t": 2,
+      "share": 1.0
+    },
+    "SortSamSpark": {
+      "rows": 23,
+      "accepted": 13,
+      "rejected": 10,
+      "distinct_outputs": 9,
+      "matched": 23,
+      "t": 2,
+      "share": 1.0
+    },
+    "PrintVariantsSpark": {
+      "rows": 23,
+      "accepted": 16,
+      "rejected": 7,
+      "distinct_outputs": 4,
+      "matched": 23,
+      "t": 2,
+      "share": 1.0
+    },
+    "RevertSamSpark": {
+      "rows": 28,
+      "accepted": 20,
+      "rejected": 8,
+      "distinct_outputs": 19,
+      "matched": 28,
+      "t": 2,
+      "share": 1.0
+    },
+    "CollectInsertSizeMetricsSpark": {
+      "rows": 21,
+      "accepted": 14,
+      "rejected": 7,
+      "distinct_outputs": 14,
+      "matched": 21,
+      "t": 2,
+      "share": 1.0
+    },
+    "CompareDuplicatesSpark": {
+      "rows": 22,
+      "accepted": 17,
+      "rejected": 5,
+      "distinct_outputs": 11,
+      "matched": 22,
+      "t": 2,
+      "share": 1.0
+    },
+    "CollectMultipleMetricsSpark": {
+      "rows": 23,
+      "accepted": 23,
+      "rejected": 0,
+      "distinct_outputs": 23,
+      "matched": 23,
+      "t": 2,
+      "share": 1.0
+    },
+    "MarkDuplicatesSpark": {
+      "rows": 29,
+      "accepted": 22,
+      "rejected": 7,
+      "distinct_outputs": 22,
+      "matched": 29,
+      "t": 2,
+      "share": 1.0
+    },
+    "CollectAllelicCountsSpark": {
+      "rows": 19,
+      "accepted": 12,
+      "rejected": 7,
+      "distinct_outputs": 5,
+      "matched": 19,
+      "t": 2,
+      "share": 1.0
+    },
+    "BwaSpark": {
+      "rows": 15,
+      "accepted": 13,
+      "rejected": 2,
+      "distinct_outputs": 7,
+      "matched": 15,
+      "t": 2,
+      "share": 1.0
+    },
+    "BwaAndMarkDuplicatesPipelineSpark": {
+      "rows": 19,
+      "accepted": 0,
+      "rejected": 19,
+      "distinct_outputs": 0,
+      "matched": 19,
+      "t": 2,
+      "share": 1.0
+    },
+    "ParallelCopyGCSDirectoryIntoHDFSSpark": {
+      "rows": 16,
+      "accepted": 0,
+      "rejected": 16,
+      "distinct_outputs": 0,
+      "matched": 16,
+      "t": 2,
+      "share": 1.0
+    },
+    "PathSeqBwaSpark": {
+      "rows": 22,
+      "accepted": 0,
+      "rejected": 22,
+      "distinct_outputs": 0,
+      "matched": 22,
+      "t": 2,
+      "share": 1.0
+    },
+    "PathSeqPipelineSpark": {
+      "rows": 25,
+      "accepted": 4,
+      "rejected": 21,
+      "distinct_outputs": 4,
+      "matched": 25,
+      "t": 2,
+      "share": 1.0
+    },
+    "FindBadGenomicKmersSpark": {
+      "rows": 21,
+      "accepted": 14,
+      "rejected": 7,
+      "distinct_outputs": 4,
+      "matched": 21,
+      "t": 2,
+      "share": 1.0
+    },
+    "CalcMetadataSpark": {
+      "rows": 21,
+      "accepted": 18,
+      "rejected": 3,
+      "distinct_outputs": 13,
+      "matched": 21,
+      "t": 2,
+      "share": 1.0
+    },
+    "ExtractSVEvidenceSpark": {
+      "rows": 24,
+      "accepted": 13,
+      "rejected": 11,
+      "distinct_outputs": 9,
+      "matched": 24,
+      "t": 2,
+      "share": 1.0
+    },
+    "DiscoverVariantsFromContigAlignmentsSAMSpark": {
+      "rows": 19,
+      "accepted": 13,
+      "rejected": 6,
+      "distinct_outputs": 4,
+      "matched": 19,
+      "t": 2,
+      "share": 1.0
+    },
+    "SvDiscoverFromLocalAssemblyContigAlignmentsSpark": {
+      "rows": 17,
+      "accepted": 11,
+      "rejected": 6,
+      "distinct_outputs": 7,
+      "matched": 17,
+      "t": 2,
+      "share": 1.0
+    },
+    "CpxVariantReInterpreterSpark": {
+      "rows": 19,
+      "accepted": 15,
+      "rejected": 4,
+      "distinct_outputs": 5,
+      "matched": 19,
+      "t": 2,
+      "share": 1.0
+    },
+    "HtsgetReader": {
+      "rows": 12,
+      "accepted": 9,
+      "rejected": 3,
+      "distinct_outputs": 5,
+      "matched": 12,
+      "t": 2,
+      "share": 1.0
+    },
+    "HaplotypeCallerSpark": {
+      "rows": 49,
+      "accepted": 19,
+      "rejected": 30,
+      "distinct_outputs": 15,
+      "matched": 49,
+      "t": 2,
+      "share": 1.0
+    },
+    "ReadsPipelineSpark": {
+      "rows": 53,
+      "accepted": 13,
+      "rejected": 40,
+      "distinct_outputs": 10,
+      "matched": 53,
+      "t": 2,
+      "share": 1.0
+    },
+    "PathSeqFilterSpark": {
+      "rows": 20,
+      "accepted": 17,
+      "rejected": 3,
+      "distinct_outputs": 16,
+      "matched": 20,
+      "t": 2,
+      "share": 1.0
+    },
+    "PathSeqScoreSpark": {
+      "rows": 15,
+      "accepted": 10,
+      "rejected": 5,
+      "distinct_outputs": 10,
+      "matched": 15,
+      "t": 2,
+      "share": 1.0
+    },
+    "PlotDenoisedCopyRatios": {
+      "rows": 11,
+      "accepted": 0,
+      "rejected": 11,
+      "distinct_outputs": 0,
+      "matched": 11,
+      "t": 2,
+      "share": 1.0
+    },
+    "PlotModeledSegments": {
+      "rows": 11,
+      "accepted": 0,
+      "rejected": 11,
+      "distinct_outputs": 0,
+      "matched": 11,
+      "t": 2,
+      "share": 1.0
+    },
+    "DetermineGermlineContigPloidy": {
+      "rows": 18,
+      "accepted": 8,
+      "rejected": 10,
+      "distinct_outputs": 5,
+      "matched": 18,
+      "t": 2,
+      "share": 1.0
+    },
+    "GermlineCNVCaller": {
+      "rows": 19,
+      "accepted": 12,
+      "rejected": 7,
+      "distinct_outputs": 12,
+      "matched": 19,
+      "t": 2,
+      "share": 1.0
+    },
+    "PostprocessGermlineCNVCalls": {
+      "rows": 20,
+      "accepted": 8,
+      "rejected": 12,
+      "distinct_outputs": 4,
+      "matched": 20,
+      "t": 2,
+      "share": 1.0
+    },
+    "ScoreVariantAnnotations": {
+      "rows": 27,
+      "accepted": 0,
+      "rejected": 27,
+      "distinct_outputs": 9,
+      "matched": 27,
+      "t": 2,
+      "share": 1.0
+    },
+    "TrainVariantAnnotationsModel": {
+      "rows": 11,
+      "accepted": 0,
+      "rejected": 11,
+      "distinct_outputs": 0,
+      "matched": 11,
+      "t": 2,
+      "share": 1.0
+    },
+    "NVScoreVariants": {
+      "rows": 10,
+      "accepted": 0,
+      "rejected": 10,
+      "distinct_outputs": 0,
+      "matched": 10,
+      "t": 2,
+      "share": 1.0
+    },
+    "FindBreakpointEvidenceSpark": {
+      "rows": 26,
+      "accepted": 23,
+      "rejected": 3,
+      "distinct_outputs": 14,
+      "matched": 26,
+      "t": 2,
+      "share": 1.0
+    },
+    "StructuralVariationDiscoveryPipelineSpark": {
+      "rows": 27,
+      "accepted": 22,
+      "rejected": 5,
+      "distinct_outputs": 17,
+      "matched": 27,
+      "t": 2,
+      "share": 1.0
+    },
+    "GenomicsDBImport": {
+      "rows": 19,
+      "accepted": 17,
+      "rejected": 2,
+      "distinct_outputs": 16,
+      "matched": 19,
+      "t": 2,
+      "share": 1.0
+    },
+    "ExtractOriginalAlignmentRecordsByNameSpark": {
+      "rows": 22,
+      "accepted": 17,
+      "rejected": 5,
+      "distinct_outputs": 9,
+      "matched": 22,
+      "t": 2,
+      "share": 1.0
+    },
+    "MeanQualityByCycleSpark": {
+      "rows": 21,
+      "accepted": 15,
+      "rejected": 6,
+      "distinct_outputs": 15,
+      "matched": 21,
+      "t": 2,
+      "share": 1.0
+    },
+    "QualityScoreDistributionSpark": {
+      "rows": 21,
+      "accepted": 14,
+      "rejected": 7,
+      "distinct_outputs": 14,
+      "matched": 21,
+      "t": 2,
+      "share": 1.0
+    },
+    "CollectBaseDistributionByCycleSpark": {
+      "rows": 21,
+      "accepted": 15,
+      "rejected": 6,
+      "distinct_outputs": 15,
+      "matched": 21,
+      "t": 2,
+      "share": 1.0
+    },
+    "CollectQualityYieldMetricsSpark": {
+      "rows": 22,
+      "accepted": 16,
+      "rejected": 6,
+      "distinct_outputs": 16,
+      "matched": 22,
+      "t": 2,
+      "share": 1.0
+    },
+    "CountBasesInReference": {
+      "rows": 19,
+      "accepted": 8,
+      "rejected": 11,
+      "distinct_outputs": 4,
+      "matched": 19,
+      "t": 2,
+      "share": 1.0
+    },
+    "SplitIntervals": {
+      "rows": 25,
+      "accepted": 13,
+      "rejected": 12,
+      "distinct_outputs": 8,
+      "matched": 25,
+      "t": 2,
+      "share": 1.0
+    },
+    "Pileup": {
+      "rows": 18,
+      "accepted": 12,
+      "rejected": 6,
+      "distinct_outputs": 7,
+      "matched": 18,
+      "t": 2,
+      "share": 1.0
+    },
+    "PreprocessIntervals": {
+      "rows": 20,
+      "accepted": 10,
+      "rejected": 10,
+      "distinct_outputs": 4,
+      "matched": 20,
+      "t": 2,
+      "share": 1.0
+    },
+    "GetSampleName": {
+      "rows": 21,
+      "accepted": 9,
+      "rejected": 12,
+      "distinct_outputs": 2,
+      "matched": 21,
+      "t": 2,
+      "share": 1.0
+    },
+    "PrintDistantMates": {
+      "rows": 19,
+      "accepted": 10,
+      "rejected": 9,
+      "distinct_outputs": 10,
+      "matched": 19,
+      "t": 2,
+      "share": 1.0
+    },
+    "CompareIntervalLists": {
+      "rows": 7,
+      "accepted": 3,
+      "rejected": 4,
+      "distinct_outputs": 1,
+      "matched": 7,
+      "t": 2,
+      "share": 1.0
+    },
+    "FixMisencodedBaseQualityReads": {
+      "rows": 21,
+      "accepted": 9,
+      "rejected": 12,
+      "distinct_outputs": 9,
+      "matched": 21,
+      "t": 2,
+      "share": 1.0
+    },
+    "AnnotateIntervals": {
+      "rows": 19,
+      "accepted": 10,
+      "rejected": 9,
+      "distinct_outputs": 4,
+      "matched": 19,
+      "t": 2,
+      "share": 1.0
+    },
+    "CheckPileup": {
+      "rows": 21,
+      "accepted": 10,
+      "rejected": 11,
+      "distinct_outputs": 4,
+      "matched": 21,
+      "t": 2,
+      "share": 1.0
+    },
+    "FastaReferenceMaker": {
+      "rows": 21,
+      "accepted": 9,
+      "rejected": 12,
+      "distinct_outputs": 6,
+      "matched": 21,
+      "t": 2,
+      "share": 1.0
+    },
+    "CollectReadCounts": {
+      "rows": 18,
+      "accepted": 10,
+      "rejected": 8,
+      "distinct_outputs": 6,
+      "matched": 18,
+      "t": 2,
+      "share": 1.0
+    },
+    "GetPileupSummaries": {
+      "rows": 19,
+      "accepted": 7,
+      "rejected": 12,
+      "distinct_outputs": 3,
+      "matched": 19,
+      "t": 2,
+      "share": 1.0
+    },
+    "UnmarkDuplicates": {
+      "rows": 19,
+      "accepted": 10,
+      "rejected": 9,
+      "distinct_outputs": 10,
+      "matched": 19,
+      "t": 2,
+      "share": 1.0
+    },
+    "CalculateContamination": {
+      "rows": 8,
+      "accepted": 8,
+      "rejected": 0,
+      "distinct_outputs": 6,
+      "matched": 8,
+      "t": 2,
+      "share": 1.0
+    },
+    "PrintReadsHeader": {
+      "rows": 19,
+      "accepted": 11,
+      "rejected": 8,
+      "distinct_outputs": 3,
+      "matched": 19,
+      "t": 2,
+      "share": 1.0
+    },
+    "RevertBaseQualityScores": {
+      "rows": 19,
+      "accepted": 10,
+      "rejected": 9,
+      "distinct_outputs": 10,
+      "matched": 19,
+      "t": 2,
+      "share": 1.0
+    },
+    "AddOriginalAlignmentTags": {
+      "rows": 18,
+      "accepted": 10,
+      "rejected": 8,
+      "distinct_outputs": 10,
+      "matched": 18,
+      "t": 2,
+      "share": 1.0
+    },
+    "LeftAlignIndels": {
+      "rows": 19,
+      "accepted": 10,
+      "rejected": 9,
+      "distinct_outputs": 10,
+      "matched": 19,
+      "t": 2,
+      "share": 1.0
+    },
+    "DumpTabixIndex": {
+      "rows": 7,
+      "accepted": 3,
+      "rejected": 4,
+      "distinct_outputs": 2,
+      "matched": 7,
+      "t": 2,
+      "share": 1.0
+    },
+    "ReadAnonymizer": {
+      "rows": 22,
+      "accepted": 6,
+      "rejected": 16,
+      "distinct_outputs": 6,
+      "matched": 22,
+      "t": 2,
+      "share": 1.0
+    },
+    "PrintFileDiagnostics": {
+      "rows": 6,
+      "accepted": 4,
+      "rejected": 2,
+      "distinct_outputs": 2,
+      "matched": 6,
+      "t": 2,
+      "share": 1.0
+    },
+    "SplitReads": {
+      "rows": 20,
+      "accepted": 10,
+      "rejected": 10,
+      "distinct_outputs": 10,
+      "matched": 20,
+      "t": 2,
+      "share": 1.0
+    },
+    "ClipReads": {
+      "rows": 24,
+      "accepted": 10,
+      "rejected": 14,
+      "distinct_outputs": 10,
+      "matched": 24,
+      "t": 2,
+      "share": 1.0
+    },
+    "SplitNCigarReads": {
+      "rows": 21,
+      "accepted": 13,
+      "rejected": 8,
+      "distinct_outputs": 13,
+      "matched": 21,
+      "t": 2,
+      "share": 1.0
+    },
+    "MethylationTypeCaller": {
+      "rows": 21,
+      "accepted": 11,
+      "rejected": 10,
+      "distinct_outputs": 4,
+      "matched": 21,
+      "t": 2,
+      "share": 1.0
+    },
+    "BaseRecalibrator": {
+      "rows": 21,
+      "accepted": 8,
+      "rejected": 13,
+      "distinct_outputs": 3,
+      "matched": 21,
+      "t": 2,
+      "share": 1.0
+    },
+    "GtfToBed": {
+      "rows": 20,
+      "accepted": 10,
+      "rejected": 10,
+      "distinct_outputs": 3,
+      "matched": 20,
+      "t": 2,
+      "share": 1.0
+    },
+    "CallableLoci": {
+      "rows": 18,
+      "accepted": 10,
+      "rejected": 8,
+      "distinct_outputs": 9,
+      "matched": 18,
+      "t": 2,
+      "share": 1.0
+    },
+    "ShiftFasta": {
+      "rows": 21,
+      "accepted": 11,
+      "rejected": 10,
+      "distinct_outputs": 5,
+      "matched": 21,
+      "t": 2,
+      "share": 1.0
+    },
+    "TransferReadTags": {
+      "rows": 19,
+      "accepted": 9,
+      "rejected": 10,
+      "distinct_outputs": 9,
+      "matched": 19,
+      "t": 2,
+      "share": 1.0
+    },
+    "PostProcessReadsForRSEM": {
+      "rows": 20,
+      "accepted": 9,
+      "rejected": 11,
+      "distinct_outputs": 9,
+      "matched": 20,
+      "t": 2,
+      "share": 1.0
+    },
+    "VariantsToTable": {
+      "rows": 23,
+      "accepted": 10,
+      "rejected": 13,
+      "distinct_outputs": 8,
+      "matched": 23,
+      "t": 2,
+      "share": 1.0
+    },
+    "CompareBaseQualities": {
+      "rows": 11,
+      "accepted": 4,
+      "rejected": 7,
+      "distinct_outputs": 3,
+      "matched": 11,
+      "t": 2,
+      "share": 1.0
+    },
+    "RemoveNearbyIndels": {
+      "rows": 24,
+      "accepted": 16,
+      "rejected": 8,
+      "distinct_outputs": 8,
+      "matched": 24,
+      "t": 2,
+      "share": 1.0
+    },
+    "UpdateVCFSequenceDictionary": {
+      "rows": 24,
+      "accepted": 11,
+      "rejected": 13,
+      "distinct_outputs": 4,
+      "matched": 24,
+      "t": 2,
+      "share": 1.0
+    },
+    "SelectVariants": {
+      "rows": 51,
+      "accepted": 29,
+      "rejected": 22,
+      "distinct_outputs": 6,
+      "matched": 51,
+      "t": 2,
+      "share": 1.0
+    },
+    "CheckReferenceCompatibility": {
+      "rows": 20,
+      "accepted": 9,
+      "rejected": 11,
+      "distinct_outputs": 3,
+      "matched": 20,
+      "t": 2,
+      "share": 1.0
+    },
+    "CalculateMixingFractions": {
+      "rows": 23,
+      "accepted": 13,
+      "rejected": 10,
+      "distinct_outputs": 4,
+      "matched": 23,
+      "t": 2,
+      "share": 1.0
+    },
+    "AnnotateVcfWithExpectedAlleleFraction": {
+      "rows": 23,
+      "accepted": 10,
+      "rejected": 13,
+      "distinct_outputs": 5,
+      "matched": 23,
+      "t": 2,
+      "share": 1.0
+    },
+    "AnnotateVcfWithBamDepth": {
+      "rows": 23,
+      "accepted": 12,
+      "rejected": 11,
+      "distinct_outputs": 6,
+      "matched": 23,
+      "t": 2,
+      "share": 1.0
+    },
+    "CountFalsePositives": {
+      "rows": 24,
+      "accepted": 17,
+      "rejected": 7,
+      "distinct_outputs": 11,
+      "matched": 24,
+      "t": 2,
+      "share": 1.0
+    },
+    "EvaluateInfoFieldConcordance": {
+      "rows": 21,
+      "accepted": 8,
+      "rejected": 13,
+      "distinct_outputs": 3,
+      "matched": 21,
+      "t": 2,
+      "share": 1.0
+    },
+    "CallCopyRatioSegments": {
+      "rows": 8,
+      "accepted": 5,
+      "rejected": 3,
+      "distinct_outputs": 3,
+      "matched": 8,
+      "t": 2,
+      "share": 1.0
+    },
+    "VariantFiltration": {
+      "rows": 24,
+      "accepted": 5,
+      "rejected": 19,
+      "distinct_outputs": 5,
+      "matched": 24,
+      "t": 2,
+      "share": 1.0
+    },
+    "CollectAllelicCounts": {
+      "rows": 19,
+      "accepted": 9,
+      "rejected": 10,
+      "distinct_outputs": 5,
+      "matched": 19,
+      "t": 2,
+      "share": 1.0
+    },
+    "FilterIntervals": {
+      "rows": 11,
+      "accepted": 6,
+      "rejected": 5,
+      "distinct_outputs": 3,
+      "matched": 11,
+      "t": 2,
+      "share": 1.0
+    },
+    "GetNormalArtifactData": {
+      "rows": 19,
+      "accepted": 11,
+      "rejected": 8,
+      "distinct_outputs": 3,
+      "matched": 19,
+      "t": 2,
+      "share": 1.0
+    },
+    "ValidateVariants": {
+      "rows": 40,
+      "accepted": 32,
+      "rejected": 8,
+      "distinct_outputs": 1,
+      "matched": 40,
+      "t": 2,
+      "share": 1.0
+    },
+    "LeftAlignAndTrimVariants": {
+      "rows": 22,
+      "accepted": 14,
+      "rejected": 8,
+      "distinct_outputs": 9,
+      "matched": 22,
+      "t": 2,
+      "share": 1.0
+    },
+    "GatherBQSRReports": {
+      "rows": 6,
+      "accepted": 6,
+      "rejected": 0,
+      "distinct_outputs": 4,
+      "matched": 6,
+      "t": 2,
+      "share": 1.0
+    },
+    "Concordance": {
+      "rows": 16,
+      "accepted": 12,
+      "rejected": 4,
+      "distinct_outputs": 9,
+      "matched": 16,
+      "t": 2,
+      "share": 1.0
+    },
+    "DepthOfCoverage": {
+      "rows": 20,
+      "accepted": 6,
+      "rejected": 14,
+      "distinct_outputs": 2,
+      "matched": 20,
+      "t": 2,
+      "share": 1.0
+    },
+    "CalculateGenotypePosteriors": {
+      "rows": 23,
+      "accepted": 20,
+      "rejected": 3,
+      "distinct_outputs": 11,
+      "matched": 23,
+      "t": 2,
+      "share": 1.0
+    },
+    "DenoiseReadCounts": {
+      "rows": 6,
+      "accepted": 6,
+      "rejected": 0,
+      "distinct_outputs": 4,
+      "matched": 6,
+      "t": 2,
+      "share": 1.0
+    },
+    "ModelSegments": {
+      "rows": 19,
+      "accepted": 13,
+      "rejected": 6,
+      "distinct_outputs": 13,
+      "matched": 19,
+      "t": 2,
+      "share": 1.0
+    },
+    "ValidateBasicSomaticShortMutations": {
+      "rows": 22,
+      "accepted": 19,
+      "rejected": 3,
+      "distinct_outputs": 11,
+      "matched": 22,
+      "t": 2,
+      "share": 1.0
+    },
+    "ConvertCountsToDepthFile": {
+      "rows": 21,
+      "accepted": 9,
+      "rejected": 12,
+      "distinct_outputs": 2,
+      "matched": 21,
+      "t": 2,
+      "share": 1.0
+    },
+    "PrintReadCounts": {
+      "rows": 17,
+      "accepted": 10,
+      "rejected": 7,
+      "distinct_outputs": 3,
+      "matched": 17,
+      "t": 2,
+      "share": 1.0
+    },
+    "CollectSVEvidence": {
+      "rows": 20,
+      "accepted": 11,
+      "rejected": 9,
+      "distinct_outputs": 5,
+      "matched": 20,
+      "t": 2,
+      "share": 1.0
+    },
+    "FastaAlternateReferenceMaker": {
+      "rows": 21,
+      "accepted": 9,
+      "rejected": 12,
+      "distinct_outputs": 7,
+      "matched": 21,
+      "t": 2,
+      "share": 1.0
+    },
+    "CompareReferences": {
+      "rows": 20,
+      "accepted": 6,
+      "rejected": 14,
+      "distinct_outputs": 4,
+      "matched": 20,
+      "t": 2,
+      "share": 1.0
+    },
+    "PathSeqBuildReferenceTaxonomy": {
+      "rows": 9,
+      "accepted": 8,
+      "rejected": 1,
+      "distinct_outputs": 7,
+      "matched": 9,
+      "t": 2,
+      "share": 1.0
+    },
+    "PathSeqBuildKmers": {
+      "rows": 8,
+      "accepted": 8,
+      "rejected": 0,
+      "distinct_outputs": 7,
+      "matched": 8,
+      "t": 2,
+      "share": 1.0
+    },
+    "CondenseDepthEvidence": {
+      "rows": 18,
+      "accepted": 15,
+      "rejected": 3,
+      "distinct_outputs": 7,
+      "matched": 18,
+      "t": 2,
+      "share": 1.0
+    },
+    "PrintSVEvidence": {
+      "rows": 17,
+      "accepted": 10,
+      "rejected": 7,
+      "distinct_outputs": 4,
+      "matched": 17,
+      "t": 2,
+      "share": 1.0
+    },
+    "SiteDepthtoBAF": {
+      "rows": 18,
+      "accepted": 15,
+      "rejected": 3,
+      "distinct_outputs": 6,
+      "matched": 18,
+      "t": 2,
+      "share": 1.0
+    },
+    "MergeMutectStats": {
+      "rows": 7,
+      "accepted": 5,
+      "rejected": 2,
+      "distinct_outputs": 4,
+      "matched": 7,
+      "t": 2,
+      "share": 1.0
+    },
+    "GatherPileupSummaries": {
+      "rows": 6,
+      "accepted": 4,
+      "rejected": 2,
+      "distinct_outputs": 4,
+      "matched": 6,
+      "t": 2,
+      "share": 1.0
+    },
+    "GatherNormalArtifactData": {
+      "rows": 6,
+      "accepted": 6,
+      "rejected": 0,
+      "distinct_outputs": 4,
+      "matched": 6,
+      "t": 2,
+      "share": 1.0
+    },
+    "MergeAnnotatedRegions": {
+      "rows": 18,
+      "accepted": 11,
+      "rejected": 7,
+      "distinct_outputs": 3,
+      "matched": 18,
+      "t": 2,
+      "share": 1.0
+    },
+    "MergeAnnotatedRegionsByAnnotation": {
+      "rows": 22,
+      "accepted": 15,
+      "rejected": 7,
+      "distinct_outputs": 6,
+      "matched": 22,
+      "t": 2,
+      "share": 1.0
+    },
+    "TagGermlineEvents": {
+      "rows": 17,
+      "accepted": 10,
+      "rejected": 7,
+      "distinct_outputs": 3,
+      "matched": 17,
+      "t": 2,
+      "share": 1.0
+    },
+    "GatherTranches": {
+      "rows": 8,
+      "accepted": 6,
+      "rejected": 2,
+      "distinct_outputs": 5,
+      "matched": 8,
+      "t": 2,
+      "share": 1.0
+    },
+    "NuMTFilterTool": {
+      "rows": 15,
+      "accepted": 11,
+      "rejected": 4,
+      "distinct_outputs": 5,
+      "matched": 15,
+      "t": 2,
+      "share": 1.0
+    },
+    "MTLowHeteroplasmyFilterTool": {
+      "rows": 15,
+      "accepted": 9,
+      "rejected": 6,
+      "distinct_outputs": 3,
+      "matched": 15,
+      "t": 2,
+      "share": 1.0
+    },
+    "ExampleMultiFeatureWalker": {
+      "rows": 16,
+      "accepted": 11,
+      "rejected": 5,
+      "distinct_outputs": 2,
+      "matched": 16,
+      "t": 2,
+      "share": 1.0
+    },
+    "CalculateAverageCombinedAnnotations": {
+      "rows": 16,
+      "accepted": 9,
+      "rejected": 7,
+      "distinct_outputs": 3,
+      "matched": 16,
+      "t": 2,
+      "share": 1.0
+    },
+    "FilterVariantTranches": {
+      "rows": 15,
+      "accepted": 8,
+      "rejected": 7,
+      "distinct_outputs": 5,
+      "matched": 15,
+      "t": 2,
+      "share": 1.0
+    },
+    "ApplyVQSR": {
+      "rows": 25,
+      "accepted": 9,
+      "rejected": 16,
+      "distinct_outputs": 6,
+      "matched": 25,
+      "t": 2,
+      "share": 1.0
+    },
+    "SVStratify": {
+      "rows": 16,
+      "accepted": 9,
+      "rejected": 7,
+      "distinct_outputs": 5,
+      "matched": 16,
+      "t": 2,
+      "share": 1.0
+    },
+    "SVConcordance": {
+      "rows": 40,
+      "accepted": 2,
+      "rejected": 38,
+      "distinct_outputs": 2,
+      "matched": 40,
+      "t": 2,
+      "share": 1.0
+    },
+    "SVCluster": {
+      "rows": 24,
+      "accepted": 15,
+      "rejected": 9,
+      "distinct_outputs": 11,
+      "matched": 24,
+      "t": 2,
+      "share": 1.0
+    },
+    "GroupedSVCluster": {
+      "rows": 23,
+      "accepted": 15,
+      "rejected": 8,
+      "distinct_outputs": 10,
+      "matched": 23,
+      "t": 2,
+      "share": 1.0
+    },
+    "JointGermlineCNVSegmentation": {
+      "rows": 22,
+      "accepted": 22,
+      "rejected": 0,
+      "distinct_outputs": 20,
+      "matched": 22,
+      "t": 2,
+      "share": 1.0
+    },
+    "SVAnnotate": {
+      "rows": 18,
+      "accepted": 14,
+      "rejected": 4,
+      "distinct_outputs": 8,
+      "matched": 18,
+      "t": 2,
+      "share": 1.0
+    },
+    "ReferenceBlockConcordance": {
+      "rows": 17,
+      "accepted": 11,
+      "rejected": 6,
+      "distinct_outputs": 11,
+      "matched": 17,
+      "t": 2,
+      "share": 1.0
+    },
+    "CombineSegmentBreakpoints": {
+      "rows": 18,
+      "accepted": 3,
+      "rejected": 15,
+      "distinct_outputs": 3,
+      "matched": 18,
+      "t": 2,
+      "share": 1.0
+    },
+    "MergeMutect2CallsWithMC3": {
+      "rows": 16,
+      "accepted": 10,
+      "rejected": 6,
+      "distinct_outputs": 6,
+      "matched": 16,
+      "t": 2,
+      "share": 1.0
+    },
+    "FilterFuncotations": {
+      "rows": 16,
+      "accepted": 10,
+      "rejected": 6,
+      "distinct_outputs": 5,
+      "matched": 16,
+      "t": 2,
+      "share": 1.0
+    },
+    "AnalyzeCovariates": {
+      "rows": 11,
+      "accepted": 7,
+      "rejected": 4,
+      "distinct_outputs": 5,
+      "matched": 11,
+      "t": 2,
+      "share": 1.0
+    },
+    "CollectF1R2Counts": {
+      "rows": 17,
+      "accepted": 16,
+      "rejected": 1,
+      "distinct_outputs": 9,
+      "matched": 17,
+      "t": 2,
+      "share": 1.0
+    },
+    "CreateSomaticPanelOfNormals": {
+      "rows": 21,
+      "accepted": 14,
+      "rejected": 7,
+      "distinct_outputs": 5,
+      "matched": 21,
+      "t": 2,
+      "share": 1.0
+    },
+    "SplitCRAM": {
+      "rows": 11,
+      "accepted": 5,
+      "rejected": 6,
+      "distinct_outputs": 4,
+      "matched": 11,
+      "t": 2,
+      "share": 1.0
+    },
+    "FilterMutectCalls": {
+      "rows": 24,
+      "accepted": 16,
+      "rejected": 8,
+      "distinct_outputs": 13,
+      "matched": 24,
+      "t": 2,
+      "share": 1.0
+    },
+    "ComposeSTRTableFile": {
+      "rows": 22,
+      "accepted": 21,
+      "rejected": 1,
+      "distinct_outputs": 21,
+      "matched": 22,
+      "t": 2,
+      "share": 1.0
+    },
+    "CalibrateDragstrModel": {
+      "rows": 20,
+      "accepted": 13,
+      "rejected": 7,
+      "distinct_outputs": 13,
+      "matched": 20,
+      "t": 2,
+      "share": 1.0
+    },
+    "LearnReadOrientationModel": {
+      "rows": 12,
+      "accepted": 9,
+      "rejected": 3,
+      "distinct_outputs": 8,
+      "matched": 12,
+      "t": 2,
+      "share": 1.0
+    },
+    "GeneExpressionEvaluation": {
+      "rows": 19,
+      "accepted": 15,
+      "rejected": 4,
+      "distinct_outputs": 12,
+      "matched": 19,
+      "t": 2,
+      "share": 1.0
+    },
+    "AddFlowBaseQuality": {
+      "rows": 24,
+      "accepted": 23,
+      "rejected": 1,
+      "distinct_outputs": 23,
+      "matched": 24,
+      "t": 2,
+      "share": 1.0
+    },
+    "AddFlowSNVQuality": {
+      "rows": 26,
+      "accepted": 24,
+      "rejected": 2,
+      "distinct_outputs": 24,
+      "matched": 26,
+      "t": 2,
+      "share": 1.0
+    },
+    "FlowPairHMMAlignReadsToHaplotypes": {
+      "rows": 40,
+      "accepted": 31,
+      "rejected": 9,
+      "distinct_outputs": 14,
+      "matched": 40,
+      "t": 2,
+      "share": 1.0
+    },
+    "FlowFeatureMapper": {
+      "rows": 25,
+      "accepted": 18,
+      "rejected": 7,
+      "distinct_outputs": 15,
+      "matched": 25,
+      "t": 2,
+      "share": 1.0
+    },
+    "CRAMIssue8768Detector": {
+      "rows": 11,
+      "accepted": 10,
+      "rejected": 1,
+      "distinct_outputs": 6,
+      "matched": 11,
+      "t": 2,
+      "share": 1.0
+    },
+    "CombineGVCFs": {
+      "rows": 26,
+      "accepted": 14,
+      "rejected": 12,
+      "distinct_outputs": 13,
+      "matched": 26,
+      "t": 2,
+      "share": 1.0
+    },
+    "GenotypeGVCFs": {
+      "rows": 39,
+      "accepted": 28,
+      "rejected": 11,
+      "distinct_outputs": 22,
+      "matched": 39,
+      "t": 2,
+      "share": 1.0
+    },
+    "ReblockGVCF": {
+      "rows": 56,
+      "accepted": 28,
+      "rejected": 28,
+      "distinct_outputs": 12,
+      "matched": 56,
+      "t": 2,
+      "share": 1.0
+    },
+    "GnarlyGenotyper": {
+      "rows": 28,
+      "accepted": 19,
+      "rejected": 9,
+      "distinct_outputs": 14,
+      "matched": 28,
+      "t": 2,
+      "share": 1.0
+    },
+    "VariantEval": {
+      "rows": 68,
+      "accepted": 39,
+      "rejected": 29,
+      "distinct_outputs": 35,
+      "matched": 68,
+      "t": 2,
+      "share": 1.0
+    },
+    "VariantAnnotator": {
+      "rows": 83,
+      "accepted": 68,
+      "rejected": 15,
+      "distinct_outputs": 65,
+      "matched": 83,
+      "t": 2,
+      "share": 1.0
+    },
+    "GroundTruthScorer": {
+      "rows": 30,
+      "accepted": 15,
+      "rejected": 15,
+      "distinct_outputs": 11,
+      "matched": 30,
+      "t": 2,
+      "share": 1.0
+    },
+    "GroundTruthReadsBuilder": {
+      "rows": 32,
+      "accepted": 22,
+      "rejected": 10,
+      "distinct_outputs": 16,
+      "matched": 32,
+      "t": 2,
+      "share": 1.0
+    },
+    "HaplotypeBasedVariantRecaller": {
+      "rows": 48,
+      "accepted": 30,
+      "rejected": 18,
+      "distinct_outputs": 15,
+      "matched": 48,
+      "t": 2,
+      "share": 1.0
+    },
+    "CreateReadCountPanelOfNormals": {
+      "rows": 25,
+      "accepted": 17,
+      "rejected": 8,
+      "distinct_outputs": 17,
+      "matched": 25,
+      "t": 2,
+      "share": 1.0
+    },
+    "AlleleFrequencyQC": {
+      "rows": 26,
+      "accepted": 0,
+      "rejected": 26,
+      "distinct_outputs": 8,
+      "matched": 26,
+      "t": 2,
+      "share": 1.0
+    },
+    "AnalyzeSaturationMutagenesis": {
+      "rows": 21,
+      "accepted": 13,
+      "rejected": 8,
+      "distinct_outputs": 9,
+      "matched": 21,
+      "t": 2,
+      "share": 1.0
+    },
+    "LocalAssembler": {
+      "rows": 21,
+      "accepted": 13,
+      "rejected": 8,
+      "distinct_outputs": 10,
+      "matched": 21,
+      "t": 2,
+      "share": 1.0
+    },
+    "BwaMemIndexImageCreator": {
+      "rows": 15,
+      "accepted": 5,
+      "rejected": 10,
+      "distinct_outputs": 5,
+      "matched": 15,
+      "t": 2,
+      "share": 1.0
+    },
+    "StructuralVariantDiscoverer": {
+      "rows": 23,
+      "accepted": 13,
+      "rejected": 10,
+      "distinct_outputs": 11,
+      "matched": 23,
+      "t": 2,
+      "share": 1.0
+    },
+    "DownsampleByDuplicateSet": {
+      "rows": 18,
+      "accepted": 11,
+      "rejected": 7,
+      "distinct_outputs": 11,
+      "matched": 18,
+      "t": 2,
+      "share": 1.0
+    },
+    "ASEReadCounter": {
+      "rows": 20,
+      "accepted": 13,
+      "rejected": 7,
+      "distinct_outputs": 7,
+      "matched": 20,
+      "t": 2,
+      "share": 1.0
+    },
+    "ConvertHeaderlessHadoopBamShardToBam": {
+      "rows": 12,
+      "accepted": 6,
+      "rejected": 6,
+      "distinct_outputs": 6,
+      "matched": 12,
+      "t": 2,
+      "share": 1.0
+    },
+    "VCFComparator": {
+      "rows": 40,
+      "accepted": 14,
+      "rejected": 26,
+      "distinct_outputs": 1,
+      "matched": 40,
+      "t": 2,
+      "share": 1.0
+    },
+    "FuncotatorDataSourceDownloader": {
+      "rows": 8,
+      "accepted": 0,
+      "rejected": 8,
+      "distinct_outputs": 0,
+      "matched": 8,
+      "t": 2,
+      "share": 1.0
+    },
+    "FuncotateSegments": {
+      "rows": 25,
+      "accepted": 9,
+      "rejected": 16,
+      "distinct_outputs": 6,
+      "matched": 25,
+      "t": 2,
+      "share": 1.0
+    },
+    "Funcotator": {
+      "rows": 31,
+      "accepted": 20,
+      "rejected": 11,
+      "distinct_outputs": 19,
+      "matched": 31,
+      "t": 2,
+      "share": 1.0
+    },
+    "VariantRecalibrator": {
+      "rows": 26,
+      "accepted": 21,
+      "rejected": 5,
+      "distinct_outputs": 21,
+      "matched": 26,
+      "t": 2,
+      "share": 1.0
+    },
+    "ExtractVariantAnnotations": {
+      "rows": 29,
+      "accepted": 23,
+      "rejected": 6,
+      "distinct_outputs": 22,
+      "matched": 29,
+      "t": 2,
+      "share": 1.0
+    },
+    "FilterAlignmentArtifacts": {
+      "rows": 21,
+      "accepted": 21,
+      "rejected": 0,
+      "distinct_outputs": 14,
+      "matched": 21,
+      "t": 2,
+      "share": 1.0
+    },
+    "HaplotypeCaller": {
+      "rows": 50,
+      "accepted": 23,
+      "rejected": 27,
+      "distinct_outputs": 21,
+      "matched": 50,
+      "t": 2,
+      "share": 1.0
+    },
+    "RampedHaplotypeCaller": {
+      "rows": 54,
+      "accepted": 35,
+      "rejected": 19,
+      "distinct_outputs": 33,
+      "matched": 54,
+      "t": 2,
+      "share": 1.0
+    },
+    "Mutect2": {
+      "rows": 40,
+      "accepted": 30,
+      "rejected": 10,
+      "distinct_outputs": 27,
+      "matched": 40,
+      "t": 2,
+      "share": 1.0
+    },
+    "AddCommentsToBam": {
+      "rows": 14,
+      "accepted": 11,
+      "rejected": 3,
+      "distinct_outputs": 9,
+      "matched": 14,
+      "t": 2,
+      "share": 1.0
+    },
+    "BuildBamIndex": {
+      "rows": 18,
+      "accepted": 9,
+      "rejected": 9,
+      "distinct_outputs": 3,
+      "matched": 18,
+      "t": 2,
+      "share": 1.0
+    },
+    "CheckTerminatorBlock": {
+      "rows": 12,
+      "accepted": 6,
+      "rejected": 6,
+      "distinct_outputs": 2,
+      "matched": 12,
+      "t": 2,
+      "share": 1.0
+    },
+    "FilterVcf": {
+      "rows": 20,
+      "accepted": 12,
+      "rejected": 8,
+      "distinct_outputs": 11,
+      "matched": 20,
+      "t": 2,
+      "share": 1.0
+    },
+    "FixVcfHeader": {
+      "rows": 21,
+      "accepted": 9,
+      "rejected": 12,
+      "distinct_outputs": 7,
+      "matched": 21,
+      "t": 2,
+      "share": 1.0
+    },
+    "GatherBamFiles": {
+      "rows": 11,
+      "accepted": 11,
+      "rejected": 0,
+      "distinct_outputs": 8,
+      "matched": 11,
+      "t": 2,
+      "share": 1.0
+    },
+    "GatherVcfs": {
+      "rows": 34,
+      "accepted": 16,
+      "rejected": 18,
+      "distinct_outputs": 10,
+      "matched": 34,
+      "t": 2,
+      "share": 1.0
+    },
+    "MakeSitesOnlyVcf": {
+      "rows": 16,
+      "accepted": 13,
+      "rejected": 3,
+      "distinct_outputs": 7,
+      "matched": 16,
+      "t": 2,
+      "share": 1.0
+    },
+    "MergeVcfs": {
+      "rows": 27,
+      "accepted": 14,
+      "rejected": 13,
+      "distinct_outputs": 13,
+      "matched": 27,
+      "t": 2,
+      "share": 1.0
+    },
+    "RenameSampleInVcf": {
+      "rows": 15,
+      "accepted": 8,
+      "rejected": 7,
+      "distinct_outputs": 4,
+      "matched": 15,
+      "t": 2,
+      "share": 1.0
+    },
+    "SetNmAndUqTags": {
+      "rows": 16,
+      "accepted": 10,
+      "rejected": 6,
+      "distinct_outputs": 9,
+      "matched": 16,
+      "t": 2,
+      "share": 1.0
+    },
+    "SetNmMdAndUqTags": {
+      "rows": 16,
+      "accepted": 10,
+      "rejected": 6,
+      "distinct_outputs": 9,
+      "matched": 16,
+      "t": 2,
+      "share": 1.0
+    },
+    "SortVcf": {
+      "rows": 16,
+      "accepted": 11,
+      "rejected": 5,
+      "distinct_outputs": 7,
+      "matched": 16,
+      "t": 2,
+      "share": 1.0
+    },
+    "SplitVcfs": {
+      "rows": 26,
+      "accepted": 11,
+      "rejected": 15,
+      "distinct_outputs": 11,
+      "matched": 26,
+      "t": 2,
+      "share": 1.0
+    },
+    "UpdateVcfSequenceDictionary": {
+      "rows": 18,
+      "accepted": 14,
+      "rejected": 4,
+      "distinct_outputs": 8,
+      "matched": 18,
+      "t": 2,
+      "share": 1.0
+    },
+    "VcfFormatConverter": {
+      "rows": 17,
+      "accepted": 8,
+      "rejected": 9,
+      "distinct_outputs": 7,
+      "matched": 17,
+      "t": 2,
+      "share": 1.0
+    },
+    "VcfToIntervalList": {
+      "rows": 12,
+      "accepted": 8,
+      "rejected": 4,
+      "distinct_outputs": 5,
+      "matched": 12,
+      "t": 2,
+      "share": 1.0
+    }
+  }
+}
