@@ -15,6 +15,7 @@ import org.broadinstitute.hellbender.utils.iterators.IntervalOverlappingIterator
 import org.broadinstitute.hellbender.utils.read.GATKRead;
 
 import java.util.Iterator;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -98,10 +99,10 @@ public class AlignmentContextIteratorBuilder {
                                                                              boolean isIncludeDeletions,
                                                                              boolean isIncludeNs) {
 
-        // get the samples from the read groups
+        // get the samples from the read groups, in header order (this is the order of the samples in each pileup)
         final Set<String> samples = header.getReadGroups().stream()
                 .map(SAMReadGroupRecord::getSample)
-                .collect(Collectors.toSet());
+                .collect(Collectors.toCollection(LinkedHashSet::new));
 
         // get the LIBS
         final LocusIteratorByState libs = new LocusIteratorByState(readIterator, downsamplingInfo, samples, header, isIncludeDeletions, isIncludeNs);
