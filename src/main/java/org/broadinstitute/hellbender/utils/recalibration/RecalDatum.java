@@ -112,7 +112,12 @@ public final class RecalDatum implements Serializable {
         
         // we use the theoretical count above to compute the "estimated" reported quality
         // after combining two datums with different reported qualities.
-        reportedQuality = -10 * Math.log10(expectedNumErrors / getNumObservations());
+        // Datums with the same reported quality keep it exactly: recomputing it can move it by one ulp in either
+        // direction (depending on the platform's Math.pow/log10), which getLogPrior's truncation turns into a
+        // different empirical quality.
+        if (reportedQuality != other.reportedQuality) {
+            reportedQuality = -10 * Math.log10(expectedNumErrors / getNumObservations());
+        }
         empiricalQuality = UNINITIALIZED_EMPIRICAL_QUALITY;
     }
 
