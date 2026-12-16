@@ -11,6 +11,7 @@ import htsjdk.variant.variantcontext.VariantContextBuilder;
 import org.broadinstitute.gatk.nativebindings.smithwaterman.SWParameters;
 import org.broadinstitute.hellbender.GATKBaseTest;
 import org.broadinstitute.hellbender.engine.AssemblyRegion;
+import org.broadinstitute.hellbender.exceptions.UserException;
 import org.broadinstitute.hellbender.tools.walkers.haplotypecaller.AssemblyResultSet;
 import org.broadinstitute.hellbender.tools.walkers.haplotypecaller.graphs.*;
 import org.broadinstitute.hellbender.utils.SimpleInterval;
@@ -409,5 +410,21 @@ public final class ReadThreadingAssemblerUnitTest extends GATKBaseTest {
         final byte[] altPath = paths.get(0).getBases().length == ref.length() ? paths.get(1).getBases() : paths.get(0).getBases();
         Assert.assertEquals(refPath, ReadThreadingGraphUnitTest.getBytes(ref));
         Assert.assertEquals(altPath, ReadThreadingGraphUnitTest.getBytes(read1));
+    }
+
+    @Test
+    public void testDisableArtificialHaplotypeRecoveryRequiresLinkedDeBruijnGraph() {
+        final ReadThreadingAssembler linkedGraphAssembler = makeAssemblerForGraphMode(true);
+        // allowed: artificial haplotype recovery is only used in linked de Bruijn graph mode
+        linkedGraphAssembler.setArtificialHaplotypeRecoveryMode(true);
+
+        final ReadThreadingAssembler seqGraphAssembler = makeAssemblerForGraphMode(false);
+        seqGraphAssembler.setArtificialHaplotypeRecoveryMode(false);
+        Assert.assertThrows(UserException.class, () -> seqGraphAssembler.setArtificialHaplotypeRecoveryMode(true));
+    }
+
+    private static ReadThreadingAssembler makeAssemblerForGraphMode(final boolean useLinkedDeBruijnGraph) {
+        return new ReadThreadingAssembler(ReadThreadingAssembler.DEFAULT_NUM_PATHS_PER_GRAPH, Arrays.asList(10, 25),
+                false, false, 1, 2, false, 0.001, 2.302585, 2.302585, 100, useLinkedDeBruijnGraph, false, 4);
     }
 }
