@@ -211,7 +211,9 @@ public final class GnarlyGenotyperEngine {
         if (variant.hasAttribute(GATKVCFConstants.RAW_GENOTYPE_COUNT_KEY) || variant.hasGenotypes()) {
             final List<Integer> gtCounts;
             if (variant.hasAttribute(GATKVCFConstants.RAW_GENOTYPE_COUNT_KEY)) {
-                gtCounts = variant.getAttributeAsIntList(GATKVCFConstants.RAW_GENOTYPE_COUNT_KEY, 0);
+                // the hom-ref count is replaced below, and RawGtCount writes it as "." when combining GVCFs, so only parse the others
+                final List<String> rawCounts = variant.getAttributeAsStringList(GATKVCFConstants.RAW_GENOTYPE_COUNT_KEY, null);
+                gtCounts = new ArrayList<>(Arrays.asList(0, Integer.parseInt(rawCounts.get(1)), Integer.parseInt(rawCounts.get(2))));
             } else {
                 gtCounts = Arrays.stream(rawGenotypeCounts).boxed().collect(Collectors.toList());
             }

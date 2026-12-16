@@ -2,6 +2,7 @@ package org.broadinstitute.hellbender.tools.walkers.gnarlyGenotyper;
 
 import htsjdk.variant.variantcontext.*;
 import org.broadinstitute.hellbender.testutils.VariantContextTestUtils;
+import org.broadinstitute.hellbender.utils.variant.GATKVCFConstants;
 import org.testng.Assert;
 import org.testng.annotations.Test;
 
@@ -76,5 +77,27 @@ public class GnarlyGenotyperEngineUnitTest {
         engine.makeGenotypeCall(g2, builder2, GenotypeLikelihoods.fromPLs(sample2pls).getAsVector(), Arrays.asList(Aref, oneInserted, twoInserted, threeInserted, fourRepeats, fiveRepeats));
         final List<Allele> calledAlleles2 = builder2.make().getAlleles();
         Assert.assertTrue(calledAlleles2.size() == 2 && calledAlleles2.contains(Aref) && calledAlleles2.contains(oneInserted));
+    }
+
+    // CombineGVCFs with the RawGtCount annotation writes the hom-ref count of RAW_GT_COUNT as "." (see RawGtCount),
+    // and GnarlyGenotyper recomputes that count, so the "." must give the same result as any number
+    @Test
+    public void testRawGenotypeCountWithMissingHomRefCount() {
+        final GnarlyGenotyperEngine engine = new GnarlyGenotyperEngine(false, 4, false);
+        final Allele alt = Allele.create("C");
+        final List<Allele> alleles = Arrays.asList(Aref, alt, Allele.NON_REF_ALLELE);
+        final Genotype g1 = VariantContextTestUtils.makeG("g1", Aref, alt, 100, 0, 200, 110, 210, 300);
+        final Genotype g2 = VariantContextTestUtils.makeG("g2", alt, alt, 300, 90, 0, 310, 100, 320);
+        final VariantContext withMissing = new VariantContextBuilder(VariantContextTestUtils.makeVC("test", alleles, g1, g2))
+                .attribute(GATKVCFConstants.RAW_QUAL_APPROX_KEY, 400)
+                // a "." decoded from a file is not the interned constant, which getAttributeAsIntList would treat as missing
+                .attribute(GATKVCFConstants.RAW_GENOTYPE_COUNT_KEY, Arrays.asList(new String("."), "1", "1")).make();
+        final VariantContext withZero = new VariantContextBuilder(withMissing)
+                .attribute(GATKVCFConstants.RAW_GENOTYPE_COUNT_KEY, Arrays.asList("0", "1", "1")).make();
+
+        final VariantContext result = engine.finalizeGenotype(withMissing);
+        Assert.assertNotNull(result);
+        Assert.assertTrue(result.hasAttribute(GATKVCFConstants.EXCESS_HET_KEY));
+        Assert.assertEquals(result.toStringDecodeGenotypes(), engine.finalizeGenotype(withZero).toStringDecodeGenotypes());
     }
 }
