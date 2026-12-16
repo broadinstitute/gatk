@@ -77,7 +77,7 @@ public class FeaturizedReadSets {
         for (final Allele allele : likelihoods.alleles()) {
             final int downsample = allele.isReference() ? refDownsample : altDownsampleMap.getOrDefault(allele, altDownsample);
             if (readsByAllele.get(allele).size() > downsample) {
-                Collections.shuffle(readsByAllele.get(allele));
+                Collections.shuffle(readsByAllele.get(allele), Utils.getRandomGenerator());
                 readsByAllele.put(allele, readsByAllele.get(allele).subList(0, downsample));
             }
         }
