@@ -150,4 +150,26 @@ public final class RecalibrationTablesUnitTest extends GATKBaseTest {
             }
         }
     }
+
+    @Test
+    public void testSafeCombineDoesNotModifyInputs() {
+        final RecalibrationTables other = new RecalibrationTables(covariates, numReadGroups);
+        fillTable(other);
+        final RecalibrationTables expected = new RecalibrationTables(covariates, numReadGroups);
+        fillTable(expected);
+
+        final RecalibrationTables merged = RecalibrationTables.safeCombine(tables, other);
+
+        for ( int i = 0; i < tables.numTables(); i++ ) {
+            final NestedIntegerArray<RecalDatum> mergedTable = merged.getTable(i);
+            for ( final NestedIntegerArray.Leaf<RecalDatum> leaf : expected.getTable(i).getAllLeaves() ) {
+                for ( final RecalibrationTables input : Arrays.asList(tables, other) ) {
+                    final RecalDatum inputValue = input.getTable(i).get(leaf.keys);
+                    Assert.assertEquals(inputValue.getNumObservations(), leaf.value.getNumObservations());
+                    Assert.assertEquals(inputValue.getNumMismatches(), leaf.value.getNumMismatches());
+                }
+                Assert.assertEquals(mergedTable.get(leaf.keys).getNumObservations(), leaf.value.getNumObservations() * 2);
+            }
+        }
+    }
 }
