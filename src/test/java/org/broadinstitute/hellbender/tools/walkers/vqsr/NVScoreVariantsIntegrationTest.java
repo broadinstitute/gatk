@@ -7,11 +7,16 @@ import org.broadinstitute.hellbender.exceptions.UserException;
 import org.broadinstitute.hellbender.testutils.ArgumentsBuilder;
 import org.broadinstitute.hellbender.testutils.EnvironmentTestUtils;
 import org.broadinstitute.hellbender.testutils.VariantContextTestUtils;
+import org.broadinstitute.hellbender.utils.io.IOUtils;
+import org.broadinstitute.hellbender.utils.io.Resource;
+import org.broadinstitute.hellbender.utils.python.PythonExecutorBase;
+import org.broadinstitute.hellbender.utils.python.PythonScriptExecutor;
 import org.broadinstitute.hellbender.utils.variant.GATKVCFConstants;
 import org.testng.Assert;
 import org.testng.annotations.Test;
 
 import java.io.File;
+import java.util.Arrays;
 import java.util.Iterator;
 import java.util.stream.Collectors;
 
@@ -53,6 +58,21 @@ public class NVScoreVariantsIntegrationTest extends CommandLineProgramTest {
         runCommandLine(argsBuilder);
 
         assertInfoFieldsAreClose(tempVcf, expectedVcf, GATKVCFConstants.CNN_2D_KEY, EPSILON_FOR_2D);
+    }
+
+    // PyTorch 2.6 changed the default of torch.load to weights_only=True; the model files must still load with that default
+    @Test(groups = {"python"})
+    public void testModelsLoadWithWeightsOnlyDefault() {
+        final File script = IOUtils.writeTempResource(new Resource(NVScoreVariants.NV_SCORE_VARIANTS_SCRIPT, NVScoreVariants.class));
+        for (final String model : Arrays.asList(NVScoreVariants.NV_SCORE_VARIANTS_1D_MODEL, NVScoreVariants.NV_SCORE_VARIANTS_2D_MODEL)) {
+            final File modelFile = IOUtils.writeTempResourceFromPath(model, null);
+            final String command = String.join("\n",
+                    "import argparse, functools, runpy, torch",
+                    "torch.load = functools.partial(torch.load, weights_only=True)",
+                    String.format("runpy.run_path('%s', run_name='nvscorevariants')['get_model'](argparse.Namespace(), '%s')",
+                            script.getAbsolutePath(), modelFile.getAbsolutePath()));
+            Assert.assertTrue(new PythonScriptExecutor(PythonExecutorBase.PythonExecutableName.PYTHON3, true).executeCommand(command, null, null), "could not load " + model);
+        }
     }
 
     @Test(

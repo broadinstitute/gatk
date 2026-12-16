@@ -18,7 +18,9 @@ def get_model(args, model_file):
         model_file: model file to load parameters from a pretrained PyTorch model
     """
     dict_args = vars(args)
-    model = torch.load(model_file)
+    # The model files are complete pickled modules rather than state dicts, so they cannot be loaded
+    # with weights_only=True, the default since PyTorch 2.6. They come with GATK, so they are trusted.
+    model = torch.load(model_file, weights_only=False)
     model = LightningWrapper(model, **dict_args)
     return model
 
