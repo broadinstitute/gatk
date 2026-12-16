@@ -1277,4 +1277,34 @@ public class JunctionTreeKBestHaplotypeFinderUnitTest extends GATKBaseTest {
             Assert.assertEquals(nextTarget, expectedKmerEdge);
         }
     }
+
+    // Two equally supported alt alleles at each of two sites: ties between paths must be broken the same way every
+    // time the same graph is built, not by the identity hash codes of the graph's edges.
+    @Test
+    public void testTiedPathsAreReturnedInReproducibleOrder() {
+        final String ref   = "AAACTGACCGTA" + "G" + "GCATTCGAATCCGA" + "T" + "CGTTAGCCTGAA";
+        final List<String> reads = Arrays.asList(
+                "AAACTGACCGTA" + "C" + "GCATTCGAATCCGA" + "A" + "CGTTAGCCTGAA",
+                "AAACTGACCGTA" + "T" + "GCATTCGAATCCGA" + "C" + "CGTTAGCCTGAA",
+                "AAACTGACCGTA" + "C" + "GCATTCGAATCCGA" + "C" + "CGTTAGCCTGAA",
+                "AAACTGACCGTA" + "T" + "GCATTCGAATCCGA" + "A" + "CGTTAGCCTGAA");
+
+        List<String> firstResult = null;
+        for (int repeat = 0; repeat < 30; repeat++) {
+            final JunctionTreeLinkedDeBruijnGraph assembler = new JunctionTreeLinkedDeBruijnGraph(7);
+            assembler.addSequence("reference", getBytes(ref), true);
+            reads.forEach(read -> assembler.addSequence("anonymous", getBytes(read), false));
+            assembler.buildGraphIfNecessary();
+            assembler.generateJunctionTrees();
+
+            final List<String> bestPaths = new JunctionTreeKBestHaplotypeFinder<>(assembler).setJunctionTreeEvidenceWeightThreshold(1)
+                    .findBestHaplotypes(10).stream().map(haplotype -> new String(haplotype.getBases())).collect(Collectors.toList());
+            if (firstResult == null) {
+                firstResult = bestPaths;
+                Assert.assertTrue(firstResult.size() > 1);
+            } else {
+                Assert.assertEquals(bestPaths, firstResult, "repeat " + repeat);
+            }
+        }
+    }
 }
