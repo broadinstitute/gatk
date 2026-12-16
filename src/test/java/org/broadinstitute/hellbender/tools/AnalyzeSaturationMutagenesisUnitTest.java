@@ -1,10 +1,14 @@
 package org.broadinstitute.hellbender.tools;
 
 import htsjdk.samtools.SAMFileHeader;
+import htsjdk.samtools.SAMFileWriter;
+import htsjdk.samtools.SAMRecord;
+import htsjdk.samtools.util.ProgressLoggerInterface;
 import org.broadinstitute.hellbender.GATKBaseTest;
 import org.broadinstitute.hellbender.tools.AnalyzeSaturationMutagenesis.*;
 import org.broadinstitute.hellbender.utils.read.ArtificialReadUtils;
 import org.broadinstitute.hellbender.utils.read.GATKRead;
+import org.broadinstitute.hellbender.utils.read.SAMFileGATKReadWriter;
 import org.testng.Assert;
 import org.testng.annotations.Test;
 
@@ -638,5 +642,31 @@ public class AnalyzeSaturationMutagenesisUnitTest extends GATKBaseTest {
                 bases, quals, "4M6S");
         read8.setAttribute("SA", "0,13,+,5S5M,60,0;");
         Assert.assertEquals(AnalyzeSaturationMutagenesis.ReadReport.findLargeDeletions(read8).toString(), "4M7D6M");
+    }
+
+    // A rejected read must not be modified after it has been handed to the (possibly asynchronous) rejected-reads writer.
+    // An unmapped unpaired read is written once as "unmapped" by getReadReport and once as "lowQ" by processReport.
+    @Test
+    public void testRejectedReadIsNotRetaggedAfterWriting() {
+        final SAMFileHeader header = ArtificialReadUtils.createArtificialSamHeader();
+        final List<SAMRecord> written = new ArrayList<>();
+        final SAMFileWriter collectingWriter = new SAMFileWriter() {
+            @Override public void addAlignment( final SAMRecord alignment ) { written.add(alignment); }
+            @Override public SAMFileHeader getFileHeader() { return header; }
+            @Override public void setProgressLogger( final ProgressLoggerInterface progress ) { }
+            @Override public void close() { }
+        };
+        final GATKRead read = ArtificialReadUtils.createArtificialUnmappedRead(header, "ACGTACGTAC".getBytes(), new byte[10]);
+
+        rejectedReadsBAMWriter = new SAMFileGATKReadWriter(collectingWriter);
+        try {
+            processReport(read, getReadReport(read), new ReportTypeCounts());
+        } finally {
+            rejectedReadsBAMWriter = null;
+        }
+
+        Assert.assertEquals(written.size(), 2);
+        Assert.assertEquals(written.get(0).getAttribute(ReportType.REPORT_TYPE_ATTRIBUTE_KEY), ReportType.UNMAPPED.attributeValue);
+        Assert.assertEquals(written.get(1).getAttribute(ReportType.REPORT_TYPE_ATTRIBUTE_KEY), ReportType.LOW_QUALITY.attributeValue);
     }
 }
