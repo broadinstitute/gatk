@@ -315,7 +315,7 @@ task CollectAlleles {
 
         echo "project_id = ~{project_id}" > ~/.bigqueryrc
 
-        if bq --apilog=false show --format=json ~{bq_alleles} > alleles.json 2> /dev/null &&
+        if bq --apilog=false show --project_id=~{project_id} --format=json ~{bq_alleles} > alleles.json 2> /dev/null &&
                 jq -e '.description // "" | fromjson? | .run_dir' alleles.json > /dev/null; then
             echo "Reusing the alleles an earlier run exported."
             jq -r '.description | fromjson | .run_dir' alleles.json > run_dir.txt
@@ -397,7 +397,7 @@ task CollectAlleles {
         jq -cn --arg run_dir "${run_dir}" --argjson shard_count "${shard_count}" \
             --argjson allele_row_count "${allele_row_count}" \
             '{run_dir: $run_dir, shard_count: $shard_count, allele_row_count: $allele_row_count}' > description.json
-        bq --apilog=false update --description "$(cat description.json)" ~{bq_alleles}
+        bq --apilog=false update --project_id=~{project_id} --description "$(cat description.json)" ~{bq_alleles}
 
         echo "${run_dir}" > run_dir.txt
         echo "${shard_count}" > shard_count.txt
@@ -522,11 +522,11 @@ task LoadVrsIds {
         echo "project_id = ~{project_id}" > ~/.bigqueryrc
 
         # Replaced on every attempt, so a retry or a rerun loads the shards once.
-        bq --apilog=false rm -f -t ~{bq_ids}
+        bq --apilog=false rm --project_id=~{project_id} -f -t ~{bq_ids}
         echo '~{ids_schema_json}' > schema.json
-        bq --apilog=false mk --table --clustering_fields=location ~{bq_ids} schema.json
+        bq --apilog=false mk --project_id=~{project_id} --table --clustering_fields=location ~{bq_ids} schema.json
         # No labels: bq load rejects --label.
-        bq --apilog=false load --source_format=CSV --field_delimiter=tab ~{bq_ids} '~{sep="," shard_paths}'
+        bq --apilog=false load --project_id=~{project_id} --source_format=CSV --field_delimiter=tab ~{bq_ids} '~{sep="," shard_paths}'
 
         # Every collected row has exactly one ID row per ALT: as many rows as ALTs, no row twice, and no row for an
         # allele that was not collected or for an offset past its ALTs.
@@ -542,7 +542,7 @@ task LoadVrsIds {
            WHERE a.location IS NULL OR i.alt_offset < 0 OR i.alt_offset >= ARRAY_LENGTH(SPLIT(a.alt, ',')))
             AS unmatched_rows
         SQL
-        bq --apilog=false query --use_legacy_sql=false --format=csv ~{bq_labels} < check.sql | tail -n 1 > check.csv
+        bq --apilog=false query --project_id=~{project_id} --use_legacy_sql=false --format=csv ~{bq_labels} < check.sql | tail -n 1 > check.csv
         IFS=, read -r expected_rows id_rows distinct_id_rows unmatched_rows < check.csv
         if [[ "${id_rows}" -ne "${expected_rows}" || "${distinct_id_rows}" -ne "${id_rows}" || "${unmatched_rows}" -ne 0 ]]; then
             echo "Expected ${expected_rows} ID rows, one per collected ALT; got ${id_rows}, ${distinct_id_rows} of them distinct, ${unmatched_rows} not matching a collected ALT." >&2
@@ -559,7 +559,7 @@ task LoadVrsIds {
         FROM `~{dataset}.vrs_backfill_ids`
         GROUP BY location, ref, alt
         SQL
-        bq --apilog=false query --use_legacy_sql=false ~{bq_labels} < vet_ids.sql
+        bq --apilog=false query --project_id=~{project_id} --use_legacy_sql=false ~{bq_labels} < vet_ids.sql
 
         # As ProcessVrsAlleles: an ID whose rows disagree means two alleles hashed to one ID, a bug in the computation.
         # Check before merging anything.
@@ -576,7 +576,7 @@ task LoadVrsIds {
         ORDER BY vrs_allele_id
         LIMIT 10
         SQL
-        bq --apilog=false query --use_legacy_sql=false --format=csv ~{bq_labels} < conflicts.sql | sed 1d > conflicts.txt
+        bq --apilog=false query --project_id=~{project_id} --use_legacy_sql=false --format=csv ~{bq_labels} < conflicts.sql | sed 1d > conflicts.txt
         if [[ -s conflicts.txt ]]; then
             echo "These vrs_allele_ids have rows that disagree on location or state (up to 10); nothing was merged:" >&2
             cat conflicts.txt >&2
@@ -587,7 +587,7 @@ task LoadVrsIds {
         cat > before.sql <<'SQL'
         SELECT COUNT(*) FROM `~{dataset}.vrs_allele`
         SQL
-        before=$(bq --apilog=false query --use_legacy_sql=false --format=csv ~{bq_labels} < before.sql | tail -n 1)
+        before=$(bq --apilog=false query --project_id=~{project_id} --use_legacy_sql=false --format=csv ~{bq_labels} < before.sql | tail -n 1)
         cat > insert.sql <<'SQL'
         INSERT INTO `~{dataset}.vrs_allele` (~{vrs_columns})
         SELECT
@@ -605,8 +605,8 @@ task LoadVrsIds {
         WHERE IFNULL(i.vrs_allele_id, '') != '' AND t.vrs_allele_id IS NULL
         GROUP BY i.vrs_allele_id
         SQL
-        bq --apilog=false query --use_legacy_sql=false ~{bq_labels} < insert.sql
-        after=$(bq --apilog=false query --use_legacy_sql=false --format=csv ~{bq_labels} < before.sql | tail -n 1)
+        bq --apilog=false query --project_id=~{project_id} --use_legacy_sql=false ~{bq_labels} < insert.sql
+        after=$(bq --apilog=false query --project_id=~{project_id} --use_legacy_sql=false --format=csv ~{bq_labels} < before.sql | tail -n 1)
         echo $(( after - before )) > vrs_alleles_added.txt
 
         cat > duplicates.sql <<'SQL'
@@ -617,7 +617,7 @@ task LoadVrsIds {
         ORDER BY vrs_allele_id
         LIMIT 10
         SQL
-        bq --apilog=false query --use_legacy_sql=false --format=csv ~{bq_labels} < duplicates.sql | sed 1d > duplicates.txt
+        bq --apilog=false query --project_id=~{project_id} --use_legacy_sql=false --format=csv ~{bq_labels} < duplicates.sql | sed 1d > duplicates.txt
         if [[ -s duplicates.txt ]]; then
             echo "vrs_allele holds more than one row for these vrs_allele_ids (up to 10). Was an ingest merging into" >&2
             echo "this dataset at the same time? Deduplicate vrs_allele (see VRS_IMPLEMENTATION.md) and rerun:" >&2
@@ -677,7 +677,7 @@ task UpdateVetTable {
         FROM `~{dataset}.vrs_backfill_vet_ids` m
         WHERE v.location = m.location AND v.ref = m.ref AND v.alt = m.alt AND ARRAY_LENGTH(v.vrs_allele_ids) = 0;
         SQL
-        bq --apilog=false query --use_legacy_sql=false ~{bq_labels} < update.sql
+        bq --apilog=false query --project_id=~{project_id} --use_legacy_sql=false ~{bq_labels} < update.sql
 
         # Every row has one ID or placeholder per ALT, and every ID has a vrs_allele row.
         cat > check.sql <<'SQL'
@@ -691,7 +691,7 @@ task UpdateVetTable {
            LEFT JOIN `~{dataset}.vrs_allele` a ON a.vrs_allele_id = id
            WHERE id != '' AND a.vrs_allele_id IS NULL) AS dangling_ids
         SQL
-        bq --apilog=false query --use_legacy_sql=false --format=csv ~{bq_labels} < check.sql | tail -n 1 > check.csv
+        bq --apilog=false query --project_id=~{project_id} --use_legacy_sql=false --format=csv ~{bq_labels} < check.sql | tail -n 1 > check.csv
         IFS=, read -r vet_rows misaligned_rows dangling_ids < check.csv
         if [[ "${misaligned_rows}" -ne 0 || "${dangling_ids}" -ne 0 ]]; then
             echo "~{vet_table}: ${misaligned_rows} of ${vet_rows} rows do not have one VRS ID per ALT, and ${dangling_ids} IDs have no vrs_allele row." >&2
@@ -748,7 +748,7 @@ task Finish {
         WHERE REGEXP_CONTAINS(t.table_name, r"^vet_[0-9]{3}$") AND c.table_name IS NULL
         ORDER BY t.table_name
         SQL
-        bq --apilog=false query --use_legacy_sql=false --format=csv < missing.sql | sed 1d > missing.txt
+        bq --apilog=false query --project_id=~{project_id} --use_legacy_sql=false --format=csv < missing.sql | sed 1d > missing.txt
         if [[ -s missing.txt ]]; then
             echo "These vet tables still have no vrs_allele_ids column; was a sample ingested during the run?" >&2
             cat missing.txt >&2
@@ -760,12 +760,12 @@ task Finish {
         fi
 
         for table in vrs_backfill_vet_ids vrs_backfill_ids vrs_backfill_shards vrs_backfill_alleles; do
-            bq --apilog=false rm -f -t "~{project_id}:~{dataset_name}.${table}"
+            bq --apilog=false rm --project_id=~{project_id} -f -t "~{project_id}:~{dataset_name}.${table}"
         done
 
         # Last, so that a run that fails before this point leaves alt_allele in place.
         if [ "~{drop_alt_allele}" = "true" ]; then
-            bq --apilog=false rm -f -t "~{project_id}:~{dataset_name}.alt_allele"
+            bq --apilog=false rm --project_id=~{project_id} -f -t "~{project_id}:~{dataset_name}.alt_allele"
         fi
     >>>
 
