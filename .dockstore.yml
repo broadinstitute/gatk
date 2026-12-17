@@ -131,6 +131,7 @@ workflows:
          branches:
              - master
              - ah_var_store
+             - ng_vs_2064_vrs_backfill
          tags:
              - /.*/
    - name: GvsAddVrsIdsToDataset
