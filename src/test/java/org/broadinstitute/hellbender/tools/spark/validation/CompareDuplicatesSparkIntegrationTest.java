@@ -15,8 +15,12 @@ import org.testng.Assert;
 import org.testng.annotations.DataProvider;
 import org.testng.annotations.Test;
 
+import java.io.ByteArrayOutputStream;
 import java.io.File;
+import java.io.PrintStream;
+import java.util.Arrays;
 import java.util.List;
+import java.util.stream.Collectors;
 
 public class CompareDuplicatesSparkIntegrationTest extends CommandLineProgramTest {
 
@@ -114,5 +118,31 @@ public class CompareDuplicatesSparkIntegrationTest extends CommandLineProgramTes
             Assert.assertEquals(left.getStart(), right.getStart());
             Assert.assertFalse(right.isDuplicate());
         }
+    }
+
+    @Test(groups = "spark")
+    public void testSummaryListsTheMatchTypesInDeclarationOrder() throws Exception {
+        final File bam = new File(getTestDataDir() + "/validation/", "tmp.legacy.CEUTrio.HiSeq.WGS.b37.ch20.1m-1m1k.NA12878.bam");
+        final ArgumentsBuilder args = new ArgumentsBuilder();
+        args.addRaw("--" + StandardArgumentDefinitions.INPUT_LONG_NAME);
+        args.addRaw(bam.getCanonicalPath());
+        args.addRaw("--" + CompareDuplicatesSpark.INPUT_2_SHORT_NAME);
+        args.addRaw(bam.getCanonicalPath());
+
+        final PrintStream stdout = System.out;
+        final ByteArrayOutputStream captured = new ByteArrayOutputStream();
+        System.setOut(new PrintStream(captured, true));
+        try {
+            this.runCommandLine(args.getArgsArray());
+        } finally {
+            System.setOut(stdout);
+        }
+
+        final List<String> printed = Arrays.stream(captured.toString().split("\\R"))
+                .filter(line -> Arrays.stream(CompareDuplicatesSpark.MatchType.values()).anyMatch(type -> line.startsWith(type + ": ")))
+                .map(line -> line.substring(0, line.indexOf(':')))
+                .collect(Collectors.toList());
+        final List<String> declared = Arrays.stream(CompareDuplicatesSpark.MatchType.values()).map(Enum::name).collect(Collectors.toList());
+        Assert.assertEquals(printed, declared);
     }
 }
