@@ -23,7 +23,7 @@ public class SplitReadEvidenceBCICodec extends AbstractBCICodec<SplitReadEvidenc
     public SplitReadEvidence decode( final Reader<SplitReadEvidence> reader ) throws IOException {
         if ( !versionChecked ) {
             if ( !SplitReadEvidence.BCI_VERSION.equals(reader.getVersion()) ) {
-                throw new UserException("baf.bci file has wrong version: expected " +
+                throw new UserException("sr.bci file has wrong version: expected " +
                         SplitReadEvidence.BCI_VERSION + " but found " + reader.getVersion());
             }
             versionChecked = true;

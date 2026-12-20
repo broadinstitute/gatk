@@ -21,7 +21,7 @@ public class DepthEvidenceBCICodec extends AbstractBCICodec<DepthEvidence> {
     public DepthEvidence decode( final Reader<DepthEvidence> reader ) throws IOException {
         if ( !versionChecked ) {
             if ( !DepthEvidence.BCI_VERSION.equals(reader.getVersion()) ) {
-                throw new UserException("baf.bci file has wrong version: expected " +
+                throw new UserException("rd.bci file has wrong version: expected " +
                         DepthEvidence.BCI_VERSION + " but found " + reader.getVersion());
             }
             versionChecked = true;

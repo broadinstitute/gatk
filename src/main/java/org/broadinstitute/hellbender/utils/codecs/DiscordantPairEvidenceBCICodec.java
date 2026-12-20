@@ -24,7 +24,7 @@ public class DiscordantPairEvidenceBCICodec extends AbstractBCICodec<DiscordantP
             throws IOException {
         if ( !versionChecked ) {
             if ( !DiscordantPairEvidence.BCI_VERSION.equals(reader.getVersion()) ) {
-                throw new UserException("baf.bci file has wrong version: expected " +
+                throw new UserException("pe.bci file has wrong version: expected " +
                         DiscordantPairEvidence.BCI_VERSION + " but found " + reader.getVersion());
             }
             versionChecked = true;
