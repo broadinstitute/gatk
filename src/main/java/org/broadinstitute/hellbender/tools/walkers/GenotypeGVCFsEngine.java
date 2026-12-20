@@ -324,7 +324,10 @@ public class GenotypeGVCFsEngine
         }
 
         if (regenotypedVC.getAlternateAlleles().size() > maxAltAlleles) {
-            allelesToKeep = AlleleSubsettingUtils.filterToMaxNumberOfAltAllelesBasedOnScores(maxAltAlleles, allelesToKeep, perAlleleLikelihoodSums);
+            // the scores must line up with allelesToKeep, which may already lack some of vc's alleles
+            final double[] keptAlleleLikelihoodSums = allelesToKeep.stream()
+                    .mapToDouble(a -> perAlleleLikelihoodSums[vc.getAlleleIndex(a)]).toArray();
+            allelesToKeep = AlleleSubsettingUtils.filterToMaxNumberOfAltAllelesBasedOnScores(maxAltAlleles, allelesToKeep, keptAlleleLikelihoodSums);
         }
 
         if (allelesToKeep.size() == 1) {

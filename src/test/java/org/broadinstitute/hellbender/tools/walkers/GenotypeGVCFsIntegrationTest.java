@@ -672,6 +672,25 @@ public class GenotypeGVCFsIntegrationTest extends CommandLineProgramTest {
     }
 
     @Test
+    public void testGenotypingForSomaticGVCFs_subsetAltsKeepsHighestTLODs() {
+        // MT:73 has four alts with TLODs G=1, C=30, T=10, AG=20; G fails the TLOD threshold,
+        // and of the other three the two with the highest TLODs (C and AG) must be kept
+        final File output = createTempFile("tmp", ".vcf");
+        final ArgumentsBuilder args = new ArgumentsBuilder()
+                .addVCF(getTestFile("somaticFourAlts.MT.g.vcf"))
+                .addReference(new File(b37Reference))
+                .addOutput(output)
+                .add(CombineGVCFs.SOMATIC_INPUT_LONG_NAME, true)
+                .add("max-alternate-alleles", "2");
+        runCommandLine(args);
+
+        final List<VariantContext> results = VariantContextTestUtils.getVariantContexts(output);
+        Assert.assertEquals(results.size(), 1);
+        Assert.assertEquals(results.get(0).getAlternateAlleles(),
+                Arrays.asList(Allele.create("C"), Allele.create("AG")));
+    }
+
+    @Test
     public void testGenotypingForSomaticGVCFs_withSQ() throws IOException {
         // This test verifies that GenotypeGVCFs can handle somatic data with SQ (Somatic Quality) field
         // instead of TLOD (Tumor LOD) field when the input-is-somatic flag is supplied
