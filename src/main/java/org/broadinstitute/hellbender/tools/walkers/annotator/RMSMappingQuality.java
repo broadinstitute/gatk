@@ -260,7 +260,7 @@ public final class RMSMappingQuality implements InfoFieldAnnotation, StandardAnn
     public VariantContext finalizeRawMQ(final VariantContext vc) {
         final String rawMQdata = vc.getAttributeAsString(getPrimaryRawKey(), null);
         if (rawMQdata == null) {
-            if (!vc.hasAttribute(GATKVCFConstants.MAPPING_QUALITY_DEPTH_DEPRECATED)) {
+            if (!vc.hasAttribute(GATKVCFConstants.MAPPING_QUALITY_DEPTH_DEPRECATED) || !vc.hasAttribute(getDeprecatedRawKeyName())) {
                 return vc;
             }
             if (vc.hasAttribute(GATKVCFConstants.MAPPING_QUALITY_DEPTH_DEPRECATED)) {
