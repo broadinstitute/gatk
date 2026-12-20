@@ -242,10 +242,10 @@ public final class CompareDuplicatesSpark extends GATKSparkTool {
             throw new UserException("The reads grouped by the MarkDuplicates key were not the same, indicating that the BAMs are not the same");
         }
         if (printSummary) {
-            MatchType[] values = MatchType.values();
-            Set<MatchType> matchTypes = Sets.newLinkedHashSet(Sets.newHashSet(values));
             System.out.println("##############################");
-            matchTypes.forEach(s -> System.out.println(s + ": " + tagCountMap.getOrDefault(s, 0)));
+            for (MatchType s : MatchType.values()) {
+                System.out.println(s + ": " + tagCountMap.getOrDefault(s, 0));
+            }
         }
 
         if (throwOnDiff) {
