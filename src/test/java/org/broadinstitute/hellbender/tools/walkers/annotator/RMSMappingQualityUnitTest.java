@@ -302,6 +302,27 @@ public final class RMSMappingQualityUnitTest {
     }
 
     @Test
+    public void testDeprecatedDepthWithoutDeprecatedRawMQ(){
+        final VariantContext vc = new VariantContextBuilder(makeVC())
+                .attribute(GATKVCFConstants.MAPPING_QUALITY_DEPTH_DEPRECATED, 20)
+                .make();
+        final VariantContext output = new RMSMappingQuality().finalizeRawMQ(vc);
+        Assert.assertFalse(output.hasAttribute(VCFConstants.RMS_MAPPING_QUALITY_KEY));
+        Assert.assertEquals(output.getAttribute(GATKVCFConstants.MAPPING_QUALITY_DEPTH_DEPRECATED), 20);
+    }
+
+    @Test
+    public void testFinalizeDeprecatedRawMQ(){
+        final VariantContext vc = new VariantContextBuilder(makeVC())
+                .attribute(GATKVCFConstants.RAW_RMS_MAPPING_QUALITY_DEPRECATED, "2000.0")
+                .attribute(GATKVCFConstants.MAPPING_QUALITY_DEPTH_DEPRECATED, 20)
+                .make();
+        final VariantContext output = new RMSMappingQuality().finalizeRawMQ(vc);
+        Assert.assertFalse(output.hasAttribute(GATKVCFConstants.RAW_RMS_MAPPING_QUALITY_DEPRECATED));
+        Assert.assertEquals(output.getAttributeAsDouble(VCFConstants.RMS_MAPPING_QUALITY_KEY, -1.0), 10.0, 0.01);
+    }
+
+    @Test
     public void testGetNumReads(){
         final Allele refAllele = Allele.create("A", true);
         final Allele altAllele = Allele.create("T");
