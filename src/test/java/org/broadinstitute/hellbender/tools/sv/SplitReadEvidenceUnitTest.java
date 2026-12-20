@@ -3,6 +3,7 @@ package org.broadinstitute.hellbender.tools.sv;
 import htsjdk.samtools.SAMSequenceDictionary;
 import htsjdk.samtools.SAMSequenceRecord;
 import htsjdk.samtools.seekablestream.ByteArraySeekableStream;
+import org.broadinstitute.hellbender.exceptions.UserException;
 import org.broadinstitute.hellbender.utils.codecs.SplitReadEvidenceBCICodec;
 import org.broadinstitute.hellbender.utils.codecs.SplitReadEvidenceCodec;
 import org.broadinstitute.hellbender.utils.io.BlockCompressedIntervalStream.Reader;
@@ -72,5 +73,21 @@ public class SplitReadEvidenceUnitTest {
             recoveredSplitReads.add(reader.readStream());
         }
         Assert.assertEquals(recoveredSplitReads, splits);
+    }
+
+    @Test(expectedExceptions = UserException.class,
+            expectedExceptionsMessageRegExp = "sr\\.bci file has wrong version: expected 1\\.0 but found 0\\.9")
+    public void testWrongVersion() {
+        final SplitReadEvidenceBCICodec codec = new SplitReadEvidenceBCICodec();
+        final ByteArrayOutputStream os = new ByteArrayOutputStream(1024);
+        final SVFeaturesHeader header =
+                new SVFeaturesHeader(SplitReadEvidence.class.getSimpleName(), "0.9", dict, samples);
+        final Writer<SplitReadEvidence> writer =
+                new Writer<>("in-memory stream", os, header, codec::encode);
+        writer.write(splits.get(0));
+        writer.close();
+        final Reader<SplitReadEvidence> reader =
+                new Reader<>("in-memory stream", new ByteArraySeekableStream(os.toByteArray()), codec);
+        reader.readStream();
     }
 }

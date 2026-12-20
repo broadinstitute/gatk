@@ -3,6 +3,7 @@ package org.broadinstitute.hellbender.tools.sv;
 import htsjdk.samtools.SAMSequenceDictionary;
 import htsjdk.samtools.SAMSequenceRecord;
 import htsjdk.samtools.seekablestream.ByteArraySeekableStream;
+import org.broadinstitute.hellbender.exceptions.UserException;
 import org.broadinstitute.hellbender.utils.codecs.DepthEvidenceBCICodec;
 import org.broadinstitute.hellbender.utils.codecs.DepthEvidenceCodec;
 import org.broadinstitute.hellbender.utils.io.BlockCompressedIntervalStream.Reader;
@@ -72,5 +73,21 @@ public class DepthEvidenceUnitTest {
             recoveredDepths.add(reader.readStream());
         }
         Assert.assertEquals(recoveredDepths, depths);
+    }
+
+    @Test(expectedExceptions = UserException.class,
+            expectedExceptionsMessageRegExp = "rd\\.bci file has wrong version: expected 1\\.0 but found 0\\.9")
+    public void testWrongVersion() {
+        final DepthEvidenceBCICodec codec = new DepthEvidenceBCICodec();
+        final ByteArrayOutputStream os = new ByteArrayOutputStream(1024);
+        final SVFeaturesHeader header =
+                new SVFeaturesHeader(DepthEvidence.class.getSimpleName(), "0.9", dict, samples);
+        final Writer<DepthEvidence> writer =
+                new Writer<>("in-memory stream", os, header, codec::encode);
+        writer.write(depths.get(0));
+        writer.close();
+        final Reader<DepthEvidence> reader =
+                new Reader<>("in-memory stream", new ByteArraySeekableStream(os.toByteArray()), codec);
+        reader.readStream();
     }
 }

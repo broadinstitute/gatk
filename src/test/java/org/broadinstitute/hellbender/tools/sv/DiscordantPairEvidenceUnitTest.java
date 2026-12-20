@@ -3,6 +3,7 @@ package org.broadinstitute.hellbender.tools.sv;
 import htsjdk.samtools.SAMSequenceDictionary;
 import htsjdk.samtools.SAMSequenceRecord;
 import htsjdk.samtools.seekablestream.ByteArraySeekableStream;
+import org.broadinstitute.hellbender.exceptions.UserException;
 import org.broadinstitute.hellbender.utils.codecs.DiscordantPairEvidenceBCICodec;
 import org.broadinstitute.hellbender.utils.codecs.DiscordantPairEvidenceCodec;
 import org.broadinstitute.hellbender.utils.io.BlockCompressedIntervalStream.Reader;
@@ -73,5 +74,21 @@ public class DiscordantPairEvidenceUnitTest {
             recoveredDiscordantPairs.add(reader.readStream());
         }
         Assert.assertEquals(recoveredDiscordantPairs, pairs);
+    }
+
+    @Test(expectedExceptions = UserException.class,
+            expectedExceptionsMessageRegExp = "pe\\.bci file has wrong version: expected 1\\.0 but found 0\\.9")
+    public void testWrongVersion() {
+        final DiscordantPairEvidenceBCICodec codec = new DiscordantPairEvidenceBCICodec();
+        final ByteArrayOutputStream os = new ByteArrayOutputStream(1024);
+        final SVFeaturesHeader header =
+                new SVFeaturesHeader(DiscordantPairEvidence.class.getSimpleName(), "0.9", dict, samples);
+        final Writer<DiscordantPairEvidence> writer =
+                new Writer<>("in-memory stream", os, header, codec::encode);
+        writer.write(pairs.get(0));
+        writer.close();
+        final Reader<DiscordantPairEvidence> reader =
+                new Reader<>("in-memory stream", new ByteArraySeekableStream(os.toByteArray()), codec);
+        reader.readStream();
     }
 }
