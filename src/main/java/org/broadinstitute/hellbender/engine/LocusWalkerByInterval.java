@@ -6,9 +6,13 @@ import org.apache.commons.collections4.SetUtils;
 import org.broadinstitute.hellbender.engine.filters.CountingReadFilter;
 import org.broadinstitute.hellbender.utils.SimpleInterval;
 
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.IdentityHashMap;
 import java.util.Iterator;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 /**
@@ -26,6 +30,10 @@ import java.util.Set;
 public abstract class LocusWalkerByInterval extends LocusWalker {
 
     private OverlapDetector<Locatable> intervalsToTrack = null;
+    // Position of each tracked object in getIntervalObjectsToQueryOver(), so that overlaps are handled in that order
+    // rather than in the iteration order of the HashSet the OverlapDetector returns, which for Locatables without
+    // hashCode (e.g. RefSeqFeature) depends on identity hashes and so varies between JVMs and runs.
+    private Map<Locatable, Integer> trackedOrder = null;
     private Set<Locatable> previousIntervals = new LinkedHashSet<>();
 
     /**
@@ -44,7 +52,12 @@ public abstract class LocusWalkerByInterval extends LocusWalker {
         final CountingReadFilter countedFilter = makeReadFilter();
         final Iterator<AlignmentContext> iterator = getAlignmentContextIterator(countedFilter);
 
-        intervalsToTrack = OverlapDetector.create(getIntervalObjectsToQueryOver());
+        final List<Locatable> intervalObjects = getIntervalObjectsToQueryOver();
+        intervalsToTrack = OverlapDetector.create(intervalObjects);
+        trackedOrder = new IdentityHashMap<>();
+        for (int i = 0; i < intervalObjects.size(); i++) {
+            trackedOrder.putIfAbsent(intervalObjects.get(i), i);
+        }
 
         // iterate over each alignment, and apply the function
         iterator.forEachRemaining(alignmentContext -> {
@@ -74,7 +87,9 @@ public abstract class LocusWalkerByInterval extends LocusWalker {
 
     @Override
     public final void apply(AlignmentContext alignmentContext, ReferenceContext referenceContext, FeatureContext featureContext) {
-        Set<Locatable> currentIntervals = intervalsToTrack.getOverlaps(alignmentContext);
+        final List<Locatable> overlaps = new ArrayList<>(intervalsToTrack.getOverlaps(alignmentContext));
+        overlaps.sort(Comparator.comparingInt(l -> trackedOrder.getOrDefault(l, Integer.MAX_VALUE)));
+        Set<Locatable> currentIntervals = new LinkedHashSet<>(overlaps);
         Set<Locatable> passedIntervals = SetUtils.difference(previousIntervals, currentIntervals);
         Set<Locatable> newIntervals = SetUtils.difference(currentIntervals, previousIntervals);
         previousIntervals = currentIntervals;

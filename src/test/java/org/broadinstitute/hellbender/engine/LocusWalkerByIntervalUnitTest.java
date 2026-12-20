@@ -147,4 +147,71 @@ public class LocusWalkerByIntervalUnitTest extends CommandLineProgramTest {
         }
 
     }
+
+    // A Locatable without equals or hashCode, as RefSeqFeature is, so a HashSet of them iterates in identity-hash order.
+    private static final class IdentityLocatable implements Locatable {
+        private final String contig;
+        private final int start;
+        private final int end;
+
+        IdentityLocatable(final String contig, final int start, final int end) {
+            this.contig = contig;
+            this.start = start;
+            this.end = end;
+        }
+
+        @Override public String getContig() { return contig; }
+        @Override public int getStart() { return start; }
+        @Override public int getEnd() { return end; }
+    }
+
+    @CommandLineProgramProperties(
+            summary = "Dummy that records the order in which intervals are opened and closed",
+            oneLineSummary = "none",
+            programGroup = TestProgramGroup.class
+    )
+    private static class IntervalOrderRecordingWalker extends LocusWalkerByInterval {
+        private final List<Locatable> intervals;
+        final List<Locatable> opened = new ArrayList<>();
+        final List<Locatable> closed = new ArrayList<>();
+
+        IntervalOrderRecordingWalker(final List<Locatable> intervals) {
+            this.intervals = intervals;
+        }
+
+        @Override
+        public List<Locatable> getIntervalObjectsToQueryOver() {
+            return intervals;
+        }
+
+        @Override
+        public void apply(AlignmentContext alignmentContext, ReferenceContext referenceContext, FeatureContext featureContext, Set<Locatable> activeIntervals) { }
+
+        @Override
+        public void onIntervalStart(Locatable activeInterval) { opened.add(activeInterval); }
+        @Override
+        public void onIntervalEnd(Locatable activeInterval) { closed.add(activeInterval); }
+        public boolean emitEmptyLoci() {
+            return true;
+        }
+    }
+
+    @Test
+    public void testIntervalsWithTheSameSpanAreOpenedAndClosedInTheOrderGiven() {
+        // Twenty objects with the same span: one ends mid-traversal and the other at the end of the traversal.
+        final List<Locatable> midTraversal = new ArrayList<>();
+        final List<Locatable> atTheEnd = new ArrayList<>();
+        for (int i = 0; i < 20; i++) {
+            midTraversal.add(new IdentityLocatable("20", 10000005, 10000010));
+            atTheEnd.add(new IdentityLocatable("20", 10000015, 10000020));
+        }
+        final List<Locatable> all = new ArrayList<>(midTraversal);
+        all.addAll(atTheEnd);
+        final IntervalOrderRecordingWalker tool = new IntervalOrderRecordingWalker(all);
+        final String readInput = getTestDataDir() + "/../engine/CEUTrio.HiSeq.WGS.b37.NA12878.20.21.10000000-10000020.with.unmapped.bam";
+        tool.instanceMain(new String[]{"-I", readInput, "-R", b37_reference_20_21, "-L", "20:10000000-10000020"});
+
+        Assert.assertEquals(tool.opened, all);
+        Assert.assertEquals(tool.closed, all);
+    }
 }
