@@ -1142,7 +1142,8 @@ public final class SelectVariants extends VariantWalker {
         }
 
         // make a list of all samples contained in this variant VC that are being tracked by the user command line arguments.
-        final Set<String> variantSamples = vc.getSampleNames();
+        // copy: getSampleNames() is a live view of the variant's own sample index
+        final Set<String> variantSamples = new HashSet<>(vc.getSampleNames());
         variantSamples.retainAll(samples);
 
         // check if we can find all samples from the variant rod in the comp rod.
