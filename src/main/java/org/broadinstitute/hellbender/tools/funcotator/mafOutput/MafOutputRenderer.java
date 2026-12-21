@@ -685,7 +685,7 @@ public class MafOutputRenderer extends OutputRenderer {
             writer.write(" Funcotator ");
             writer.write(toolVersion);
             writer.write(" | Date ");
-            writer.write(new SimpleDateFormat("yyyymmdd'T'hhmmss").format(new Date()));
+            writer.write(new SimpleDateFormat("yyyyMMdd'T'HHmmss").format(new Date()));
             writer.write(" | ");
             writer.write(getDataSourceInfoString());
             writeLine("");
