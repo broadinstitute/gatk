@@ -361,7 +361,9 @@ public class CallableLoci extends LocusWalker {
                 // BED format - integrate adjacent regions with same state
                 if (currentState == null) {
                     currentState = callableState;
-                } else if (callableState.getStart() != currentState.getEnd() + 1 || currentState.getState() != callableState.getState()) {
+                } else if (!callableState.getContig().equals(currentState.getContig())
+                        || callableState.getStart() != currentState.getEnd() + 1
+                        || currentState.getState() != callableState.getState()) {
                     outputStream.write(currentState.toBedString() + "\n");
                     currentState = callableState;
                 } else {
