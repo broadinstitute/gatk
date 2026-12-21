@@ -121,4 +121,24 @@ public class TransferReadTagsIntegrationTest extends CommandLineProgramTest {
                 .add("O", outputFile.getAbsolutePath());
         runCommandLine(args);
     }
+
+    // read9 sorts after every read in the unmapped file: it must not be dropped silently
+    @Test(expectedExceptions = IllegalStateException.class, expectedExceptionsMessageRegExp = "A read found in the aligned bam is not found in the unmapped bam.*read9.*")
+    public void testAlignedReadAfterLastUnmappedRead() {
+        final LinkedHashMap<String, String> alignedUMIsMap = new LinkedHashMap<>();
+        alignedUMIsMap.put("read1", null);
+        alignedUMIsMap.put("read9", null);
+        final LinkedHashMap<String, String> unmappedUMIsMap = new LinkedHashMap<>();
+        unmappedUMIsMap.put("read1", "TCC-ATG");
+        unmappedUMIsMap.put("read6", "CTA-GGA");
+        final File alignedSAMFile = getSamFile("aligned", true, SAMFileHeader.SortOrder.queryname, alignedUMIsMap);
+        final File unmappedSAMFile = getSamFile("unmapped", false, null, unmappedUMIsMap);
+        final File outputFile = createTempFile("output", ".bam");
+        final ArgumentsBuilder args = new ArgumentsBuilder()
+                .add("I", alignedSAMFile.getAbsolutePath())
+                .add("unmapped-sam", unmappedSAMFile.getAbsolutePath())
+                .add("read-tags", "RX")
+                .add("O", outputFile.getAbsolutePath());
+        runCommandLine(args);
+    }
 }
