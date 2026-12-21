@@ -1,0 +1,15 @@
+[package]
+name = "gatk-annotation"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+gatk-engine = { path = "../gatk-engine" }
+htsjdk-bam.workspace = true
+htsjdk-vcf.workspace = true
+jmath.workspace = true
+
+[dev-dependencies]
+flate2 = "1"

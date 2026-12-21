@@ -1,0 +1,549 @@
+{
+  "tool": "DenoiseReadCounts",
+  "origin": "gatk",
+  "t": 2,
+  "numeric_policy": "strict",
+  "arguments_total": 18,
+  "arguments_in_array": 8,
+  "arguments_excluded": 10,
+  "excluded": [
+    {
+      "argument": "--arguments_file",
+      "type": "List[File]",
+      "reason": "excluded by the repository: expands into the command line itself, which is measured by the barclay-arguments-file suite instead",
+      "held_at": null,
+      "source": "none"
+    },
+    {
+      "argument": "--gatk-config-file",
+      "type": "String",
+      "reason": "excluded by the repository: a configuration file the corpus does not carry; varying it would measure the config loader",
+      "held_at": null,
+      "source": "none"
+    },
+    {
+      "argument": "--gcs-max-retries",
+      "type": "int",
+      "reason": "excluded by the repository: reaches nothing without a cloud path in the row",
+      "held_at": null,
+      "source": "none"
+    },
+    {
+      "argument": "--gcs-project-for-requester-pays",
+      "type": "String",
+      "reason": "excluded by the repository: reaches nothing without a cloud path in the row",
+      "held_at": null,
+      "source": "none"
+    },
+    {
+      "argument": "--help",
+      "type": "boolean",
+      "reason": "excluded by the repository: prints the usage and returns; the row would measure the argument parser rather than the tool",
+      "held_at": null,
+      "source": "none"
+    },
+    {
+      "argument": "--QUIET",
+      "type": "Boolean",
+      "reason": "excluded by the repository: suppresses the log on stderr, and what is compared is stdout and the output file",
+      "held_at": null,
+      "source": "none"
+    },
+    {
+      "argument": "--showHidden",
+      "type": "boolean",
+      "reason": "excluded by the repository: changes the usage text only",
+      "held_at": null,
+      "source": "none"
+    },
+    {
+      "argument": "--use-jdk-inflater",
+      "type": "boolean",
+      "reason": "excluded by the repository: chooses an inflater, and the input is read the same way either way",
+      "held_at": null,
+      "source": "none"
+    },
+    {
+      "argument": "--verbosity",
+      "type": "LogLevel",
+      "reason": "excluded by the repository: log level on stderr, same reason",
+      "held_at": null,
+      "source": "none"
+    },
+    {
+      "argument": "--version",
+      "type": "boolean",
+      "reason": "excluded by the repository: prints the version and returns, same reason",
+      "held_at": null,
+      "source": "none"
+    }
+  ],
+  "rows": 20,
+  "tuples_total": 201,
+  "tuples_covered": 201,
+  "tuples_forbidden": 7,
+  "constraint_notes": [],
+  "coverage": 1.0,
+  "array": [
+    {
+      "row": 0,
+      "labels": {
+        "--annotated-intervals": "fixture[0]",
+        "--count-panel-of-normals": "fixture[0]",
+        "--denoised-copy-ratios": "fixture[0]",
+        "--input": "fixture[0]",
+        "--number-of-eigensamples": "fixture[0]",
+        "--standardized-copy-ratios": "fixture[0]",
+        "--tmp-dir": "fixture[0]",
+        "--use-jdk-deflater": "true"
+      },
+      "arguments": [
+        "--annotated-intervals=null",
+        "--count-panel-of-normals=null",
+        "--denoised-copy-ratios=/work/out/denoised.tsv",
+        "--input=/work/fixtures/counts.tsv",
+        "--number-of-eigensamples=<unset>",
+        "--standardized-copy-ratios=/work/out/standardized.tsv",
+        "--tmp-dir=/work/tmp",
+        "--use-jdk-deflater=true"
+      ]
+    },
+    {
+      "row": 1,
+      "labels": {
+        "--annotated-intervals": "fixture[0]",
+        "--count-panel-of-normals": "fixture[1]",
+        "--denoised-copy-ratios": "fixture[1]",
+        "--input": "fixture[2]",
+        "--number-of-eigensamples": "fixture[1]",
+        "--standardized-copy-ratios": "fixture[1]",
+        "--tmp-dir": "fixture[1]",
+        "--use-jdk-deflater": "false"
+      },
+      "arguments": [
+        "--annotated-intervals=null",
+        "--count-panel-of-normals=/work/fixtures/pon.hdf5",
+        "--denoised-copy-ratios=/work/out/denoised2.tsv",
+        "--input=/work/fixtures/pon_s8.counts.tsv",
+        "--number-of-eigensamples=0",
+        "--standardized-copy-ratios=/work/out/standardized2.tsv",
+        "--tmp-dir=/work/tmp2",
+        "--use-jdk-deflater=false"
+      ]
+    },
+    {
+      "row": 2,
+      "labels": {
+        "--annotated-intervals": "fixture[0]",
+        "--count-panel-of-normals": "fixture[2]",
+        "--denoised-copy-ratios": "fixture[0]",
+        "--input": "fixture[3]",
+        "--number-of-eigensamples": "fixture[2]",
+        "--standardized-copy-ratios": "fixture[1]",
+        "--tmp-dir": "fixture[0]",
+        "--use-jdk-deflater": "false"
+      },
+      "arguments": [
+        "--annotated-intervals=null",
+        "--count-panel-of-normals=/work/fixtures/pon_gc.hdf5",
+        "--denoised-copy-ratios=/work/out/denoised.tsv",
+        "--input=/work/fixtures/pon_s8.counts.hdf5",
+        "--number-of-eigensamples=2",
+        "--standardized-copy-ratios=/work/out/standardized2.tsv",
+        "--tmp-dir=/work/tmp",
+        "--use-jdk-deflater=false"
+      ]
+    },
+    {
+      "row": 3,
+      "labels": {
+        "--annotated-intervals": "fixture[0]",
+        "--count-panel-of-normals": "fixture[3]",
+        "--denoised-copy-ratios": "fixture[0]",
+        "--input": "fixture[2]",
+        "--number-of-eigensamples": "fixture[3]",
+        "--standardized-copy-ratios": "fixture[0]",
+        "--tmp-dir": "fixture[1]",
+        "--use-jdk-deflater": "true"
+      },
+      "arguments": [
+        "--annotated-intervals=null",
+        "--count-panel-of-normals=/work/fixtures/pon_one.hdf5",
+        "--denoised-copy-ratios=/work/out/denoised.tsv",
+        "--input=/work/fixtures/pon_s8.counts.tsv",
+        "--number-of-eigensamples=20",
+        "--standardized-copy-ratios=/work/out/standardized.tsv",
+        "--tmp-dir=/work/tmp2",
+        "--use-jdk-deflater=true"
+      ]
+    },
+    {
+      "row": 4,
+      "labels": {
+        "--annotated-intervals": "fixture[1]",
+        "--count-panel-of-normals": "fixture[1]",
+        "--denoised-copy-ratios": "fixture[0]",
+        "--input": "fixture[0]",
+        "--number-of-eigensamples": "fixture[1]",
+        "--standardized-copy-ratios": "fixture[0]",
+        "--tmp-dir": "fixture[0]",
+        "--use-jdk-deflater": "true"
+      },
+      "arguments": [
+        "--annotated-intervals=/work/fixtures/pon_annotated.tsv",
+        "--count-panel-of-normals=/work/fixtures/pon.hdf5",
+        "--denoised-copy-ratios=/work/out/denoised.tsv",
+        "--input=/work/fixtures/counts.tsv",
+        "--number-of-eigensamples=0",
+        "--standardized-copy-ratios=/work/out/standardized.tsv",
+        "--tmp-dir=/work/tmp",
+        "--use-jdk-deflater=true"
+      ]
+    },
+    {
+      "row": 5,
+      "labels": {
+        "--annotated-intervals": "fixture[1]",
+        "--count-panel-of-normals": "fixture[2]",
+        "--denoised-copy-ratios": "fixture[1]",
+        "--input": "fixture[2]",
+        "--number-of-eigensamples": "fixture[0]",
+        "--standardized-copy-ratios": "fixture[0]",
+        "--tmp-dir": "fixture[1]",
+        "--use-jdk-deflater": "false"
+      },
+      "arguments": [
+        "--annotated-intervals=/work/fixtures/pon_annotated.tsv",
+        "--count-panel-of-normals=/work/fixtures/pon_gc.hdf5",
+        "--denoised-copy-ratios=/work/out/denoised2.tsv",
+        "--input=/work/fixtures/pon_s8.counts.tsv",
+        "--number-of-eigensamples=<unset>",
+        "--standardized-copy-ratios=/work/out/standardized.tsv",
+        "--tmp-dir=/work/tmp2",
+        "--use-jdk-deflater=false"
+      ]
+    },
+    {
+      "row": 6,
+      "labels": {
+        "--annotated-intervals": "fixture[1]",
+        "--count-panel-of-normals": "fixture[3]",
+        "--denoised-copy-ratios": "fixture[1]",
+        "--input": "fixture[3]",
+        "--number-of-eigensamples": "fixture[2]",
+        "--standardized-copy-ratios": "fixture[0]",
+        "--tmp-dir": "fixture[0]",
+        "--use-jdk-deflater": "true"
+      },
+      "arguments": [
+        "--annotated-intervals=/work/fixtures/pon_annotated.tsv",
+        "--count-panel-of-normals=/work/fixtures/pon_one.hdf5",
+        "--denoised-copy-ratios=/work/out/denoised2.tsv",
+        "--input=/work/fixtures/pon_s8.counts.hdf5",
+        "--number-of-eigensamples=2",
+        "--standardized-copy-ratios=/work/out/standardized.tsv",
+        "--tmp-dir=/work/tmp",
+        "--use-jdk-deflater=true"
+      ]
+    },
+    {
+      "row": 7,
+      "labels": {
+        "--annotated-intervals": "fixture[0]",
+        "--count-panel-of-normals": "fixture[0]",
+        "--denoised-copy-ratios": "fixture[1]",
+        "--input": "fixture[1]",
+        "--number-of-eigensamples": "fixture[3]",
+        "--standardized-copy-ratios": "fixture[1]",
+        "--tmp-dir": "fixture[0]",
+        "--use-jdk-deflater": "false"
+      },
+      "arguments": [
+        "--annotated-intervals=null",
+        "--count-panel-of-normals=null",
+        "--denoised-copy-ratios=/work/out/denoised2.tsv",
+        "--input=/work/fixtures/counts.hdf5",
+        "--number-of-eigensamples=20",
+        "--standardized-copy-ratios=/work/out/standardized2.tsv",
+        "--tmp-dir=/work/tmp",
+        "--use-jdk-deflater=false"
+      ]
+    },
+    {
+      "row": 8,
+      "labels": {
+        "--annotated-intervals": "fixture[0]",
+        "--count-panel-of-normals": "fixture[0]",
+        "--denoised-copy-ratios": "fixture[0]",
+        "--input": "fixture[2]",
+        "--number-of-eigensamples": "fixture[2]",
+        "--standardized-copy-ratios": "fixture[0]",
+        "--tmp-dir": "fixture[1]",
+        "--use-jdk-deflater": "true"
+      },
+      "arguments": [
+        "--annotated-intervals=null",
+        "--count-panel-of-normals=null",
+        "--denoised-copy-ratios=/work/out/denoised.tsv",
+        "--input=/work/fixtures/pon_s8.counts.tsv",
+        "--number-of-eigensamples=2",
+        "--standardized-copy-ratios=/work/out/standardized.tsv",
+        "--tmp-dir=/work/tmp2",
+        "--use-jdk-deflater=true"
+      ]
+    },
+    {
+      "row": 9,
+      "labels": {
+        "--annotated-intervals": "fixture[0]",
+        "--count-panel-of-normals": "fixture[0]",
+        "--denoised-copy-ratios": "fixture[0]",
+        "--input": "fixture[3]",
+        "--number-of-eigensamples": "fixture[1]",
+        "--standardized-copy-ratios": "fixture[0]",
+        "--tmp-dir": "fixture[1]",
+        "--use-jdk-deflater": "true"
+      },
+      "arguments": [
+        "--annotated-intervals=null",
+        "--count-panel-of-normals=null",
+        "--denoised-copy-ratios=/work/out/denoised.tsv",
+        "--input=/work/fixtures/pon_s8.counts.hdf5",
+        "--number-of-eigensamples=0",
+        "--standardized-copy-ratios=/work/out/standardized.tsv",
+        "--tmp-dir=/work/tmp2",
+        "--use-jdk-deflater=true"
+      ]
+    },
+    {
+      "row": 10,
+      "labels": {
+        "--annotated-intervals": "fixture[0]",
+        "--count-panel-of-normals": "fixture[1]",
+        "--denoised-copy-ratios": "fixture[0]",
+        "--input": "fixture[3]",
+        "--number-of-eigensamples": "fixture[0]",
+        "--standardized-copy-ratios": "fixture[1]",
+        "--tmp-dir": "fixture[0]",
+        "--use-jdk-deflater": "true"
+      },
+      "arguments": [
+        "--annotated-intervals=null",
+        "--count-panel-of-normals=/work/fixtures/pon.hdf5",
+        "--denoised-copy-ratios=/work/out/denoised.tsv",
+        "--input=/work/fixtures/pon_s8.counts.hdf5",
+        "--number-of-eigensamples=<unset>",
+        "--standardized-copy-ratios=/work/out/standardized2.tsv",
+        "--tmp-dir=/work/tmp",
+        "--use-jdk-deflater=true"
+      ]
+    },
+    {
+      "row": 11,
+      "labels": {
+        "--annotated-intervals": "fixture[0]",
+        "--count-panel-of-normals": "fixture[0]",
+        "--denoised-copy-ratios": "fixture[0]",
+        "--input": "fixture[1]",
+        "--number-of-eigensamples": "fixture[0]",
+        "--standardized-copy-ratios": "fixture[0]",
+        "--tmp-dir": "fixture[1]",
+        "--use-jdk-deflater": "true"
+      },
+      "arguments": [
+        "--annotated-intervals=null",
+        "--count-panel-of-normals=null",
+        "--denoised-copy-ratios=/work/out/denoised.tsv",
+        "--input=/work/fixtures/counts.hdf5",
+        "--number-of-eigensamples=<unset>",
+        "--standardized-copy-ratios=/work/out/standardized.tsv",
+        "--tmp-dir=/work/tmp2",
+        "--use-jdk-deflater=true"
+      ]
+    },
+    {
+      "row": 12,
+      "labels": {
+        "--annotated-intervals": "fixture[0]",
+        "--count-panel-of-normals": "fixture[1]",
+        "--denoised-copy-ratios": "fixture[1]",
+        "--input": "fixture[0]",
+        "--number-of-eigensamples": "fixture[2]",
+        "--standardized-copy-ratios": "fixture[1]",
+        "--tmp-dir": "fixture[1]",
+        "--use-jdk-deflater": "false"
+      },
+      "arguments": [
+        "--annotated-intervals=null",
+        "--count-panel-of-normals=/work/fixtures/pon.hdf5",
+        "--denoised-copy-ratios=/work/out/denoised2.tsv",
+        "--input=/work/fixtures/counts.tsv",
+        "--number-of-eigensamples=2",
+        "--standardized-copy-ratios=/work/out/standardized2.tsv",
+        "--tmp-dir=/work/tmp2",
+        "--use-jdk-deflater=false"
+      ]
+    },
+    {
+      "row": 13,
+      "labels": {
+        "--annotated-intervals": "fixture[1]",
+        "--count-panel-of-normals": "fixture[1]",
+        "--denoised-copy-ratios": "fixture[0]",
+        "--input": "fixture[0]",
+        "--number-of-eigensamples": "fixture[3]",
+        "--standardized-copy-ratios": "fixture[1]",
+        "--tmp-dir": "fixture[0]",
+        "--use-jdk-deflater": "true"
+      },
+      "arguments": [
+        "--annotated-intervals=/work/fixtures/pon_annotated.tsv",
+        "--count-panel-of-normals=/work/fixtures/pon.hdf5",
+        "--denoised-copy-ratios=/work/out/denoised.tsv",
+        "--input=/work/fixtures/counts.tsv",
+        "--number-of-eigensamples=20",
+        "--standardized-copy-ratios=/work/out/standardized2.tsv",
+        "--tmp-dir=/work/tmp",
+        "--use-jdk-deflater=true"
+      ]
+    },
+    {
+      "row": 14,
+      "labels": {
+        "--annotated-intervals": "fixture[0]",
+        "--count-panel-of-normals": "fixture[2]",
+        "--denoised-copy-ratios": "fixture[0]",
+        "--input": "fixture[2]",
+        "--number-of-eigensamples": "fixture[1]",
+        "--standardized-copy-ratios": "fixture[0]",
+        "--tmp-dir": "fixture[0]",
+        "--use-jdk-deflater": "true"
+      },
+      "arguments": [
+        "--annotated-intervals=null",
+        "--count-panel-of-normals=/work/fixtures/pon_gc.hdf5",
+        "--denoised-copy-ratios=/work/out/denoised.tsv",
+        "--input=/work/fixtures/pon_s8.counts.tsv",
+        "--number-of-eigensamples=0",
+        "--standardized-copy-ratios=/work/out/standardized.tsv",
+        "--tmp-dir=/work/tmp",
+        "--use-jdk-deflater=true"
+      ]
+    },
+    {
+      "row": 15,
+      "labels": {
+        "--annotated-intervals": "fixture[0]",
+        "--count-panel-of-normals": "fixture[2]",
+        "--denoised-copy-ratios": "fixture[0]",
+        "--input": "fixture[3]",
+        "--number-of-eigensamples": "fixture[3]",
+        "--standardized-copy-ratios": "fixture[0]",
+        "--tmp-dir": "fixture[0]",
+        "--use-jdk-deflater": "true"
+      },
+      "arguments": [
+        "--annotated-intervals=null",
+        "--count-panel-of-normals=/work/fixtures/pon_gc.hdf5",
+        "--denoised-copy-ratios=/work/out/denoised.tsv",
+        "--input=/work/fixtures/pon_s8.counts.hdf5",
+        "--number-of-eigensamples=20",
+        "--standardized-copy-ratios=/work/out/standardized.tsv",
+        "--tmp-dir=/work/tmp",
+        "--use-jdk-deflater=true"
+      ]
+    },
+    {
+      "row": 16,
+      "labels": {
+        "--annotated-intervals": "fixture[0]",
+        "--count-panel-of-normals": "fixture[3]",
+        "--denoised-copy-ratios": "fixture[0]",
+        "--input": "fixture[2]",
+        "--number-of-eigensamples": "fixture[0]",
+        "--standardized-copy-ratios": "fixture[1]",
+        "--tmp-dir": "fixture[0]",
+        "--use-jdk-deflater": "false"
+      },
+      "arguments": [
+        "--annotated-intervals=null",
+        "--count-panel-of-normals=/work/fixtures/pon_one.hdf5",
+        "--denoised-copy-ratios=/work/out/denoised.tsv",
+        "--input=/work/fixtures/pon_s8.counts.tsv",
+        "--number-of-eigensamples=<unset>",
+        "--standardized-copy-ratios=/work/out/standardized2.tsv",
+        "--tmp-dir=/work/tmp",
+        "--use-jdk-deflater=false"
+      ]
+    },
+    {
+      "row": 17,
+      "labels": {
+        "--annotated-intervals": "fixture[0]",
+        "--count-panel-of-normals": "fixture[3]",
+        "--denoised-copy-ratios": "fixture[0]",
+        "--input": "fixture[2]",
+        "--number-of-eigensamples": "fixture[1]",
+        "--standardized-copy-ratios": "fixture[0]",
+        "--tmp-dir": "fixture[0]",
+        "--use-jdk-deflater": "true"
+      },
+      "arguments": [
+        "--annotated-intervals=null",
+        "--count-panel-of-normals=/work/fixtures/pon_one.hdf5",
+        "--denoised-copy-ratios=/work/out/denoised.tsv",
+        "--input=/work/fixtures/pon_s8.counts.tsv",
+        "--number-of-eigensamples=0",
+        "--standardized-copy-ratios=/work/out/standardized.tsv",
+        "--tmp-dir=/work/tmp",
+        "--use-jdk-deflater=true"
+      ]
+    },
+    {
+      "row": 18,
+      "labels": {
+        "--annotated-intervals": "fixture[0]",
+        "--count-panel-of-normals": "fixture[0]",
+        "--denoised-copy-ratios": "fixture[0]",
+        "--input": "fixture[1]",
+        "--number-of-eigensamples": "fixture[1]",
+        "--standardized-copy-ratios": "fixture[0]",
+        "--tmp-dir": "fixture[0]",
+        "--use-jdk-deflater": "true"
+      },
+      "arguments": [
+        "--annotated-intervals=null",
+        "--count-panel-of-normals=null",
+        "--denoised-copy-ratios=/work/out/denoised.tsv",
+        "--input=/work/fixtures/counts.hdf5",
+        "--number-of-eigensamples=0",
+        "--standardized-copy-ratios=/work/out/standardized.tsv",
+        "--tmp-dir=/work/tmp",
+        "--use-jdk-deflater=true"
+      ]
+    },
+    {
+      "row": 19,
+      "labels": {
+        "--annotated-intervals": "fixture[0]",
+        "--count-panel-of-normals": "fixture[0]",
+        "--denoised-copy-ratios": "fixture[0]",
+        "--input": "fixture[1]",
+        "--number-of-eigensamples": "fixture[2]",
+        "--standardized-copy-ratios": "fixture[0]",
+        "--tmp-dir": "fixture[0]",
+        "--use-jdk-deflater": "true"
+      },
+      "arguments": [
+        "--annotated-intervals=null",
+        "--count-panel-of-normals=null",
+        "--denoised-copy-ratios=/work/out/denoised.tsv",
+        "--input=/work/fixtures/counts.hdf5",
+        "--number-of-eigensamples=2",
+        "--standardized-copy-ratios=/work/out/standardized.tsv",
+        "--tmp-dir=/work/tmp",
+        "--use-jdk-deflater=true"
+      ]
+    }
+  ]
+}
