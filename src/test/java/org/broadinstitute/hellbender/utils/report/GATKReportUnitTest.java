@@ -5,10 +5,13 @@ import org.testng.Assert;
 import org.testng.annotations.DataProvider;
 import org.testng.annotations.Test;
 
+import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.io.PrintStream;
+import java.nio.charset.StandardCharsets;
+import java.util.Locale;
 import java.util.Random;
 
 
@@ -111,6 +114,55 @@ public final class GATKReportUnitTest extends GATKBaseTest {
         report.addRow("foo.1", "hello");
         report.addRow("foo.2", "world");
         return table;
+    }
+
+    @Test
+    public void testPrintedLayout() throws IOException {
+        final Locale defaultLocale = Locale.getDefault();
+        Locale.setDefault(Locale.US);
+        try {
+            final GATKReport report = new GATKReport();
+            report.addTable("Values", "Mixed column types", 4, GATKReportTable.Sorting.DO_NOT_SORT);
+            final GATKReportTable table = report.getTable("Values");
+            table.addColumn("Name", "%s");
+            table.addColumn("Count", "%d");
+            table.addColumn("Fraction", "%.4f");
+            table.addColumn("Flag", "%b");
+            final Object[][] rows = {
+                    {"a", 1, 0.5, true},
+                    {"a much longer name", 123456789, Double.NaN, false},
+                    {null, -5, Double.POSITIVE_INFINITY, false},
+                    {"\u00e7\u00e9 x", 0L, 1234.56789, true}};
+            for (int row = 0; row < rows.length; row++) {
+                for (int column = 0; column < rows[row].length; column++) {
+                    table.set(row, column, rows[row][column]);
+                }
+            }
+            report.addTable("Empty", "No rows", 2);
+            report.getTable("Empty").addColumn("A", "%s");
+            report.getTable("Empty").addColumn("B", "%d");
+
+            final ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+            try (final PrintStream ps = new PrintStream(bytes, true, StandardCharsets.UTF_8.name())) {
+                report.print(ps);
+            }
+            Assert.assertEquals(bytes.toString(StandardCharsets.UTF_8.name()),
+                    "#:GATKReport.v1.1:2\n" +
+                    "#:GATKTable:2:0:%s:%d:;\n" +
+                    "#:GATKTable:Empty:No rows\n" +
+                    "A  B\n" +
+                    "\n" +
+                    "#:GATKTable:4:4:%s:%d:%.4f:%b:;\n" +
+                    "#:GATKTable:Values:Mixed column types\n" +
+                    "Name                Count      Fraction   Flag \n" +
+                    "a                           1     0.5000  true \n" +
+                    "a much longer name  123456789        NaN  false\n" +
+                    "null                       -5   Infinity  false\n" +
+                    "\u00e7\u00e9 x                        0  1234.5679  true \n" +
+                    "\n");
+        } finally {
+            Locale.setDefault(defaultLocale);
+        }
     }
 
     @Test
