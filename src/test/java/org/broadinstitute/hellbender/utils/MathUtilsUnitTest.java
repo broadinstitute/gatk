@@ -348,6 +348,18 @@ public final class MathUtilsUnitTest extends GATKBaseTest {
         Assert.assertEquals(roundToNDecimalPlaces(in, n), out);
     }
 
+    @DataProvider(name = "fastRound")
+    public Object[][] makeFastRound() {
+        return new Object[][]{
+                {2.5, 3}, {2.4, 2}, {0.0, 0}, {-0.4, 0}, {-0.5, -1}, {-2.4, -2}, {-2.5, -3}  // halves round away from zero
+        };
+    }
+
+    @Test(dataProvider = "fastRound")
+    public void testFastRound(final double in, final int out) {
+        Assert.assertEquals(fastRound(in), out);
+    }
+
     @Test(expectedExceptions = IllegalArgumentException.class)
     public void testRoundingError() {
         roundToNDecimalPlaces(1.1234, -1);

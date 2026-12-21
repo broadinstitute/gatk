@@ -350,7 +350,7 @@ public final class BaseRecalibrationEngine implements Serializable {
      * Outputs a boolean array that has the same length as the read and contains true at positions where known events
      * occur, as determined by the knownSites variable.
      */
-    private static boolean[] calculateKnownSites( final GATKRead read, final Iterable<? extends Locatable> knownSites ) {
+    protected static boolean[] calculateKnownSites( final GATKRead read, final Iterable<? extends Locatable> knownSites ) {
         final int readLength = read.getLength();
         final boolean[] knownSitesArray = new boolean[readLength];//initializes to all false
         final int softStart = read.getSoftStart();
