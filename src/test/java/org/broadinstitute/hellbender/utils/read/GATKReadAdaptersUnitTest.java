@@ -5,6 +5,7 @@ import htsjdk.samtools.*;
 import org.broadinstitute.hellbender.GATKBaseTest;
 import org.broadinstitute.hellbender.exceptions.GATKException;
 import org.broadinstitute.hellbender.utils.SimpleInterval;
+import org.broadinstitute.hellbender.utils.clipping.ReadClipper;
 import org.testng.Assert;
 import org.testng.annotations.DataProvider;
 import org.testng.annotations.Test;
@@ -1523,6 +1524,27 @@ public class GATKReadAdaptersUnitTest extends GATKBaseTest {
 
         Assert.assertEquals(read.getAttributeAsByteArray(untrimmableAttribute).length, originalLength);
 
+    }
+
+    @DataProvider(name="flowBasedReadsWithAndWithoutHeader")
+    public Object[][] makeFlowBasedReadsWithAndWithoutHeader() {
+        return new Object[][]{{true}, {false}};
+    }
+
+    // Spark tools (e.g. HaplotypeCallerSpark) see headerless reads, whose read group cannot be resolved
+    @Test(dataProvider = "flowBasedReadsWithAndWithoutHeader")
+    public void testHardClipFlowTagsWithAndWithoutHeader(final boolean withHeader) {
+        final GATKRead flowRead = makeFlowBasedRead(new byte[]{'T','A','G','C','G','A'}, false);
+        flowRead.setAttribute(FlowBasedRead.FLOW_MATRIX_TAG_NAME, new byte[]{0, 1, 2, 3, 4, 5});
+        final GATKRead read = withHeader ? flowRead
+                : SAMRecordToGATKReadAdapter.headerlessReadAdapter(((SAMRecordToGATKReadAdapter)flowRead).getEncapsulatedSamRecord());
+
+        // read starts at position 100: clipping up to 101 removes the first two bases
+        final GATKRead clipped = ReadClipper.hardClipByReferenceCoordinatesLeftTail(read, 101);
+
+        Assert.assertEquals(clipped.getCigar().toString(), "2H4M");
+        Assert.assertEquals(clipped.getAttributeAsByteArray(FlowBasedRead.FLOW_MATRIX_TAG_NAME), new byte[]{2, 3, 4, 5});
+        Assert.assertEquals(clipped.getAttributeAsString(FlowBasedRead.FLOW_MATRIX_T0_TAG_NAME).length(), 4);
     }
 
 }
