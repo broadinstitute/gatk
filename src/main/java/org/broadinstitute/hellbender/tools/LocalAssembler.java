@@ -414,43 +414,79 @@ public class LocalAssembler extends PairWalker {
         contigs.sort(Comparator.comparingInt(ContigImpl::getId));
     }
 
+    // A depth-first walk that finds articulation points, done with an explicit stack: a recursive
+    // walk overflows the thread's stack on a long, branching graph.
     private static WalkData findCuts( final Contig contig,
                                       final Contig parent,
                                       final WalkDataFactory walkDataFactory,
                                       final Map<Contig, WalkData> cutDataMap ) {
-        final WalkData walkData = walkDataFactory.create();
-        cutDataMap.put(contig, walkData);
-        for ( final Contig nextContig : contig.getSuccessors() ) {
-            if ( nextContig == parent ) {
+        final Deque<WalkFrame> stack = new ArrayDeque<>();
+        final WalkFrame root = new WalkFrame(contig, parent, walkDataFactory.create(), true);
+        cutDataMap.put(contig, root.walkData);
+        stack.push(root);
+        while ( !stack.isEmpty() ) {
+            final WalkFrame frame = stack.peek();
+            final Contig nextContig = frame.nextNeighbor();
+            if ( nextContig != null ) {
+                if ( nextContig == frame.parent ) {
+                    continue;
+                }
+                final WalkData nextWalkData = cutDataMap.get(nextContig);
+                if ( nextWalkData != null ) {
+                    frame.walkData.minVisitNum = Math.min(frame.walkData.minVisitNum, nextWalkData.visitNum);
+                } else {
+                    final WalkFrame child = new WalkFrame(nextContig, frame.contig, walkDataFactory.create(), true);
+                    cutDataMap.put(nextContig, child.walkData);
+                    stack.push(child);
+                }
                 continue;
             }
-            WalkData nextWalkData = cutDataMap.get(nextContig);
-            if ( nextWalkData != null ) {
-                walkData.minVisitNum = Math.min(walkData.minVisitNum, nextWalkData.visitNum);
-            } else {
-                nextWalkData = findCuts(nextContig, contig, walkDataFactory, cutDataMap);
-                walkData.minVisitNum = Math.min(walkData.minVisitNum, nextWalkData.minVisitNum);
-                if ( nextWalkData.minVisitNum >= walkData.visitNum ) {
-                    contig.setMarked(true);
+            stack.pop();
+            final WalkFrame caller = stack.peek();
+            if ( caller != null ) {
+                caller.walkData.minVisitNum = Math.min(caller.walkData.minVisitNum, frame.walkData.minVisitNum);
+                if ( frame.walkData.minVisitNum >= caller.walkData.visitNum ) {
+                    caller.contig.setMarked(true);
                 }
             }
         }
-        for ( final Contig nextContig : contig.getPredecessors() ) {
-            if ( nextContig == parent ) {
-                continue;
-            }
-            WalkData nextWalkData = cutDataMap.get(nextContig);
-            if ( nextWalkData != null ) {
-                walkData.minVisitNum = Math.min(walkData.minVisitNum, nextWalkData.visitNum);
-            } else {
-                nextWalkData = findCuts(nextContig, contig, walkDataFactory, cutDataMap);
-                walkData.minVisitNum = Math.min(walkData.minVisitNum, nextWalkData.minVisitNum);
-                if ( nextWalkData.minVisitNum >= walkData.visitNum ) {
-                    contig.setMarked(true);
-                }
-            }
+        return root.walkData;
+    }
+
+    /**
+     * One contig of a depth-first walk kept on an explicit stack: the contig it came from, its
+     * successors and, if asked for, then its predecessors, and how far it has got through them.
+     */
+    private static final class WalkFrame {
+        private final Contig contig;
+        private final Contig parent;
+        private final WalkData walkData;
+        private final Iterator<Contig> successors;
+        private final boolean andPredecessors;
+        private Iterator<Contig> predecessors;
+
+        private WalkFrame( final Contig contig, final Contig parent, final WalkData walkData,
+                           final boolean andPredecessors ) {
+            this.contig = contig;
+            this.parent = parent;
+            this.walkData = walkData;
+            this.successors = contig.getSuccessors().iterator();
+            this.andPredecessors = andPredecessors;
         }
-        return walkData;
+
+        /** The next neighbor to look at, or null when there are none left. */
+        private Contig nextNeighbor() {
+            if ( successors.hasNext() ) {
+                return successors.next();
+            }
+            if ( !andPredecessors ) {
+                return null;
+            }
+            if ( predecessors == null ) {
+                predecessors = contig.getPredecessors().iterator();
+            }
+            return predecessors.hasNext() ? predecessors.next() : null;
+        }
     }
 
     @VisibleForTesting
@@ -578,30 +614,55 @@ public class LocalAssembler extends PairWalker {
         final WalkDataFactory walkDataFactory = new WalkDataFactory();
         for ( final Contig contig : contigs ) {
             if ( !cutDataMap.containsKey(contig) ) {
-                markCyclesRecursion(contig, deque, walkDataFactory, cutDataMap);
+                markCyclesFrom(contig, deque, walkDataFactory, cutDataMap);
             }
         }
     }
 
-    private static WalkData markCyclesRecursion( final Contig contig,
-                                                 final Deque<Contig> deque,
-                                                 final WalkDataFactory walkDataFactory,
-                                                 final Map<Contig, WalkData> cutDataMap ) {
-        final WalkData walkData = walkDataFactory.create();
-        cutDataMap.put(contig, walkData);
-        deque.addFirst(contig);
-
-        for ( final Contig successor : contig.getSuccessors() ) {
-            final WalkData successorWalkData = cutDataMap.get(successor);
-            if ( successorWalkData == null ) {
-                final int recursionVisitNum =
-                        markCyclesRecursion(successor, deque, walkDataFactory, cutDataMap).minVisitNum;
-                walkData.minVisitNum = Math.min(walkData.minVisitNum, recursionVisitNum);
-            } else {
-                walkData.minVisitNum = Math.min(walkData.minVisitNum, successorWalkData.visitNum);
+    // Tarjan's strongly-connected components, with an explicit stack of frames rather than
+    // recursion, which overflows the thread's stack on a long graph.
+    private static void markCyclesFrom( final Contig contig,
+                                             final Deque<Contig> deque,
+                                             final WalkDataFactory walkDataFactory,
+                                             final Map<Contig, WalkData> cutDataMap ) {
+        final Deque<WalkFrame> stack = new ArrayDeque<>();
+        stack.push(enterCycleWalk(contig, deque, walkDataFactory, cutDataMap));
+        while ( !stack.isEmpty() ) {
+            final WalkFrame frame = stack.peek();
+            final Contig successor = frame.nextNeighbor();
+            if ( successor != null ) {
+                final WalkData successorWalkData = cutDataMap.get(successor);
+                if ( successorWalkData == null ) {
+                    stack.push(enterCycleWalk(successor, deque, walkDataFactory, cutDataMap));
+                } else {
+                    frame.walkData.minVisitNum = Math.min(frame.walkData.minVisitNum, successorWalkData.visitNum);
+                }
+                continue;
+            }
+            stack.pop();
+            leaveCycleWalk(frame, deque, cutDataMap);
+            final WalkFrame caller = stack.peek();
+            if ( caller != null ) {
+                caller.walkData.minVisitNum = Math.min(caller.walkData.minVisitNum, frame.walkData.minVisitNum);
             }
         }
+    }
 
+    private static WalkFrame enterCycleWalk( final Contig contig,
+                                             final Deque<Contig> deque,
+                                             final WalkDataFactory walkDataFactory,
+                                             final Map<Contig, WalkData> cutDataMap ) {
+        final WalkFrame frame = new WalkFrame(contig, null, walkDataFactory.create(), false);
+        cutDataMap.put(contig, frame.walkData);
+        deque.addFirst(contig);
+        return frame;
+    }
+
+    private static void leaveCycleWalk( final WalkFrame frame,
+                                        final Deque<Contig> deque,
+                                        final Map<Contig, WalkData> cutDataMap ) {
+        final Contig contig = frame.contig;
+        final WalkData walkData = frame.walkData;
         if ( walkData.visitNum == walkData.minVisitNum ) {
             Contig tig = deque.removeFirst();
             if ( tig == contig ) {
@@ -621,7 +682,6 @@ public class LocalAssembler extends PairWalker {
                 }
             }
         }
-        return walkData;
     }
 
     @VisibleForTesting
