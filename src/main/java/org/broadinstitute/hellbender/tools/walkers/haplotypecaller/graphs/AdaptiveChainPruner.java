@@ -2,6 +2,7 @@ package org.broadinstitute.hellbender.tools.walkers.haplotypecaller.graphs;
 
 import com.google.common.collect.ArrayListMultimap;
 import com.google.common.collect.Multimap;
+import com.google.common.collect.MultimapBuilder;
 import org.apache.commons.lang3.mutable.MutableInt;
 import org.apache.commons.lang3.tuple.ImmutablePair;
 import org.apache.commons.lang3.tuple.Pair;
@@ -51,7 +52,9 @@ public class AdaptiveChainPruner<V extends BaseVertex, E extends BaseEdge> exten
                 .collect(Collectors.toMap(c -> c, c-> chainLogOdds(c, graph, errorRate)));
 
         // compute correspondence of vertices to incident chains with log odds above the seeding and extending thresholds
-        final Multimap<V, Path<V,E>> vertexToSeedableChains = ArrayListMultimap.create();
+        // keys in insertion order: the seeds below are taken in the order of keySet(), and the vertices of a
+        // read threading graph hash by identity, so a HashMap would give an order that changes from run to run
+        final Multimap<V, Path<V,E>> vertexToSeedableChains = MultimapBuilder.linkedHashKeys().arrayListValues().build();
         final Multimap<V, Path<V,E>> vertexToGoodIncomingChains = ArrayListMultimap.create();
         final Multimap<V, Path<V,E>> vertexToGoodOutgoingChains = ArrayListMultimap.create();
 
