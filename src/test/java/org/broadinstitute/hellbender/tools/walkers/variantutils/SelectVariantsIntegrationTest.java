@@ -1043,7 +1043,7 @@ public class SelectVariantsIntegrationTest extends CommandLineProgramTest {
         final String testFile = getToolTestDataDir() + "filteredSamples.vcf";
 
         final IntegrationTestSpec spec = new IntegrationTestSpec(
-                baseTestString(" --max-fraction-filtered-genotypes 0.4 ", testFile),
+                baseTestString(" --max-fraction-filtered-genotypes 0.5 ", testFile),
                 Collections.singletonList(getToolTestDataDir() + "expected/" + "testSelectVariants_MaxFractionFilteredGenotypesSelection.vcf")
         );
 
@@ -1060,6 +1060,33 @@ public class SelectVariantsIntegrationTest extends CommandLineProgramTest {
         );
 
         spec.executeTest("testMinFractionFilteredGenotypesSelection--" + testFile, this);
+    }
+
+    @DataProvider
+    public Object[][] fractionFilteredGenotypes() {
+        // filteredSamples.vcf has two samples: one is filtered at 1:13504 and both are filtered at 1:13505
+        return new Object[][] {
+                {"max-fraction-filtered-genotypes", 0.4, Collections.emptyList()},
+                {"max-fraction-filtered-genotypes", 0.5, Collections.singletonList(13504)},
+                {"max-fraction-filtered-genotypes", 0.9, Collections.singletonList(13504)},
+                {"min-fraction-filtered-genotypes", 0.4, Arrays.asList(13504, 13505)},
+                {"min-fraction-filtered-genotypes", 0.5, Arrays.asList(13504, 13505)},
+                {"min-fraction-filtered-genotypes", 0.6, Collections.singletonList(13505)},
+        };
+    }
+
+    @Test(dataProvider = "fractionFilteredGenotypes")
+    public void testFractionFilteredGenotypes(final String argument, final double fraction, final List<Integer> expectedStarts) {
+        final File output = createTempFile("fractionFilteredGenotypes", ".vcf");
+        final ArgumentsBuilder args = new ArgumentsBuilder()
+                .addVCF(new File(getToolTestDataDir(), "filteredSamples.vcf"))
+                .addOutput(output)
+                .add(argument, fraction);
+        runCommandLine(args);
+
+        final List<Integer> starts = VariantContextTestUtils.readEntireVCFIntoMemory(output.getAbsolutePath()).getRight()
+                .stream().map(VariantContext::getStart).collect(Collectors.toList());
+        Assert.assertEquals(starts, expectedStarts);
     }
 
     @Test

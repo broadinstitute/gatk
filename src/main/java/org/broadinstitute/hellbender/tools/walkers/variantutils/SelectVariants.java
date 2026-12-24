@@ -465,7 +465,7 @@ public final class SelectVariants extends VariantWalker {
      * the genotype level.
      */
     @Argument(fullName="min-fraction-filtered-genotypes", optional=true,
-                    doc="Maximum fraction of samples filtered at the genotype level")
+                    doc="Minimum fraction of samples filtered at the genotype level")
     private double minFractionFilteredGenotypes = MIN_FRACTION_FILTERED_GENOTYPES_DEFAULT_VALUE;
 
     /**
@@ -680,7 +680,7 @@ public final class SelectVariants extends VariantWalker {
         // Filtered genotypes are ones with the FT FORMAT field
         if (considerFilteredGenotypes()) {
             final int numFilteredSamples = numFilteredGenotypes(vc);
-            final double fractionFilteredGenotypes = samples.isEmpty() ? 0.0 : numFilteredSamples / samples.size();
+            final double fractionFilteredGenotypes = samples.isEmpty() ? 0.0 : ((double) numFilteredSamples) / samples.size();
             if (numFilteredSamples > maxFilteredGenotypes || numFilteredSamples < minFilteredGenotypes ||
                     fractionFilteredGenotypes > maxFractionFilteredGenotypes || fractionFilteredGenotypes < minFractionFilteredGenotypes)
                 return;
