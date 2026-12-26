@@ -6,6 +6,7 @@ import htsjdk.variant.variantcontext.Allele;
 import htsjdk.variant.variantcontext.Genotype;
 import htsjdk.variant.vcf.VCFCodec;
 import htsjdk.variant.vcf.VCFConstants;
+import htsjdk.variant.vcf.VCFFileReader;
 import htsjdk.variant.vcf.VCFHeader;
 import org.apache.commons.codec.digest.DigestUtils;
 import htsjdk.variant.variantcontext.VariantContext;
@@ -27,6 +28,7 @@ import org.testng.annotations.Test;
 
 import java.io.File;
 import java.io.IOException;
+import java.nio.file.Files;
 import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -79,7 +81,7 @@ public class CombineGVCFsIntegrationTest extends CommandLineProgramTest {
                 {new File[]{getTestFile("spanningDel.many.haploid.g.vcf")}, getTestFile("testMultipleSpanningDeletionsForOneSampleHaploid.vcf"), NO_EXTRA_ARGS, b37_reference_20_21},
                 // Simple Test, spanning deletions for tetraploid data
                 {new File[]{getTestFile("spanningDel.many.tetraploid.g.vcf")}, getTestFile("testMultipleSpanningDeletionsForOneSampleTetraploid.vcf"), NO_EXTRA_ARGS, b37_reference_20_21},
-                //Test that spanning deletion alleles in mixed sites don't get extended
+                // Test that spanning deletion alleles in mixed sites don't get extended. Only one shard supplies the upstream SNPs.
                 {new File[]{getTestFile("spanningDeletionBaseExtensionTest1.vcf"), getTestFile("spanningDeletionBaseExtensionTest2.vcf")},
                         getTestFile("spanningDeletionBaseExtensionTestExpected.g.vcf"), NO_EXTRA_ARGS, b37_reference_20_21},
                 // Testing BasePairResolutionInputs
@@ -625,4 +627,137 @@ public class CombineGVCFsIntegrationTest extends CommandLineProgramTest {
 
     }
 
+
+    @DataProvider
+    public Object[][] sameSampleCollisions() {
+        return new Object[][]{
+                {false, "forward"}, {false, "reverse"}, {false, "copy"}, {false, "tagged"},
+                {false, "bcf"}, {false, "mixed"},
+                {true, "forward"}, {true, "reverse"}, {true, "copy"}, {true, "tagged"},
+                {true, "bcf"}, {true, "mixed"}
+        };
+    }
+
+    @Test(dataProvider = "sameSampleCollisions")
+    public void testRejectsSameSampleVariantCollisions(final boolean somatic, final String scenario) throws IOException {
+        final File reference = makeCollisionReference();
+        final File firstGvcf = makeCollisionGvcf("depth30", "shared", 30, 65);
+        final File first = scenario.equals("bcf") || scenario.equals("mixed")
+                ? writeCollisionBcf(reference, firstGvcf) : firstGvcf;
+        final File second;
+        if (scenario.equals("copy")) {
+            second = createTempFile("identical-copy", ".g.vcf");
+            Files.write(second.toPath(), Files.readAllBytes(first.toPath()));
+            runCommandLine(new ArgumentsBuilder().addInput(second).getArgsList(), "IndexFeatureFile");
+        } else {
+            // A downstream record makes the tagged case exercise a group flushed during traversal.
+            final File secondGvcf = scenario.equals("tagged") ? makeCollisionGvcf("depth70", "shared", 70, 65, 80)
+                    : makeCollisionGvcf("depth70", "shared", 70, 65);
+            second = scenario.equals("bcf") ? writeCollisionBcf(reference, secondGvcf) : secondGvcf;
+        }
+        final File output = createTempFile("combine-collision", ".g.vcf");
+        final ArgumentsBuilder args = new ArgumentsBuilder().addReference(reference).addOutput(output)
+                .add(CombineGVCFs.SOMATIC_INPUT_LONG_NAME, somatic);
+        if (scenario.equals("tagged")) {
+            args.add("variant:leftInput", first.getAbsolutePath())
+                    .add("variant:rightInput", second.getAbsolutePath());
+        } else if (scenario.equals("reverse")) {
+            args.addVCF(second).addVCF(first);
+        } else {
+            args.addVCF(first).addVCF(second);
+        }
+        final List<String> files = Arrays.asList(first.getAbsolutePath(), second.getAbsolutePath());
+        Collections.sort(files);
+        final UserException.BadInput error = Assert.expectThrows(UserException.BadInput.class, () -> runCommandLine(args));
+        Assert.assertEquals(error.getMessage(), String.format(
+                "Bad input: Sample 'shared' has variant records at fabricated:65 in both '%s' and '%s'. "
+                        + "Use gVCF inputs with disjoint variant starts for this sample.", files.get(0), files.get(1)));
+    }
+
+    @DataProvider
+    public Object[][] somaticTraversalModes() {
+        return new Object[][]{{false}, {true}};
+    }
+
+    @Test(dataProvider = "somaticTraversalModes")
+    public void testAllowsDifferentSamplesAndDisjointShards(final boolean somatic) throws IOException {
+        final File reference = makeCollisionReference();
+        final File first = makeCollisionGvcf("depth30", "shared", 30, 65);
+        final File otherSample = makeCollisionGvcf("other-sample", "other", 70, 65);
+        final File laterShard = makeCollisionGvcf("later-shard", "shared", 70, 80);
+
+        final File cohort = createTempFile("combined-cohort", ".g.vcf");
+        runCommandLine(new ArgumentsBuilder().addReference(reference).addVCF(first).addVCF(otherSample)
+                .addOutput(cohort).add(CombineGVCFs.SOMATIC_INPUT_LONG_NAME, somatic));
+        try (final VCFFileReader reader = new VCFFileReader(cohort, false)) {
+            Assert.assertEquals(reader.getFileHeader().getGenotypeSamples(), Arrays.asList("other", "shared"));
+        }
+        final List<VariantContext> cohortCalls = getVariantContexts(cohort);
+        Assert.assertEquals(cohortCalls.size(), 1);
+        final VariantContext combined = cohortCalls.get(0);
+        Assert.assertEquals(combined.getStart(), 65);
+        Assert.assertEquals(combined.getAttributeAsInt("DP", -1), 100);
+        Assert.assertEquals(combined.getGenotype("shared").getDP(), 30);
+        Assert.assertEquals(combined.getGenotype("other").getDP(), 70);
+
+        final File shards = createTempFile("combined-shards", ".g.vcf");
+        runCommandLine(new ArgumentsBuilder().addReference(reference).addVCF(first).addVCF(laterShard)
+                .addOutput(shards).add(CombineGVCFs.SOMATIC_INPUT_LONG_NAME, somatic));
+        try (final VCFFileReader reader = new VCFFileReader(shards, false)) {
+            Assert.assertEquals(reader.getFileHeader().getGenotypeSamples(), Collections.singletonList("shared"));
+        }
+        final List<VariantContext> shardCalls = getVariantContexts(shards);
+        Assert.assertEquals(shardCalls.size(), 2);
+        Assert.assertEquals(shardCalls.stream().map(VariantContext::getStart).collect(Collectors.toList()), Arrays.asList(65, 80));
+        Assert.assertEquals(shardCalls.stream().map(call -> call.getAttributeAsInt("DP", -1)).collect(Collectors.toList()),
+                Arrays.asList(30, 70));
+        Assert.assertEquals(shardCalls.stream().map(call -> call.getGenotype("shared").getDP()).collect(Collectors.toList()),
+                Arrays.asList(30, 70));
+    }
+
+    private File writeCollisionBcf(final File reference, final File input) {
+        final File output = createTempFile("combine-collision", ".bcf");
+        runCommandLine(new ArgumentsBuilder().addReference(reference).addVCF(input).addOutput(output).getArgsList(),
+                "SelectVariants");
+        return output;
+    }
+
+    private File makeCollisionReference() throws IOException {
+        final File reference = createTempFile("combine-overlap-reference", ".fa");
+        Files.writeString(reference.toPath(), ">fabricated\n" + "A".repeat(120) + "\n");
+        Files.writeString(reference.toPath().resolveSibling(reference.getName().replaceFirst("\\.fa$", ".dict")),
+                "@HD\tVN:1.6\n@SQ\tSN:fabricated\tLN:120\n");
+        Files.writeString(reference.toPath().resolveSibling(reference.getName() + ".fai"),
+                "fabricated\t120\t12\t120\t121\n");
+        return reference;
+    }
+
+    private File makeCollisionGvcf(final String name, final String sample, final int depth,
+                                  final int... positions) throws IOException {
+        final File input = createTempFile(name, ".g.vcf");
+        final String header = """
+                ##fileformat=VCFv4.2
+                ##contig=<ID=fabricated,length=120>
+                ##ALT=<ID=NON_REF,Description="Any possible alternate allele">
+                ##INFO=<ID=DP,Number=1,Type=Integer,Description="Site depth">
+                ##FORMAT=<ID=GT,Number=1,Type=String,Description="Genotype">
+                ##FORMAT=<ID=AD,Number=R,Type=Integer,Description="Allele depths">
+                ##FORMAT=<ID=DP,Number=1,Type=Integer,Description="Sample depth">
+                ##FORMAT=<ID=GQ,Number=1,Type=Integer,Description="Genotype quality">
+                ##FORMAT=<ID=PL,Number=G,Type=Integer,Description="Phred-scaled genotype likelihoods">
+                ##FORMAT=<ID=AF,Number=A,Type=Float,Description="Allele fractions">
+                ##FORMAT=<ID=TLOD,Number=A,Type=Float,Description="Tumor log odds">
+                """;
+        final StringBuilder vcf = new StringBuilder(header)
+                .append("#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\tFORMAT\t").append(sample).append('\n');
+        final String genotype = depth == 30 ? "0/1:16,14,0:30:60:60,0,60,90,90,90:0.43,0:20,0"
+                : "0/0:68,2,0:70:70:0,70,140,150,150,150:0.03,0:1,0";
+        for (final int position : positions) {
+            vcf.append("fabricated\t").append(position).append("\t.\tA\tC,<NON_REF>\t.\tPASS\tDP=")
+                    .append(depth).append("\tGT:AD:DP:GQ:PL:AF:TLOD\t").append(genotype).append('\n');
+        }
+        Files.writeString(input.toPath(), vcf.toString());
+        runCommandLine(new ArgumentsBuilder().addInput(input).getArgsList(), "IndexFeatureFile");
+        return input;
+    }
 }
