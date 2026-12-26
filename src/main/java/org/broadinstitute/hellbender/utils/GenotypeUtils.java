@@ -3,7 +3,12 @@ package org.broadinstitute.hellbender.utils;
 import htsjdk.variant.variantcontext.*;
 import org.broadinstitute.hellbender.tools.walkers.genotyper.GenotypeAlleleCounts;
 import org.broadinstitute.hellbender.tools.walkers.genotyper.GenotypeIndexCalculator;
+import org.broadinstitute.hellbender.utils.variant.GATKVCFConstants;
 import picard.util.MathUtil;
+
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
 
 public final class GenotypeUtils {
     final static int TYPICAL_BASE_QUALITY = 30;
@@ -12,6 +17,65 @@ public final class GenotypeUtils {
     final static int PLOIDY_2_HOM_VAR_SCALE_FACTOR = (int)Math.round(TYPICAL_BASE_QUALITY /-10.0/Math.log10(.5));
 
     private GenotypeUtils(){}
+
+    /** Compare called and missing allele copies without using their phase order. */
+    public static boolean sameAlleleCopies(final List<Allele> left, final List<Allele> right) {
+        return left.size() == right.size() && left.stream().sorted().toList().equals(right.stream().sorted().toList());
+    }
+
+    /** Return the index of the unique best unmasked PL, or -1. */
+    public static int uniqueBestLikelihood(final int[] likelihoods) {
+        final int best = MathUtils.minElementIndex(likelihoods);
+        return likelihoods[best] != Integer.MAX_VALUE && Arrays.stream(likelihoods).filter(pl -> pl == likelihoods[best]).count() == 1
+                ? best : -1;
+    }
+
+    /** Decode indexed physical phase, returning an empty list for missing or invalid indices. */
+    public static List<Allele> decodePhasedAlleles(final String encoded, final List<Allele> alleles, final int ploidy) {
+        final String[] indices = encoded.split("\\|", -1);
+        if (indices.length != ploidy) {
+            return List.of();
+        }
+        final List<Allele> ordered = new ArrayList<>(ploidy);
+        for (final String index : indices) {
+            try {
+                final int i = Integer.parseInt(index);
+                if (i < 0 || i >= alleles.size()) {
+                    return List.of();
+                }
+                ordered.add(alleles.get(i));
+            } catch (final NumberFormatException e) {
+                return List.of();
+            }
+        }
+        return ordered;
+    }
+
+    /** Resolve indexed or legacy binary PGT against the called copies. An empty result cannot establish phase. */
+    public static List<Allele> decodeLegacyPhysicalPhase(final String pgt, final List<Allele> siteAlleles,
+                                                        final List<Allele> called, final boolean phased) {
+        final List<Allele> indexed = decodePhasedAlleles(pgt, siteAlleles, called.size());
+        if (sameAlleleCopies(indexed, called)) {
+            return !phased || indexed.equals(called) ? indexed : List.of();
+        }
+        if (called.size() != 2 || called.stream().anyMatch(a -> a.isNoCall()
+                || a.isSymbolic() && !GATKVCFConstants.isSpanningDeletion(a))) {
+            return List.of();
+        }
+        final List<Allele> markers = called.stream().filter(a -> a.isNonReference()
+                && !GATKVCFConstants.isSpanningDeletion(a)).distinct().toList();
+        if (markers.size() != 1) {
+            return List.of();
+        }
+        // Binary PGT uses 1 for the single called concrete ALT and 0 for REF or a spanning marker.
+        final String binary = (called.get(0).equals(markers.get(0)) ? "1" : "0") + "|"
+                + (called.get(1).equals(markers.get(0)) ? "1" : "0");
+        if (pgt.equals(binary)) {
+            return called;
+        }
+        return !phased && pgt.equals(new StringBuilder(binary).reverse().toString())
+                ? List.of(called.get(1), called.get(0)) : List.of();
+    }
 
     /**
      * Returns true if the genotype is a diploid genotype with likelihoods.

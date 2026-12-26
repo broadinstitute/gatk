@@ -5,7 +5,9 @@ import org.broadinstitute.hellbender.GATKBaseTest;
 import org.broadinstitute.hellbender.utils.SimpleInterval;
 import org.broadinstitute.hellbender.utils.genotyper.IndexedSampleList;
 import org.broadinstitute.hellbender.utils.genotyper.SampleList;
+import org.broadinstitute.hellbender.utils.variant.GATKVCFConstants;
 import org.broadinstitute.hellbender.utils.variant.GATKVariantContextUtils;
+import org.mockito.Mockito;
 import org.testng.Assert;
 import org.testng.annotations.BeforeTest;
 import org.testng.annotations.DataProvider;
@@ -61,6 +63,68 @@ public class GenotypingEngineUnitTest extends GATKBaseTest {
     public void testCoveredByDeletion(final String test, final SimpleInterval location, final boolean isCovered) {
         final VariantContext vc = new VariantContextBuilder("test", location.getContig(), location.getStart(), location.getEnd(), allelesDel).make();
         Assert.assertEquals(isCovered, genotypingEngine.isVcCoveredByDeletion(vc), test + " failed");
+    }
+
+    @Test
+    public void testGVCFAlleleLimitPrecedesSampleLikelihoodFiltering() {
+        final List<Allele> alleles = new ArrayList<>(List.of(refA, Allele.SPAN_DEL));
+        final int limit = GenotypeLikelihoods.MAX_DIPLOID_ALT_ALLELES_THAT_CAN_BE_GENOTYPED;
+        for (int i = 2; i <= limit; i++) {
+            alleles.add(Allele.create("<TEST" + i + ">"));
+        }
+        final Genotype genotype = Mockito.mock(Genotype.class);
+        Mockito.when(genotype.getSampleName()).thenReturn("test");
+        Mockito.when(genotype.getAlleles()).thenReturn(List.of(refA, refA));
+        final VariantContext overLimit = new VariantContextBuilder("test", "1", 65, 65, alleles).genotypes(genotype).make();
+        Mockito.clearInvocations(genotype);
+        Assert.assertNull(getGenotypingEngine().calculateGVCFGenotypes(overLimit, null).call());
+        Mockito.verifyNoMoreInteractions(genotype);
+    }
+
+    @Test
+    public void testSpanningMarkersDoNotRegisterDeletions() {
+        for (final Allele marker : List.of(Allele.SPAN_DEL, GATKVCFConstants.SPANNING_DELETION_SYMBOLIC_ALLELE_DEPRECATED)) {
+            final GenotypingEngine<?> engine = getGenotypingEngine();
+            final VariantContext padded = new VariantContextBuilder("test", "1", 65, 70,
+                    List.of(Allele.create("TCCAAA", true), marker)).make();
+            final VariantContext downstream = new VariantContextBuilder("test", "1", 69, 69,
+                    List.of(refA, Allele.SPAN_DEL)).make();
+            engine.recordDeletions(padded, List.of(marker));
+            Assert.assertFalse(engine.isVcCoveredByDeletion(downstream), marker + " must not register a deletion");
+        }
+    }
+
+    @DataProvider
+    public Object[][] concreteDeletionSpans() {
+        return new Object[][]{
+                {65, "ACGTAC", "ACGC", List.of(68, 69)},
+                {100, "ACTG", "ACG", List.of(102)},
+                {100, "CTTTA", "CTTA", List.of(101)},
+                {100, "CT", "C", List.of(101)},
+                {65, "ACG", "T", List.of(66, 67)},
+                {65, "ACG", "G", List.of(66, 67)},
+                {65, "ACGTAC", "TTAC", List.of(66, 67)},
+                {65, "ACGTAC", "GTAC", List.of(66, 67)},
+                {1, "ACT", "T", List.of(2)},
+                {1, "AC", "C", List.of()},
+                {65, "ACGTAC", "ACGA", List.of(66, 67)},
+                {65, "ACGTAC", "AG", List.of(66, 67, 68, 69)}
+        };
+    }
+
+    @Test(dataProvider = "concreteDeletionSpans")
+    public void testRecordConcreteDeletedSpan(final int start, final String ref, final String alt, final List<Integer> covered) {
+        final GenotypingEngine<?> engine = getGenotypingEngine();
+        final Allele deletion = Allele.create(alt);
+        final VariantContext parent = new VariantContextBuilder("test", "1", start, start + ref.length() - 1,
+                List.of(Allele.create(ref, true), deletion)).make();
+        engine.recordDeletions(parent, List.of(deletion));
+        for (int position = start; position <= parent.getEnd() + 1; position++) {
+            final VariantContext child = new VariantContextBuilder("test", "1", position, position,
+                    List.of(refA, Allele.SPAN_DEL)).make();
+            Assert.assertEquals(engine.isVcCoveredByDeletion(child), covered.contains(position),
+                    ref + ">" + alt + " at " + start + ", child " + position);
+        }
     }
 
     @Test(dependsOnMethods={"testCoveredByDeletion"})  // Want to run testCoveredByDeletion first to ensure clean list or recorded deletions
